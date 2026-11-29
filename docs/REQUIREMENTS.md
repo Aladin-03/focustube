@@ -84,14 +84,22 @@ screen (06) instead of the tabs.
 - Unlike For you, watched and completed videos **stay** in the roadmap, with their "Watched" or
   "Completed" tag, so you can see your progress. Thumbs down removes that video from its stage
   (Undo) and teaches the persona; hidden channels never appear.
+- Rows in a stage have the same Watch later and Mark complete buttons as the Channels feed, and
+  the ⋯ options sheet. Small creators carry the "New voice" tag (no quota, but the filter keeps a few
+  small creators in each stage's pool).
 - Region chips (US, UK, Germany, Australia and so on, India or any other country addable):
-  start from the persona's regions; changing them applies to this roadmap only.
-- **Saved per persona.** A persona can keep several roadmaps; the Roadmap view lists them
-  (topic, stages done "2 of 5", saved date) above the topic box. Opening one costs nothing.
-  Building the same topic with the same regions opens the saved one. **Refresh** rebuilds it
-  (keeps the Done ticks for stages with the same name). Roadmaps can be deleted (with Undo);
-  deleting one never touches History or Watch later.
-- Cost: about 5 YouTube searches (about 500 of the 10,000 daily units) and 2 OpenAI calls per build.
+  a new roadmap starts from the persona's regions. Changing the regions on a saved roadmap
+  rebuilds it with the new regions (like Refresh) and applies to that roadmap only.
+- **Saved per persona.** A persona can keep several roadmaps, **one per topic**; the Roadmap view
+  lists them (topic, stages done "2 of 5", saved date) below the topic box. Opening one costs
+  nothing. Building a topic that already has a roadmap (same words, ignoring case and spacing)
+  opens the saved one instead of spending anything. **Refresh** rebuilds it (keeps the Done ticks
+  for stages with the same name). Roadmaps can be deleted (with Undo); deleting one never touches
+  History or Watch later.
+- The Picks tab remembers, per persona, whether For you or Roadmap was open last.
+- Cost: 3 to 5 YouTube searches (about 300 to 505 of the 10,000 daily units) and 2 OpenAI calls per
+  build. Like For you, a build doesn't start when too little of today's limit is left, and a failed
+  build keeps the saved roadmap as it was.
 
 ### My channels
 Changed on 29 Nov 2026 (Milestone 5.1).

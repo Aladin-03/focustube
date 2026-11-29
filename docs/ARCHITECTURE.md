@@ -211,7 +211,7 @@ Add each library to the version catalog in the milestone that first uses it.
 | pick | A video in a batch (v6) | batch_id + video_id (key, deleted with its batch), rank, page (0, 1, 2), reason, level, is_new_voice |
 | feedback | Thumbs (v6) | persona_id + video_id (key), channel_id, type (UP/DOWN), at. A new thumb replaces the old one; undo deletes the row |
 | hidden_channel | Never show this channel (v6) | persona_id + channel_id (key), at |
-| roadmap | A saved roadmap (v7, 6.1) | id, persona_id, topic, topic_normalized, regions (sorted), created_at, built_at. Unique: persona + topic_normalized + regions |
+| roadmap | A saved roadmap (v7, 6.1) | id, persona_id, topic, topic_normalized, regions, created_at, built_at. Unique: persona + topic_normalized |
 | roadmap_stage | A stage (v7) | roadmap_id + position (key, deleted with its roadmap), name (INTRO/BEGINNER/INTERMEDIATE/ADVANCED/PRO), learn_line, done_at? |
 | roadmap_video | A video choice in a stage (v7) | roadmap_id + video_id (key), stage_position, rank, reason |
 | watch_later | Watch later (since v3) | persona_id + video_id (key), added_at. Saving again keeps the date |
@@ -425,19 +425,29 @@ stay, with tags).
 1. **Plan stages:** OpenAI (`PlanRoadmapPrompt`) gets the topic, the persona's goal and the feedback
    summary and returns 3 to 5 stages in order, each `{name, learn_line, search_phrase}`, with names
    from Intro, Beginner, Intermediate, Advanced, Pro.
-2. **Gather:** one `search.list` per stage phrase (`maxResults=50`), `regionCode` rotated across the
-   roadmap's regions. Add saved uploads from the persona's own channels whose relevance score for
-   the current goal is >= 60 (free).
-3. **Filter:** `FilterCandidatesUseCase` with the roadmap rule (keep watched and completed; drop
-   thumbs down and hidden channels; same region and number rules). Best 16 per stage by views per day.
+   Done before any YouTube unit is spent. Needs a key, a goal and enough units left (about 520,
+   `NotEnoughQuota` otherwise).
+2. **Gather:** `CandidateRepository.search` with one phrase per stage (`maxResults=50`), `regionCode`
+   rotated across the roadmap's regions with the same rotation as For you (moved to one shared
+   place, not copied). A video found by two stage searches belongs to the earlier stage's pool.
+   Add the persona's own channels' saved uploads with a current goal score >= 60, at most the top
+   20 (free, country not checked), as a shared pool any stage may use.
+3. **Filter:** `FilterCandidatesUseCase` (`byId`, then details via `CandidateRepository.details`,
+   then `invoke`) with `HideRule.Roadmap` (keep watched and completed; drop thumbs down and hidden
+   channels; same region and number rules), per stage pool: keep 16, small-creator floor 4.
 4. **Assign:** OpenAI (`AssignRoadmapPrompt`) gets the stages and the candidates and returns 3 to 5
    per stage, `{n, reason}`, best first. Code makes sure a video is in only one stage (first stage
    wins). A stage left with fewer than 3 keeps what it has; with none it shows "No good videos found
    for this stage. Refresh to try again."
-5. **Save** `roadmap`, `roadmap_stage`, `roadmap_video`. Building the same topic (normalised) and
-   regions opens the saved roadmap. Refresh rebuilds it in place and keeps `done_at` for stages with
-   the same name. Collapsed stages are remembered in `AppPreferences` per roadmap.
-- Cost per build: 3 to 5 searches (about 505 units with details) and 2 OpenAI calls.
+5. **Save** `roadmap`, `roadmap_stage`, `roadmap_video` in one transaction, only when every step
+   worked (a failed build or Refresh keeps the saved roadmap as it was). One roadmap per persona and
+   topic: building a topic that already has one (normalised) opens it, spending nothing. Refresh,
+   or applying different regions on a roadmap, rebuilds it in place and keeps `done_at` for stages
+   with the same name. Collapsed stages are remembered in `AppPreferences` per roadmap; the last
+   open Picks view (For you / Roadmap) per persona.
+- Runs in `@ApplicationScope`, one build at a time per persona, with the same "keep the filtered
+  candidates for Try again" rule as For you (an assign failure retries with 0 units).
+- Cost per build: 3 to 5 searches plus details (about 305 to 510 units) and 2 OpenAI calls.
 - Videos in a saved roadmap are kept like Watch later videos (never deleted by `removeStale`, details
   refreshed when older than 30 days).
 
