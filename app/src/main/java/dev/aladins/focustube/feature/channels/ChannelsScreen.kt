@@ -79,7 +79,7 @@ data class ChannelsActions(
 /**
  * My channels (08): Feed / Channels (n). Feed: "CHECKED TODAY 08:10" with Check now (or what is
  * being loaded or sorted), then collapsible sections: This week / This month / Last 6 months, or
- * for a goal persona New and Best for your goal (with levels and Show more). Without an OpenAI key
+ * for a goal persona Best for your goal (with levels and Show more), then New. Without an OpenAI key
  * a goal persona sees the date sections and a note linking to Settings. Channels: rows with "Latest upload"; swipe left removes one from
  * this persona (Undo). The + in the top bar opens Add channel.
  */

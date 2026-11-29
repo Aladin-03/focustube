@@ -13,10 +13,11 @@ import kotlin.time.toJavaInstant
 
 /**
  * Lays out a persona's Channels feed (REQUIREMENTS.md, My channels):
- * - goal-less, or goal without an OpenAI key: This week / This month / Last 6 months;
- * - goal with a key: **New** (last 30 days, score at least [NEW_MIN_SCORE], newest first), then
- *   **Best for your goal** (any age, score at least [BEST_MIN_SCORE], not in New, best first,
- *   [bestLimit] shown).
+ * - goal-less, or goal without an OpenAI key: This week / This month / Last 6 months, without
+ *   levels (scores saved earlier are dropped, so no level meter shows until a key is saved);
+ * - goal with a key: **Best for your goal** (any age, score at least [BEST_MIN_SCORE], not in New,
+ *   best first, [bestLimit] shown), then **New** (last 30 days, score at least [NEW_MIN_SCORE],
+ *   newest first).
  * Scores for an older goal count until they are redone. Watched and completed videos
  * ([hiddenIds]) are left out; empty sections are dropped; [collapsed] sections keep only their
  * header.
@@ -35,8 +36,9 @@ class BuildChannelFeedUseCase @Inject constructor(private val groupByAge: GroupB
     ): ChannelFeed {
         val visible = candidates.filterNot { it.video.id in hiddenIds }
         if (!hasGoal || !hasKey) {
+            val unscored = visible.map { it.copy(relevance = null) }
             val sections =
-                groupByAge(visible, today, zone) { it.video.publishedAt }.map { (section, videos) ->
+                groupByAge(unscored, today, zone) { it.video.publishedAt }.map { (section, videos) ->
                     FeedSectionContent(section, videos, isCollapsed = section in collapsed)
                 }
             return ChannelFeed(if (hasGoal) FeedMode.DatedNoKey else FeedMode.Dated, sections)
@@ -56,9 +58,6 @@ class BuildChannelFeedUseCase @Inject constructor(private val groupByAge: GroupB
                 )
         val sections =
             listOfNotNull(
-                new.takeIf { it.isNotEmpty() }?.let {
-                    FeedSectionContent(FeedSection.New, it, isCollapsed = FeedSection.New in collapsed)
-                },
                 best.takeIf { it.isNotEmpty() }?.let {
                     FeedSectionContent(
                         FeedSection.BestForGoal,
@@ -66,6 +65,9 @@ class BuildChannelFeedUseCase @Inject constructor(private val groupByAge: GroupB
                         isCollapsed = FeedSection.BestForGoal in collapsed,
                         hasMore = it.size > bestLimit
                     )
+                },
+                new.takeIf { it.isNotEmpty() }?.let {
+                    FeedSectionContent(FeedSection.New, it, isCollapsed = FeedSection.New in collapsed)
                 }
             )
         return ChannelFeed(FeedMode.Goal, sections)

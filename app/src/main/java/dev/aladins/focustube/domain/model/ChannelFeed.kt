@@ -47,7 +47,7 @@ enum class FeedMode {
     /** Persona with a goal but no OpenAI key: the date sections plus a note to add the key. */
     DatedNoKey,
 
-    /** Persona with a goal and a key: New, then Best for your goal. */
+    /** Persona with a goal and a key: Best for your goal, then New. */
     Goal
 }
 

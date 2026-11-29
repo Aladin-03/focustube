@@ -87,6 +87,7 @@ class BuildChannelFeedUseCaseTest {
             )
         assertEquals(listOf("new"), sectionIds(feed, FeedSection.New))
         assertEquals(listOf("best-80-newer", "best-80", "best-50"), sectionIds(feed, FeedSection.BestForGoal))
+        assertEquals(listOf(FeedSection.BestForGoal, FeedSection.New), feed.sections.map { it.section })
     }
 
     @Test
@@ -104,9 +105,13 @@ class BuildChannelFeedUseCaseTest {
     }
 
     @Test
-    fun goalWithoutKeyShowsDateSectionsWithTheNoteMode() {
+    fun goalWithoutKeyShowsDateSectionsWithTheNoteMode_andNoLevels() {
         val feed = build(listOf(item("a", 1, 90)), emptySet(), emptySet(), hasGoal = true, hasKey = false, today, zone)
         assertEquals(FeedMode.DatedNoKey, feed.mode)
         assertEquals(listOf(FeedSection.ThisWeek), feed.sections.map { it.section })
+        assertEquals(null, feed.sections.single().videos.single().relevance) // scored earlier, but no key now
+
+        val goalLess = build(listOf(item("a", 1, 90)), emptySet(), emptySet(), false, false, today, zone)
+        assertEquals(null, goalLess.sections.single().videos.single().relevance)
     }
 }
