@@ -286,10 +286,12 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
   (0 units, 0 OpenAI calls). Hidden: videos the persona watched or marked complete.
   - No goal: date sections by calendar days in the phone's zone: This week (0-7 days), This month
     (8-30), Last 6 months (31-182), newest first. Older uploads are not shown.
-  - Goal but no OpenAI key: the same date sections, with a note and "Open Settings".
-  - Goal and key: **New** = last 30 days with score >= 60, newest first; then **Best for your
-    goal** = score >= 50, any age, not already in New, highest score first (ties newest first),
-    20 at a time ("Show more" adds 20; leaving the screen resets it).
+  - Goal but no OpenAI key: the same date sections, with a note and "Open Settings". Date
+    sections never carry scores, so no level meters show without a key (the channel page offers
+    the goal sort, the only place it shows levels, only with a key).
+  - Goal and key: **Best for your goal** first = score >= 50, any age, not in New, highest score
+    first (ties newest first), 20 at a time ("Show more" adds 20; leaving the screen resets it);
+    then **New** = last 30 days with score >= 60, newest first.
   - Each section can be collapsed; collapsed sections are remembered per persona in
     `AppPreferences` (`collapsed_sections_<personaId>`).
   - No dots or counters: channel rows show "Latest upload 2 h ago".
@@ -379,6 +381,8 @@ from the persona's own channels (tag "Your channel"), and returns the top 15.
   is only loaded, never played again under the end state.
 - Known limitation: while paused, YouTube's embed can show a "More videos" shelf. It can't be
   turned off in the embedded player.
+- A Short's player shrinks (keeping 9:16, at most 560 dp tall) so its title, meta and the action
+  buttons always fit on screen without scrolling (`ShortPlayerLayout` measures them first).
 - On end of video, stop and show FocusTube's own end state over the player so YouTube's end-screen
   suggestions are never shown.
 - Progress goes to History through `MarkWatchedUseCase`: watched at ≥ 50% of the length, or at

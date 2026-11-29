@@ -57,12 +57,15 @@ Changed on 29 Nov 2026 (Milestone 5.1).
   - **Persona without a goal:** latest uploads in three sections: **This week** (last 7 days),
     **This month** (8 to 30 days ago) and **Last 6 months** (31 days to 6 months ago), newest
     first. Nothing older than 6 months; the channel page has the rest.
-  - **Persona with a goal:** a **New** section (uploads from the last 30 days that are relevant to
-    the goal), then **Best for your goal**: the channels' videos of any age, ranked by how well they
-    fit the goal, each with its level (beginner, intermediate, advanced). This is the
-    "From your channels" idea, brought forward from v1.1.
+  - **Persona with a goal:** **Best for your goal** first: the channels' videos of any age, ranked
+    by how well they fit the goal, each with its level (beginner, intermediate, advanced). Below it,
+    a **New** section (uploads from the last 30 days that are relevant to the goal). This is the
+    "From your channels" idea, brought forward from v1.1. (Order changed on 29 Nov 2026: Best
+    first.)
   - Without an OpenAI key, a goal persona's feed shows the three date sections instead, with a
     short note: "Add your OpenAI key to sort these by your goal" and an Open Settings link.
+    No levels are shown without a key (on the feed or the channel page), even for videos scored
+    earlier; they come back once a key is saved.
   - Every section can be collapsed and expanded. The app remembers which sections are collapsed,
     for each persona, across restarts.
 - Channels list (second half): the persona's channels by name, "Latest upload 2 h ago",

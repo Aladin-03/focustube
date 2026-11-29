@@ -67,8 +67,8 @@ Added 29 Nov 2026 after Aladin used Milestone 5. Branch `m5.1-channel-feed`.
   `channel_upload`, `video`) stays shared.
 - Mark complete: `history.completed_at`, `MarkCompleteUseCase` / undo, button on Channels feed rows,
   channel page rows and in the player, "Completed" tag and "Undo complete" in History.
-- Channel feed by section (08): goal-less = This week / This month / Last 6 months; goal = New +
-  Best for your goal. Collapsible sections, collapsed state saved per persona.
+- Channel feed by section (08): goal-less = This week / This month / Last 6 months; goal = Best for
+  your goal, then New. Collapsible sections, collapsed state saved per persona.
 - OpenAI groundwork pulled forward from Milestone 6: encrypted OpenAI key in Settings with Test,
   `OpenAiDataSource`, `AppError.NoOpenAiKey`.
 - Relevance: back catalog loading (up to 300 newest uploads per channel), `video_relevance` table,
@@ -81,8 +81,10 @@ Added 29 Nov 2026 after Aladin used Milestone 5. Branch `m5.1-channel-feed`.
 - Add a channel in persona A: persona B is unchanged. Add it to B too, remove it from A: B keeps it.
 - Goal-less persona: three date sections, nothing older than 6 months, collapse one, force-stop,
   reopen: still collapsed.
-- Goal persona with a key: New and Best for your goal fill, with levels; change the goal and the
-  ranking updates; no key: date sections plus the note.
+- Goal persona with a key: Best for your goal (first) and New (below it) fill, with levels; change
+  the goal and the ranking updates; no key: date sections plus the note, and no level meters.
+- A Short in the player: Watch later, Complete and Channel are visible without scrolling (phone and
+  tablet, portrait); the video keeps its shape.
 - Mark complete on a feed row and in the player: gone from the feed at once, Undo works, shows in
   History as Completed, Undo complete brings it back. A video watched past half is not in the feed.
 - YouTube units spent and OpenAI calls are reported (back catalog once per channel; no re-scoring
