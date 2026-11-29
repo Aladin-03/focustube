@@ -8,6 +8,8 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -120,6 +122,23 @@ class ChannelsFlowTest {
         composeRule.onNodeWithText(text(R.string.action_more_uploads)).performClick()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Video fred-u11"))
         composeRule.onNodeWithText("Video fred-u11").assertIsDisplayed()
+    }
+
+    @Test
+    fun feedSectionsCollapse_andMarkCompleteHidesAVideoWithUndo() {
+        addFred()
+        waitFor(hasText("Video fred-u0"))
+        val week = text(R.string.feed_section_week)
+        composeRule.onNodeWithText(week).performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Video fred-u0").fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithText(week).performClick()
+        waitFor(hasText("Video fred-u0"))
+
+        composeRule.onAllNodesWithContentDescription(text(R.string.action_mark_complete))[0].performClick()
+        waitFor(hasText(text(R.string.marked_complete)))
+        composeRule.onNodeWithText("Video fred-u0").assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.action_undo)).performClick()
+        waitFor(hasText("Video fred-u0"))
     }
 
     @Test

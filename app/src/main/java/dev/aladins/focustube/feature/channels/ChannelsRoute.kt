@@ -21,6 +21,7 @@ fun ChannelsRoute(
         actions =
             ChannelsActions(
                 onTabChange = viewModel::onTabChange,
+                onToggleSection = viewModel::onToggleSection,
                 onCheckNow = viewModel::onCheckNow,
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,

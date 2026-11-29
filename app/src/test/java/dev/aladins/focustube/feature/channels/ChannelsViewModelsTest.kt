@@ -3,11 +3,14 @@ package dev.aladins.focustube.feature.channels
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import dev.aladins.focustube.domain.model.ChannelFeed
 import dev.aladins.focustube.domain.model.ChannelQuery
+import dev.aladins.focustube.domain.model.FeedSection
 import dev.aladins.focustube.domain.model.WatchProgress
+import dev.aladins.focustube.domain.usecase.BuildChannelFeedUseCase
 import dev.aladins.focustube.domain.usecase.CheckUploadsUseCase
 import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
-import dev.aladins.focustube.domain.usecase.GroupByDayUseCase
+import dev.aladins.focustube.domain.usecase.GroupByAgeUseCase
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
@@ -17,6 +20,7 @@ import dev.aladins.focustube.testing.ChannelTestRig
 import dev.aladins.focustube.testing.FakeHistoryRepository
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeQuotaRepository
+import dev.aladins.focustube.testing.FakeSettingsRepository
 import dev.aladins.focustube.testing.FakeWatchLaterRepository
 import dev.aladins.focustube.testing.FakeYouTubeApi
 import dev.aladins.focustube.testing.MainDispatcherRule
@@ -51,11 +55,13 @@ class ChannelsViewModelsTest {
     private val history = FakeHistoryRepository()
     private val marks = ObserveLibraryMarksUseCase(watchLater, history)
     private val quota = FakeQuotaRepository()
+    private val settings = FakeSettingsRepository()
 
     private fun myChannels() = ChannelsViewModel(
         personas, rig.repository, quota, marks, ToggleWatchLaterUseCase(watchLater),
         history, MarkCompleteUseCase(history, clock), UndoCompleteUseCase(history),
-        CheckUploadsUseCase(rig.repository, clock), GroupByDayUseCase(), clock, ZoneId.of("UTC")
+        CheckUploadsUseCase(rig.repository, clock), settings, BuildChannelFeedUseCase(GroupByAgeUseCase()),
+        clock, ZoneId.of("UTC")
     )
 
     private suspend fun follow(slug: String, vararg personaIds: Long) {
@@ -70,8 +76,8 @@ class ChannelsViewModelsTest {
         myChannels().uiState.test {
             val state = expectMostRecentItem()
             assertEquals(listOf("Fred Channel"), state.channels.map { it.title })
-            assertEquals(6, state.feed.size) // u0..u5: one per day
-            assertEquals(listOf("fred-u0"), state.feed.first().items.map { it.id })
+            assertEquals(listOf(FeedSection.ThisWeek), state.feed.sections.map { it.section })
+            assertEquals((0..5).map { "fred-u$it" }, state.feed.ids()) // u0..u5, newest first
             assertEquals(now, state.lastCheckedAt)
         }
     }
@@ -81,19 +87,19 @@ class ChannelsViewModelsTest {
         follow("fred", 1)
         val vm = myChannels()
         vm.uiState.test {
-            val first = expectMostRecentItem().feed.first().items.first()
+            val first = expectMostRecentItem().feed.sections.first().videos.first().video
             assertEquals("fred-u0", first.id)
             vm.onMarkComplete(first)
             val after = expectMostRecentItem()
             assertEquals(first, after.completeUndo)
-            assertFalse(after.feed.flatMap { it.items }.any { it.id == "fred-u0" })
+            assertFalse("fred-u0" in after.feed.ids())
 
             vm.onUndoComplete()
-            assertEquals("fred-u0", expectMostRecentItem().feed.first().items.first().id)
+            assertEquals("fred-u0", expectMostRecentItem().feed.sections.first().videos.first().video.id)
             assertTrue(history.observe(1).first().isEmpty()) // never played: History is clean again
 
             history.save(1, "fred-u1", WatchProgress(400, 664, true), now)
-            assertFalse(expectMostRecentItem().feed.flatMap { it.items }.any { it.id == "fred-u1" })
+            assertFalse("fred-u1" in expectMostRecentItem().feed.ids())
         }
     }
 
@@ -124,13 +130,31 @@ class ChannelsViewModelsTest {
     }
 
     @Test
+    fun collapsingASectionIsRememberedForThatPersona() = runTest {
+        follow("fred", 1)
+        val vm = myChannels()
+        vm.uiState.test {
+            val week = expectMostRecentItem().feed.sections.single()
+            vm.onToggleSection(week)
+            val collapsed = expectMostRecentItem().feed.sections.single()
+            assertTrue(collapsed.isCollapsed)
+            assertEquals(setOf(FeedSection.ThisWeek), settings.collapsed.value[1L])
+            assertEquals(null, settings.collapsed.value[2L])
+            vm.onToggleSection(collapsed)
+            assertFalse(expectMostRecentItem().feed.sections.single().isCollapsed)
+        }
+    }
+
+    private fun ChannelFeed.ids() = sections.flatMap { s -> s.videos.map { it.video.id } }
+
+    @Test
     fun checkNowFindsNewUploads_andIsOffAtTheDailyLimit() = runTest {
         follow("fred", 1)
         val vm = myChannels()
         vm.uiState.test {
             api.addUpload("fred", "fred-new-1")
             vm.onCheckNow()
-            assertEquals("fred-new-1", expectMostRecentItem().feed.first().items.first().id)
+            assertEquals("fred-new-1", expectMostRecentItem().feed.sections.first().videos.first().video.id)
             quota.exhaust()
             assertFalse(expectMostRecentItem().canCheck)
         }

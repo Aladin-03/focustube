@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.core.designsystem.components.CollapsibleSection
 import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.FtSwipeToDismiss
 import dev.aladins.focustube.core.designsystem.components.InfoBox
@@ -37,6 +38,8 @@ import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.dayHeaderText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.Channel
+import dev.aladins.focustube.domain.model.FeedSection
+import dev.aladins.focustube.domain.model.FeedSectionContent
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.feature.channels.components.ChannelRow
 import java.time.LocalDate
@@ -50,6 +53,7 @@ import kotlin.time.toJavaInstant
 /** Everything the My channels screen can ask for. */
 data class ChannelsActions(
     val onTabChange: (ChannelsTab) -> Unit,
+    val onToggleSection: (FeedSectionContent) -> Unit,
     val onCheckNow: () -> Unit,
     val onOpenVideo: (String) -> Unit,
     val onOpenChannel: (String) -> Unit,
@@ -64,8 +68,8 @@ data class ChannelsActions(
 )
 
 /**
- * My channels (08): New uploads / Channels (n). New uploads: "CHECKED TODAY 08:10" with Check now,
- * then the last 30 days by day. Channels: rows with "Latest upload"; swipe left removes one from
+ * My channels (08): Feed / Channels (n). Feed: "CHECKED TODAY 08:10" with Check now, then
+ * collapsible sections (This week / This month / Last 6 months) of videos with Mark complete. Channels: rows with "Latest upload"; swipe left removes one from
  * this persona (Undo). The + in the top bar opens Add channel.
  */
 @Composable
@@ -90,7 +94,7 @@ fun ChannelsScreen(state: ChannelsUiState, actions: ChannelsActions, modifier: M
         Column(Modifier.fillMaxSize()) {
             SegmentedTabs(
                 options = listOf(
-                    stringResource(R.string.channels_tab_new_uploads),
+                    stringResource(R.string.channels_tab_feed),
                     stringResource(R.string.channels_tab_channels, state.channels.size)
                 ),
                 selectedIndex = state.tab.ordinal,
@@ -116,7 +120,7 @@ fun ChannelsScreen(state: ChannelsUiState, actions: ChannelsActions, modifier: M
                         onAction = actions.onAddChannel
                     )
 
-                state.tab == ChannelsTab.NewUploads -> Feed(state, actions)
+                state.tab == ChannelsTab.Feed -> Feed(state, actions)
 
                 else -> ChannelList(state, actions)
             }
@@ -150,7 +154,7 @@ private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
                 )
             }
         }
-        if (state.feed.isEmpty()) {
+        if (state.feed.isEmpty) {
             item {
                 EmptyState(
                     title = stringResource(R.string.feed_empty_title),
@@ -160,32 +164,42 @@ private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
                 )
             }
         }
-        state.feed.forEach { day ->
-            item(key = "day-${day.date}") {
-                Text(
-                    text = dayHeaderText(day.date, state.today),
-                    style = FocusTubeTheme.typography.dayHeader,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(
-                        horizontal = spacing.screenHorizontal,
-                        vertical = spacing.sm
-                    ).semantics {
-                        heading()
-                    }
+        state.feed.sections.forEach { section ->
+            item(key = "section-${section.section.key}") {
+                CollapsibleSection(
+                    title = stringResource(section.section.titleRes()),
+                    isExpanded = !section.isCollapsed,
+                    onToggle = { actions.onToggleSection(section) },
+                    stateText = stringResource(
+                        if (section.isCollapsed) R.string.section_collapsed else R.string.section_expanded
+                    ),
+                    modifier = Modifier.animateItem()
                 )
             }
-            items(day.items, key = { "v-${it.id}" }) { video ->
-                VideoListItem(
-                    video = video,
-                    marks = state.marks,
-                    now = now,
-                    onOpen = { actions.onOpenVideo(video.id) },
-                    onToggleWatchLater = { actions.onToggleWatchLater(video.id) },
-                    onToggleComplete = { actions.onMarkComplete(video) }
-                )
+            if (!section.isCollapsed) {
+                items(section.videos, key = { "v-${it.video.id}" }) { item ->
+                    VideoListItem(
+                        video = item.video,
+                        marks = state.marks,
+                        now = now,
+                        onOpen = { actions.onOpenVideo(item.video.id) },
+                        onToggleWatchLater = { actions.onToggleWatchLater(item.video.id) },
+                        onToggleComplete = { actions.onMarkComplete(item.video) },
+                        modifier = Modifier.animateItem()
+                    )
+                }
             }
         }
     }
+}
+
+/** The title of a feed section. */
+private fun FeedSection.titleRes(): Int = when (this) {
+    FeedSection.ThisWeek -> R.string.feed_section_week
+    FeedSection.ThisMonth -> R.string.feed_section_month
+    FeedSection.LastSixMonths -> R.string.feed_section_six_months
+    FeedSection.New -> R.string.feed_section_new
+    FeedSection.BestForGoal -> R.string.feed_section_best
 }
 
 @Composable

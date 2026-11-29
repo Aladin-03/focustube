@@ -167,7 +167,7 @@
     <string name="watch_later">Watch later</string>
     <!-- 08 My channels -->
     <string name="action_add_channel">Add a channel</string>
-    <string name="channels_tab_new_uploads">New uploads</string>
+    <string name="channels_tab_feed">Feed</string>
     <string name="channels_tab_channels">Channels (%1$d)</string>
     <string name="channels_checked_today">Checked today %1$s</string>
     <string name="channels_checked_yesterday">Checked yesterday %1$s</string>
@@ -176,8 +176,15 @@
     <string name="action_check_now">Check now</string>
     <string name="channels_empty_title">No channels yet</string>
     <string name="channels_empty_message">Add channels you trust. Their new uploads appear here, newest first.</string>
-    <string name="feed_empty_title">No new uploads</string>
-    <string name="feed_empty_message">Nothing from your channels in the last 30 days.</string>
+    <string name="feed_empty_title">Nothing new</string>
+    <string name="feed_empty_message">Nothing from your channels in the last 6 months that you haven\'t watched or completed.</string>
+    <string name="feed_section_week">This week</string>
+    <string name="feed_section_month">This month</string>
+    <string name="feed_section_six_months">Last 6 months</string>
+    <string name="feed_section_new">New</string>
+    <string name="feed_section_best">Best for your goal</string>
+    <string name="section_expanded">Expanded</string>
+    <string name="section_collapsed">Collapsed</string>
     <string name="channel_latest_upload">Latest upload %1$s</string>
     <string name="channel_no_uploads">No uploads saved yet</string>
     <plurals name="channel_subscribers"><item quantity="one">%1$s subscriber</item><item quantity="other">%1$s subscribers</item></plurals>
