@@ -9,6 +9,9 @@ import dev.aladins.focustube.data.local.entity.FeedbackEntity
 import dev.aladins.focustube.data.local.entity.HiddenChannelEntity
 import dev.aladins.focustube.data.local.entity.PickBatchEntity
 import dev.aladins.focustube.data.local.entity.PickEntity
+import dev.aladins.focustube.data.local.entity.RoadmapEntity
+import dev.aladins.focustube.data.local.entity.RoadmapStageEntity
+import dev.aladins.focustube.data.local.entity.RoadmapVideoEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -314,6 +317,95 @@ class MigrationTest {
             assertEquals("Ana", database.hiddenChannelDao().observe(1).first().single().title)
             assertEquals(1, picks.keepNewest(1, keep = 0))
             assertEquals(emptyList<String>(), picks.recentVideoIds(1, batches = 3))
+        } finally {
+            database.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    /**
+     * The M6 -> M6.1 upgrade: picks, feedback, hidden channels, scores, completed marks, Watch later
+     * and History survive; the roadmap tables start empty and work (stages and videos go with it).
+     */
+    @Test
+    fun version6To7KeepsEverything_andAddsRoadmaps() = runTest {
+        helper.createDatabase(dbName, 6).apply {
+            execSQL(
+                "INSERT INTO persona (id, name, goal, regions, created_at, archived_at) VALUES " +
+                    "(1, 'Guitar', 'Learn', 'US', 100, NULL), (2, 'General', NULL, 'US', 200, NULL)"
+            )
+            execSQL(
+                "INSERT INTO video (youtube_id, title, channel_id, channel_title, duration_sec, published_at, " +
+                    "view_count, is_short, description, thumbnail_url, fetched_at) VALUES " +
+                    "('v1', 'Video', 'c1', 'Fred', 664, 0, 10, 0, '', NULL, 5), " +
+                    "('v2', 'Other', 'c2', 'Ana', 300, 0, 10, 0, '', NULL, 5)"
+            )
+            execSQL(
+                "INSERT INTO channel (youtube_id, title, handle, avatar_url, subscriber_count, video_count, " +
+                    "uploads_playlist_id, uploads_next_token, last_checked_at, fetched_at, back_catalog_at) VALUES " +
+                    "('c1', 'Fred', '@fred', NULL, 1000, 2, 'UU1', NULL, 9, 5, 11)"
+            )
+            execSQL("INSERT INTO persona_channel (persona_id, channel_id, added_at) VALUES (1, 'c1', 6)")
+            execSQL(
+                "INSERT INTO video_relevance (persona_id, video_id, goal_hash, score, level, scored_at) VALUES " +
+                    "(1, 'v1', 'abc', 85, 'BEGINNER', 12)"
+            )
+            execSQL("INSERT INTO watch_later (persona_id, video_id, added_at) VALUES (1, 'v1', 7)")
+            execSQL(
+                "INSERT INTO history (persona_id, video_id, last_watched_at, position_sec, duration_sec, is_watched, " +
+                    "watched_at, completed_at) VALUES (1, 'v1', 8, 400, 664, 1, 8, 9)"
+            )
+            execSQL(
+                "INSERT INTO pick_batch (id, persona_id, created_at, regions, goal_hash, phrases) VALUES " +
+                    "(1, 1, 20, 'US', 'g', '[\"a\"]')"
+            )
+            execSQL(
+                "INSERT INTO pick (batch_id, video_id, rank, page, reason, level, is_new_voice) VALUES " +
+                    "(1, 'v2', 0, 0, 'Fits', 'BEGINNER', 1)"
+            )
+            execSQL(
+                "INSERT INTO feedback (persona_id, video_id, channel_id, type, at) VALUES (1, 'v2', 'c2', 'UP', 21)"
+            )
+            execSQL("INSERT INTO hidden_channel (persona_id, channel_id, at) VALUES (1, 'c9', 22)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 7, true).apply {
+            for (table in listOf("roadmap", "roadmap_stage", "roadmap_video")) {
+                query("SELECT COUNT(*) FROM $table").use {
+                    it.moveToFirst()
+                    assertEquals(table, 0, it.getInt(0))
+                }
+            }
+            close()
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.databaseBuilder(context, FocusTubeDatabase::class.java, dbName).build()
+        try {
+            assertEquals(listOf("Guitar", "General"), database.personaDao().observeActive().first().map { it.name })
+            assertEquals(listOf("c1"), database.channelDao().followedIds(1))
+            assertEquals(85, database.relevanceDao().observe(1).first().single().score)
+            assertEquals(listOf("v1"), database.watchLaterDao().observeIds(1).first())
+            assertEquals(9L, database.historyDao().get(1, "v1")?.completedAt)
+            assertEquals(listOf("v2"), database.picksDao().observePicks(1).first().map { it.video.youtubeId })
+            assertEquals("UP", database.feedbackDao().get(1, "v2")?.type)
+            assertEquals(listOf("c9"), database.hiddenChannelDao().observeIds(1).first())
+
+            val roadmaps = database.roadmapDao()
+            val id = roadmaps.insert(
+                RoadmapEntity(
+                    personaId = 1,
+                    topic = "Learn",
+                    topicNormalized = "learn",
+                    regions = "US",
+                    createdAt = 1,
+                    builtAt = 1
+                )
+            )
+            roadmaps.insertStages(listOf(RoadmapStageEntity(id, 0, "BEGINNER", "Basics", doneAt = null)))
+            roadmaps.insertVideos(listOf(RoadmapVideoEntity(id, "v1", 0, 0, "Fits", isNewVoice = true)))
+            assertEquals(listOf("v1"), roadmaps.observeVideos(id).first().map { it.video.youtubeId })
+            roadmaps.delete(id)
+            assertEquals(emptyList<RoadmapStageEntity>(), roadmaps.stages(id))
         } finally {
             database.close()
             context.deleteDatabase(dbName)
