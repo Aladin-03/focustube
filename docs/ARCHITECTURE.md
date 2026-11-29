@@ -380,9 +380,12 @@ Reshaped 29 Nov 2026. One Refresh builds a batch of up to 36 ranked picks, shown
 4. **Rank:** OpenAI (`RankPicksPrompt`) gets the goal, the feedback summary and the 60 candidates as
    numbered lines (title, channel, length, "Short", subscribers, first 200 characters of the
    description) and returns up to 36 in order: `{n, reason, level}`. The system prompt also says
-   "Subscriber count is not a measure of quality; don't favour big channels." Unknown or repeated
-   numbers are dropped; invalid JSON, or fewer than 12 usable picks, -> one retry, then
-   `OpenAiBadResponse`. Both prompts carry a `VERSION`.
+   "Subscriber count is not a measure of quality; don't favour big channels." and "Include at least
+   9 videos from channels under 100K subscribers when they fit the goal." (`RankPicksPrompt`
+   VERSION 2). Unknown or repeated numbers are dropped; invalid JSON, or fewer than 12 usable picks,
+   -> one retry, then `OpenAiBadResponse`. Fewer than 24 picks: OpenAI is asked once more about
+   the candidates it didn't choose and its picks are added after the first ones (0 YouTube units;
+   if that call fails, the first answer stands). Both prompts carry a `VERSION`.
 5. **New voice per page (`ApplyNewVoiceQuotaUseCase`):** the ranked list is cut into pages of 12.
    If a page has fewer than 3 small creators, the lowest-ranked others on that page swap with the
    best-ranked small creators from later pages. At most 2 Shorts per page: extra Shorts swap with
@@ -413,7 +416,7 @@ stay, with tags).
   screen shows a note and keeps the picks until Refresh. Nothing runs automatically.
 - Applying a different region choice on the Picks tab saves it on the persona and starts a Refresh.
 - Cost per Refresh: 4 searches (400 units) + about 8 detail calls = **about 408 units** (measured on
-  the phone: 405-406), and 2 OpenAI calls (measured: about 5,000 prompt and 450-900 completion
+  the phone: 405-406), and 2 OpenAI calls (3 when the ranking is topped up) (measured: about 5,000 prompt and 450-900 completion
   tokens, about $0.003 at gpt-4.1-mini prices).
   "Show more" and reopening cost nothing.
 

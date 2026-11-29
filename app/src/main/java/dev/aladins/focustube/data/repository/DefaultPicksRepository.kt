@@ -106,9 +106,30 @@ class DefaultPicksRepository @Inject constructor(
         goal: String,
         feedback: FeedbackSummary,
         candidates: List<Candidate>,
-        limit: Int
+        limit: Int,
+        topUpBelow: Int
     ): AppResult<List<RankedPick>> {
-        val enough = minOf(PICKS_PER_PAGE, candidates.size)
+        val first =
+            when (val answer = ask(goal, feedback, candidates, limit, minOf(PICKS_PER_PAGE, candidates.size))) {
+                is AppResult.Failure -> return answer
+                is AppResult.Success -> answer.value
+            }
+        val chosen = first.map { it.candidate.video.id }.toSet()
+        val rest = candidates.filter { it.video.id !in chosen }
+        if (first.size >= topUpBelow || rest.isEmpty()) return AppResult.Success(first)
+        // Too few: once more about the candidates it left out (0 YouTube units), added after the first ones.
+        val more = ask(goal, feedback, rest, limit - first.size, enough = 1)
+        return AppResult.Success(first + ((more as? AppResult.Success)?.value).orEmpty())
+    }
+
+    /** One rank call (with chatJson's retry); an answer with fewer than [enough] usable picks is asked again. */
+    private suspend fun ask(
+        goal: String,
+        feedback: FeedbackSummary,
+        candidates: List<Candidate>,
+        limit: Int,
+        enough: Int
+    ): AppResult<List<RankedPick>> {
         val answer = openAi.chatJson(
             system = RankPicksPrompt.system(limit),
             user = RankPicksPrompt.user(goal, feedback, candidates),

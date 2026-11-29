@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
  * to them by number. Titles and descriptions come from YouTube and are treated as data.
  */
 object RankPicksPrompt {
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** Description characters sent per candidate. */
     private const val DESCRIPTION_CHARS = 200
@@ -23,6 +23,7 @@ object RankPicksPrompt {
         Prefer videos that teach or show something useful over vlogs, unboxings and reaction videos;
         avoid near-duplicates; follow the liked and disliked examples.
         Subscriber count is not a measure of quality; don't favour big channels.
+        Include at least 9 videos from channels under 100K subscribers when they fit the goal.
         For each give "reason": one sentence under 90 characters telling the learner why this video,
         without repeating the title, and "level": "beginner", "intermediate" or "advanced".
         Reply with JSON only: {"items":[{"n":3,"reason":"...","level":"intermediate"}]}

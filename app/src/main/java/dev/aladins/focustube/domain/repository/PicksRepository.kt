@@ -42,12 +42,17 @@ interface PicksRepository {
         count: Int
     ): AppResult<List<String>>
 
-    /** OpenAI ranks [candidates] for the goal and returns up to [limit], best first. */
+    /**
+     * OpenAI ranks [candidates] for the goal and returns up to [limit], best first. When fewer than
+     * [topUpBelow] come back, it is asked once more about the candidates it didn't choose and its
+     * extra picks are added after the first ones (if that second call fails, the first answer stands).
+     */
     suspend fun rank(
         goal: String,
         feedback: FeedbackSummary,
         candidates: List<Candidate>,
-        limit: Int
+        limit: Int,
+        topUpBelow: Int = 0
     ): AppResult<List<RankedPick>>
 
     /** Saves a batch (picks with page and new-voice already set) and keeps the persona's newest [keep]. */

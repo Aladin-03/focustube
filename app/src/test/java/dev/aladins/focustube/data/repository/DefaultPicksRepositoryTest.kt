@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -69,6 +70,59 @@ class DefaultPicksRepositoryTest {
             1,
             (rig.picks.rank("Learn", FeedbackSummary(), candidates.take(1), 36) as AppResult.Success).value.size
         )
+    }
+
+    private val sixty = (1..60).map { Candidate(video("c$it"), 5_000, null) }
+
+    private fun items(numbers: List<Int>) =
+        """{"items":[${numbers.joinToString(",") { """{"n":$it,"reason":"Why $it","level":"beginner"}""" }}]}"""
+
+    @Test
+    fun fewerThan24_asksOnceMoreAboutTheRest_andAddsThemAfter() = runTest {
+        val rig = rig()
+        var call = 0
+        rig.openAi.answer = { request ->
+            call++
+            // First: 14 picks. Second: it only sees the 46 it didn't choose, renumbered 1..46.
+            if (call == 1) items((1..14).toList()) else items(listOf(1, 2, 3, 4, 5))
+        }
+        val ranked = (
+            rig.picks.rank(
+                "Learn",
+                FeedbackSummary(),
+                sixty,
+                limit = 36,
+                topUpBelow = 24
+            ) as AppResult.Success
+            ).value
+        assertEquals(19, ranked.size)
+        assertEquals((1..19).map { "c$it" }, ranked.map { it.candidate.video.id })
+        assertEquals(2, rig.openAi.chatRequests.size)
+        val second = rig.openAi.chatRequests[1]
+        assertEquals(46, second.messages.last().content.lines().count { Regex("""\d+\. .*""").matches(it) })
+        assertTrue(second.messages.first().content.contains("pick up to 22"))
+        assertTrue(second.messages.first().content.contains("at least 9 videos from channels under 100K subscribers"))
+    }
+
+    @Test
+    fun aFailedTopUpKeepsTheFirstAnswer_andEnoughMeansNoSecondCall() = runTest {
+        val rig = rig()
+        var call = 0
+        rig.openAi.answer = {
+            call++
+            if (call == 1) items((1..14).toList()) else "not json"
+        }
+        val kept = (rig.picks.rank("Learn", FeedbackSummary(), sixty, 36, topUpBelow = 24) as AppResult.Success).value
+        assertEquals(14, kept.size)
+        assertEquals(3, rig.openAi.chatRequests.size) // 1 + the top-up and its one retry
+
+        rig.openAi.chatRequests.clear()
+        rig.openAi.answer = { items((1..30).toList()) }
+        assertEquals(
+            30,
+            (rig.picks.rank("Learn", FeedbackSummary(), sixty, 36, topUpBelow = 24) as AppResult.Success).value.size
+        )
+        assertEquals(1, rig.openAi.chatRequests.size)
     }
 
     @Test

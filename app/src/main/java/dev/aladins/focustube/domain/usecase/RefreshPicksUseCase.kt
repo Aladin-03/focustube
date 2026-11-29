@@ -104,7 +104,7 @@ class RefreshPicksUseCase @Inject constructor(
         if (gathered.candidates.isEmpty()) return AppResult.Failure(AppError.NoResults)
 
         val ranked =
-            when (val result = picks.rank(goal, summary, gathered.candidates, BATCH_SIZE)) {
+            when (val result = picks.rank(goal, summary, gathered.candidates, BATCH_SIZE, topUpBelow = TOP_UP_BELOW)) {
                 is AppResult.Failure -> {
                     waitingForRank[personaId] = gathered
                     return result
@@ -206,6 +206,9 @@ class RefreshPicksUseCase @Inject constructor(
 
         /** Picks per batch (3 pages of 12). */
         const val BATCH_SIZE = 36
+
+        /** Fewer picks than this: OpenAI is asked once more about the rest (2 pages' worth). */
+        const val TOP_UP_BELOW = 24
 
         /** Candidates sent to OpenAI for ranking. */
         const val CANDIDATES_RANKED = 60
