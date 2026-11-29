@@ -5,6 +5,10 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.aladins.focustube.data.local.database.FocusTubeDatabase
+import dev.aladins.focustube.data.local.entity.FeedbackEntity
+import dev.aladins.focustube.data.local.entity.HiddenChannelEntity
+import dev.aladins.focustube.data.local.entity.PickBatchEntity
+import dev.aladins.focustube.data.local.entity.PickEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -227,6 +231,89 @@ class MigrationTest {
             assertEquals(null, watched?.completedAt)
             assertEquals(20L, database.historyDao().get(2, "v2")?.positionSec)
             assertEquals(13L, database.quotaDao().unitsBlocking("2026-11-28"))
+        } finally {
+            database.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    /**
+     * The M5.1 -> M6 upgrade: channels, scores, completed marks, Watch later and History survive;
+     * the four picks tables start empty and work (a batch's picks go with it).
+     */
+    @Test
+    fun version5To6KeepsEverything_andAddsPicksFeedbackAndHiddenChannels() = runTest {
+        helper.createDatabase(dbName, 5).apply {
+            execSQL(
+                "INSERT INTO persona (id, name, goal, regions, created_at, archived_at) VALUES " +
+                    "(1, 'Guitar', 'Learn', 'US', 100, NULL), (2, 'General', NULL, 'US', 200, NULL)"
+            )
+            execSQL(
+                "INSERT INTO video (youtube_id, title, channel_id, channel_title, duration_sec, published_at, " +
+                    "view_count, is_short, description, thumbnail_url, fetched_at) VALUES " +
+                    "('v1', 'Video', 'c1', 'Fred', 664, 0, 10, 0, '', NULL, 5), " +
+                    "('v2', 'Other', 'c2', 'Ana', 300, 0, 10, 0, '', NULL, 5)"
+            )
+            execSQL(
+                "INSERT INTO channel (youtube_id, title, handle, avatar_url, subscriber_count, video_count, " +
+                    "uploads_playlist_id, uploads_next_token, last_checked_at, fetched_at, back_catalog_at) VALUES " +
+                    "('c1', 'Fred', '@fred', NULL, 1000, 2, 'UU1', NULL, 9, 5, 11), " +
+                    "('c2', 'Ana', NULL, NULL, NULL, NULL, 'UU2', NULL, NULL, 5, NULL)"
+            )
+            execSQL(
+                "INSERT INTO persona_channel (persona_id, channel_id, added_at) VALUES (1, 'c1', 6), (2, 'c1', 7), (2, 'c2', 8)"
+            )
+            execSQL(
+                "INSERT INTO channel_upload (channel_id, video_id, published_at) VALUES ('c1', 'v1', 0), ('c2', 'v2', 0)"
+            )
+            execSQL(
+                "INSERT INTO video_relevance (persona_id, video_id, goal_hash, score, level, scored_at) VALUES " +
+                    "(1, 'v1', 'abc', 85, 'BEGINNER', 12)"
+            )
+            execSQL("INSERT INTO watch_later (persona_id, video_id, added_at) VALUES (1, 'v1', 7), (2, 'v2', 8)")
+            execSQL(
+                "INSERT INTO history (persona_id, video_id, last_watched_at, position_sec, duration_sec, is_watched, " +
+                    "watched_at, completed_at) VALUES (1, 'v1', 8, 400, 664, 1, 8, NULL), (2, 'v2', 9, 0, 300, 0, NULL, 10)"
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 6, true).apply {
+            for (table in listOf("pick_batch", "pick", "feedback", "hidden_channel")) {
+                query("SELECT COUNT(*) FROM $table").use {
+                    it.moveToFirst()
+                    assertEquals(table, 0, it.getInt(0))
+                }
+            }
+            close()
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.databaseBuilder(context, FocusTubeDatabase::class.java, dbName).build()
+        try {
+            assertEquals(listOf("Guitar", "General"), database.personaDao().observeActive().first().map { it.name })
+            val channels = database.channelDao()
+            assertEquals(listOf("c1"), channels.followedIds(1))
+            assertEquals(setOf("c1", "c2"), channels.followedIds(2).toSet())
+            assertEquals(11L, channels.get("c1")?.backCatalogAt)
+            val score = database.relevanceDao().observe(1).first().single()
+            assertEquals(85, score.score)
+            assertEquals("abc", score.goalHash)
+            assertEquals(listOf("v1"), database.watchLaterDao().observeIds(1).first())
+            assertEquals(true, database.historyDao().get(1, "v1")?.isWatched)
+            assertEquals(10L, database.historyDao().get(2, "v2")?.completedAt)
+
+            val picks = database.picksDao()
+            val batchId = picks.insertBatch(
+                PickBatchEntity(personaId = 1, createdAt = 20, regions = "US", goalHash = "g", phrases = "[]")
+            )
+            picks.insertPicks(
+                listOf(PickEntity(batchId, "v1", rank = 0, page = 0, reason = "Fits", level = null, isNewVoice = true))
+            )
+            assertEquals(listOf("v1"), picks.observePicks(batchId).first().map { it.video.youtubeId })
+            database.feedbackDao().upsert(FeedbackEntity(1, "v2", "c2", "DOWN", 21))
+            database.hiddenChannelDao().upsert(HiddenChannelEntity(1, "c2", 22))
+            assertEquals("Ana", database.hiddenChannelDao().observe(1).first().single().title)
+            assertEquals(1, picks.keepNewest(1, keep = 0))
+            assertEquals(emptyList<String>(), picks.recentVideoIds(1, batches = 3))
         } finally {
             database.close()
             context.deleteDatabase(dbName)
