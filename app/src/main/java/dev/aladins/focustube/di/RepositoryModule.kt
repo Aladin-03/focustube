@@ -6,18 +6,26 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.aladins.focustube.data.local.database.RoomTransactionRunner
 import dev.aladins.focustube.data.local.database.TransactionRunner
+import dev.aladins.focustube.data.repository.DefaultCandidateRepository
 import dev.aladins.focustube.data.repository.DefaultChannelRepository
+import dev.aladins.focustube.data.repository.DefaultFeedbackRepository
+import dev.aladins.focustube.data.repository.DefaultHiddenChannelRepository
 import dev.aladins.focustube.data.repository.DefaultHistoryRepository
 import dev.aladins.focustube.data.repository.DefaultPersonaRepository
+import dev.aladins.focustube.data.repository.DefaultPicksRepository
 import dev.aladins.focustube.data.repository.DefaultQuotaRepository
 import dev.aladins.focustube.data.repository.DefaultRelevanceRepository
 import dev.aladins.focustube.data.repository.DefaultSearchRepository
 import dev.aladins.focustube.data.repository.DefaultSettingsRepository
 import dev.aladins.focustube.data.repository.DefaultVideoRepository
 import dev.aladins.focustube.data.repository.DefaultWatchLaterRepository
+import dev.aladins.focustube.domain.repository.CandidateRepository
 import dev.aladins.focustube.domain.repository.ChannelRepository
+import dev.aladins.focustube.domain.repository.FeedbackRepository
+import dev.aladins.focustube.domain.repository.HiddenChannelRepository
 import dev.aladins.focustube.domain.repository.HistoryRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
+import dev.aladins.focustube.domain.repository.PicksRepository
 import dev.aladins.focustube.domain.repository.QuotaRepository
 import dev.aladins.focustube.domain.repository.RelevanceRepository
 import dev.aladins.focustube.domain.repository.SearchRepository
@@ -58,4 +66,16 @@ interface RepositoryModule {
 
     @Binds
     fun bindRelevanceRepository(impl: DefaultRelevanceRepository): RelevanceRepository
+
+    @Binds
+    fun bindPicksRepository(impl: DefaultPicksRepository): PicksRepository
+
+    @Binds
+    fun bindCandidateRepository(impl: DefaultCandidateRepository): CandidateRepository
+
+    @Binds
+    fun bindFeedbackRepository(impl: DefaultFeedbackRepository): FeedbackRepository
+
+    @Binds
+    fun bindHiddenChannelRepository(impl: DefaultHiddenChannelRepository): HiddenChannelRepository
 }

@@ -8,6 +8,9 @@ sealed interface AppError {
     /** YouTube's shared daily limit is used up (or would be by this request). */
     data object QuotaExceeded : AppError
 
+    /** Too little of today's YouTube limit is left to start a big job (a For you Refresh needs about 410 units). */
+    data object NotEnoughQuota : AppError
+
     /** The build has no YouTube key (local.properties). */
     data object MissingYouTubeKey : AppError
 
@@ -25,6 +28,9 @@ sealed interface AppError {
 
     /** OpenAI's answer couldn't be read, even after one retry. */
     data object OpenAiBadResponse : AppError
+
+    /** A search found nothing worth showing (after filtering). */
+    data object NoResults : AppError
 
     /** The video or item no longer exists. */
     data object NotFound : AppError

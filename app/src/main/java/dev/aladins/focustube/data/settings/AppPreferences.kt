@@ -42,6 +42,19 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
     fun collapsedSections(personaId: Long): Flow<Set<String>> =
         dataStore.data.map { it[collapsedKey(personaId)].orEmpty() }
 
+    /**
+     * How many pages of For you batch [batchId] the persona opened with "Show more" (1 at first).
+     * Stored as "batchId:pages", so a new batch starts again at 1.
+     */
+    fun picksPagesShown(personaId: Long, batchId: Long): Flow<Int> = dataStore.data.map { prefs ->
+        val (storedBatch, pages) = prefs[picksPagesKey(personaId)]?.split(':')?.takeIf { it.size == 2 } ?: return@map 1
+        if (storedBatch.toLongOrNull() == batchId) pages.toIntOrNull()?.coerceAtLeast(1) ?: 1 else 1
+    }
+
+    suspend fun setPicksPagesShown(personaId: Long, batchId: Long, pages: Int) {
+        dataStore.edit { it[picksPagesKey(personaId)] = "$batchId:$pages" }
+    }
+
     suspend fun setSectionCollapsed(personaId: Long, key: String, collapsed: Boolean) {
         dataStore.edit { prefs ->
             val now = prefs[collapsedKey(personaId)].orEmpty()
@@ -51,6 +64,8 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
 
     private companion object {
         fun collapsedKey(personaId: Long) = stringSetPreferencesKey("collapsed_sections_$personaId")
+
+        fun picksPagesKey(personaId: Long) = stringPreferencesKey("picks_pages_$personaId")
 
         val CURRENT_PERSONA_ID = longPreferencesKey("current_persona_id")
         val DEFAULT_REGIONS = stringPreferencesKey("default_regions")

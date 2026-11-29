@@ -58,6 +58,12 @@ class FakeYouTubeApi(private val pageSize: Int = 6, private val clock: Clock = C
     /** When set, every call throws it (e.g. an HttpException with a quota body, or an IOException). */
     var failWith: Throwable? = null
 
+    /** Overrides the details of a video by id (picks tests: channels, views, Shorts); null = default. */
+    var videoFor: ((String) -> VideoDto?)? = null
+
+    /** Overrides a channel by id (picks tests: subscribers, country); null = default. */
+    var channelFor: ((String) -> ChannelDto?)? = null
+
     /** Newest-first extra uploads per channel slug (see [addUpload]). */
     private val extraUploads = mutableMapOf<String, MutableList<String>>()
 
@@ -102,7 +108,8 @@ class FakeYouTubeApi(private val pageSize: Int = 6, private val clock: Clock = C
             ids.split(",").map { id ->
                 val uploadAge = UPLOAD_ID.find(id)?.groupValues?.get(1)?.toIntOrNull()
                 val published = extraPublished[id] ?: uploadAge?.let { clock.now() - it.days - 1.hours }
-                videoDto(id, isShort = id.last().digitToIntOrNull()?.rem(3) == 0, publishedAt = published)
+                videoFor?.invoke(id)
+                    ?: videoDto(id, isShort = id.last().digitToIntOrNull()?.rem(3) == 0, publishedAt = published)
             }
         )
     }
@@ -135,9 +142,15 @@ class FakeYouTubeApi(private val pageSize: Int = 6, private val clock: Clock = C
         // YouTube answers with the ids it was asked for; handles and usernames map to "UC_<slug>".
         val dtos =
             when {
-                ids != null -> ids.split(",").map { id -> channelDto(id.removePrefix("UC_"), id) }
+                ids != null -> ids.split(",").map { id ->
+                    channelFor?.invoke(id)
+                        ?: channelDto(id.removePrefix("UC_"), id)
+                }
+
                 handle != null -> listOf(channelDto(handle.removePrefix("@").lowercase()))
+
                 username != null -> listOf(channelDto(username.lowercase()))
+
                 else -> emptyList()
             }
         return ChannelListResponse(dtos)

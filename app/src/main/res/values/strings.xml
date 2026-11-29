@@ -206,6 +206,10 @@
     <string name="error_no_openai_key_message">Sorting by your goal needs an OpenAI key. Add it in Settings.</string>
     <string name="error_openai_key_rejected_title">OpenAI key not accepted</string>
     <string name="error_openai_key_rejected_message">OpenAI refused the key. Check it in Settings, or make a new one on OpenAI\'s site.</string>
+    <string name="error_no_results_title">No videos found</string>
+    <string name="error_no_results_message">Nothing new turned up this time. Try again later, or add a region.</string>
+    <string name="error_not_enough_quota_title">Not enough left today</string>
+    <string name="error_not_enough_quota_message">Not enough of today\'s YouTube limit left for a Refresh. Your saved picks stay. Try again after the reset.</string>
     <string name="error_openai_busy_title">OpenAI is busy</string>
     <string name="error_openai_busy_message">OpenAI is busy or your account is out of credit. Try again later.</string>
     <string name="error_openai_bad_response_title">Couldn\'t read OpenAI\'s answer</string>

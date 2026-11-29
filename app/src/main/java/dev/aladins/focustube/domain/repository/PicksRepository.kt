@@ -1,0 +1,50 @@
+package dev.aladins.focustube.domain.repository
+
+import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.PickBatch
+import dev.aladins.focustube.domain.model.RankedPick
+import kotlinx.coroutines.flow.Flow
+
+/** For you: saved batches, the pages reached, and the two OpenAI steps of a Refresh. */
+interface PicksRepository {
+    /** The persona's newest batch with its picks, or null. */
+    fun observeLatest(personaId: Long): Flow<PickBatch?>
+
+    /** How many pages of batch [batchId] the persona has opened ("Show more"); 1 at first. */
+    fun observePagesShown(personaId: Long, batchId: Long): Flow<Int>
+
+    suspend fun setPagesShown(personaId: Long, batchId: Long, pages: Int)
+
+    /** The hash a batch made for [goal] carries; a batch with another hash is out of date. */
+    fun goalHash(goal: String): String
+
+    /** The newest batch's search phrases (the next Refresh writes different ones). */
+    suspend fun latestPhrases(personaId: Long): List<String>
+
+    /** Ids of videos in the persona's last [batches] batches (those go to the back of a new one). */
+    suspend fun recentPickIds(personaId: Long, batches: Int): Set<String>
+
+    /** OpenAI writes [count] new search phrases for the goal. */
+    suspend fun writePhrases(
+        goal: String,
+        feedback: FeedbackSummary,
+        previous: List<String>,
+        count: Int
+    ): AppResult<List<String>>
+
+    /** OpenAI ranks [candidates] for the goal and returns up to [limit], best first. */
+    suspend fun rank(
+        goal: String,
+        feedback: FeedbackSummary,
+        candidates: List<Candidate>,
+        limit: Int
+    ): AppResult<List<RankedPick>>
+
+    /** Saves a batch (picks with page and new-voice already set) and keeps the persona's newest [keep]. */
+    suspend fun save(batch: PickBatch, keep: Int): Long
+
+    /** Deletes batches older than 30 days (on app start). */
+    suspend fun removeStale()
+}

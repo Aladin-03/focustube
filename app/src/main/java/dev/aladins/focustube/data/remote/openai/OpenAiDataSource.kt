@@ -38,33 +38,39 @@ class OpenAiDataSource @Inject constructor(
 
     /**
      * Sends [system] and [user] to the model and parses its JSON answer with [deserializer]. A
-     * missing or unparsable answer is asked for once more, then [AppError.OpenAiBadResponse].
+     * missing or unparsable answer, or one [isUsable] rejects (e.g. too few items), is asked for
+     * once more, then [AppError.OpenAiBadResponse].
      */
-    suspend fun <T> chatJson(system: String, user: String, deserializer: DeserializationStrategy<T>): AppResult<T> =
-        withKey { auth ->
-            val request =
-                ChatRequest(
-                    model = OpenAiModels.DEFAULT,
-                    messages = listOf(ChatMessage("system", system), ChatMessage("user", user)),
-                    responseFormat = ResponseFormat("json_object"),
-                    temperature = OpenAiModels.TEMPERATURE
-                )
-            repeat(ATTEMPTS) {
-                val response = api.chat(auth, request)
-                response.usage?.let { logUsage(it.promptTokens, it.completionTokens) }
-                val content = response.choices.firstOrNull()?.message?.content
-                if (content != null) {
-                    try {
-                        return@withKey AppResult.Success(json.decodeFromString(deserializer, content))
-                    } catch (_: SerializationException) {
-                        // Ask again.
-                    } catch (_: IllegalArgumentException) {
-                        // Ask again.
-                    }
+    suspend fun <T> chatJson(
+        system: String,
+        user: String,
+        deserializer: DeserializationStrategy<T>,
+        isUsable: (T) -> Boolean = { true }
+    ): AppResult<T> = withKey { auth ->
+        val request =
+            ChatRequest(
+                model = OpenAiModels.DEFAULT,
+                messages = listOf(ChatMessage("system", system), ChatMessage("user", user)),
+                responseFormat = ResponseFormat("json_object"),
+                temperature = OpenAiModels.TEMPERATURE
+            )
+        repeat(ATTEMPTS) {
+            val response = api.chat(auth, request)
+            response.usage?.let { logUsage(it.promptTokens, it.completionTokens) }
+            val content = response.choices.firstOrNull()?.message?.content
+            if (content != null) {
+                try {
+                    val answer = json.decodeFromString(deserializer, content)
+                    if (isUsable(answer)) return@withKey AppResult.Success(answer)
+                } catch (_: SerializationException) {
+                    // Ask again.
+                } catch (_: IllegalArgumentException) {
+                    // Ask again.
                 }
             }
-            AppResult.Failure(AppError.OpenAiBadResponse)
         }
+        AppResult.Failure(AppError.OpenAiBadResponse)
+    }
 
     private suspend fun <T> withKey(block: suspend (authorization: String) -> AppResult<T>): AppResult<T> {
         val key = store.openAiKey()?.takeIf { it.isNotBlank() } ?: return AppResult.Failure(AppError.NoOpenAiKey)
