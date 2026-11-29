@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -95,7 +96,15 @@ fun RoadmapListContent(
     modifier: Modifier = Modifier
 ) {
     val spacing = FocusTubeTheme.spacing
-    val topic = rememberTextFieldState(state.goal)
+    val topic = rememberTextFieldState()
+    // Prefill with the goal once it has loaded (never over what the user typed).
+    var prefilled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.isLoading, state.goal) {
+        if (!prefilled && !state.isLoading) {
+            if (topic.text.isEmpty()) topic.setTextAndPlaceCursorAtEnd(state.goal)
+            prefilled = true
+        }
+    }
     var showRegions by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val deletedText = stringResource(R.string.roadmap_deleted)
