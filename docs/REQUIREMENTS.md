@@ -68,7 +68,7 @@ Changed on 29 Nov 2026 (Milestone 5.1).
 - Channels list (second half): the persona's channels by name, "Latest upload 2 h ago",
   remove with Undo.
 - Channel page: uploads with **Newest** and **Popular** sorts, plus **Best for your goal** when
-  the persona has a goal and follows the channel. "Remove from [persona]" (with Undo) or
+  the persona has a goal, follows the channel and an OpenAI key is saved. "Remove from [persona]" (with Undo) or
   "Add to [persona]". It no longer lists other personas.
 
 ### Search

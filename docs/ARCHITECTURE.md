@@ -63,7 +63,8 @@ app/src/main/java/dev/aladins/focustube/
 │   │   ├── openai/              # OpenAiApi (Retrofit), dto/, OpenAiDataSource, prompts/
 │   │   └── quota/               # QuotaTracker + QuotaInterceptor (counts YouTube units)
 │   ├── settings/                # AppPreferences (plain DataStore: current persona, default
-│   │                            #   regions); SettingsStore (encrypted DataStore): OpenAI key
+│   │                            #   regions, collapsed feed sections); SettingsStore /
+│   │                            #   TinkSettingsStore (encrypted DataStore): OpenAI key
 │   └── mapper/                  # Entity <-> domain, DTO <-> domain. Each mapping written once.
 │
 ├── di/                          # Hilt modules only, each added with the first thing it provides
@@ -71,18 +72,21 @@ app/src/main/java/dev/aladins/focustube/
 │   ├── NetworkModule.kt
 │   ├── RepositoryModule.kt      # Binds interfaces to implementations
 │   ├── SettingsModule.kt        # DataStore(s)
+│   ├── SecureSettingsModule.kt  # The encrypted DataStore and SettingsStore
+│   ├── OpenAiModule.kt          # OpenAI's own OkHttp client (60 s read timeout) and OpenAiApi
 │   ├── TimeModule.kt            # kotlin.time.Clock and ZoneId (tests use fixed ones)
 │   ├── CoroutinesModule.kt      # @ApplicationScope: writes that must finish after a screen closes
 │   └── DispatchersModule.kt
 │
 ├── work/                        # Background jobs
-│   └── DailyUploadsWorker.kt    # Once a day: new uploads of active personas' channels, refresh kept videos
+│   └── DailyUploadsWorker.kt    # Once a day: new uploads of active personas' channels, refresh kept
+│                                #   videos, then score new uploads for personas with a goal
 │
 └── feature/                     # One package per area of the app
     ├── onboarding/              # 01 Welcome
     ├── personas/                # 02 Personas, 03 Edit, 04 Archived
     ├── picks/                   # 05, 06, 07
-    ├── channels/                # 08 My channels, 09 Add channel, 10 Channel page
+    ├── channels/                # 08 Channels (Feed / Channels tabs), 09 Add channel, 10 Channel page
     ├── search/                  # 11 AI search, 12 Classic search, 13 Region sheet
     ├── player/                  # 14, 15
     ├── library/                 # 16
@@ -198,8 +202,9 @@ Add each library to the version catalog in the milestone that first uses it.
 | search_cache | A saved search (since v2) | id, persona_id, query, query_normalized, mode (CLASSIC/AI), regions (sorted), region_order, pages_loaded, page_tokens (JSON per region), created_at, last_used_at. Unique: persona + query_normalized + mode + regions |
 | search_result | A video in a saved search (since v2) | cache_id (deleted with its search), video_id, rank, reason?, level? |
 | quota_log | YouTube units this phone spent (since v2) | pacific_date, units_used |
-| channel | Every channel the app has seen (since v4) | youtube_id, title, handle?, avatar_url?, subscriber_count?, video_count?, uploads_playlist_id, uploads_next_token?, last_checked_at?, fetched_at |
-| persona_channel | Persona follows channel (since v4) | persona_id + channel_id (key), added_at. A channel can belong to several personas |
+| channel | Every channel the app has seen (since v4) | youtube_id, title, handle?, avatar_url?, subscriber_count?, video_count?, uploads_playlist_id, uploads_next_token?, last_checked_at?, fetched_at, back_catalog_at? (v5) |
+| persona_channel | Persona follows channel (since v4) | persona_id + channel_id (key), added_at. Each persona has its own list; a channel in two lists is two rows |
+| video_relevance | How well a video fits a persona's goal (since v5) | persona_id + video_id (key), goal_hash, score (0-100), level? (BEGINNER/INTERMEDIATE/ADVANCED), scored_at |
 | channel_upload | A channel's uploads (since v4) | channel_id + video_id (key), published_at. Details are in `video` |
 | channel_search | A saved channel name search (since v4) | query_normalized (key), channel_ids, created_at. Reused 30 days |
 | pick_batch | A set of 12 picks | id, personaId, createdAt, regions |
@@ -207,11 +212,16 @@ Add each library to the version catalog in the milestone that first uses it.
 | feedback | Thumbs | personaId, videoId, channelId, type (UP/DOWN), at |
 | hidden_channel | Never show this channel | personaId, channelId, at |
 | watch_later | Watch later (since v3) | persona_id + video_id (key), added_at. Saving again keeps the date |
-| history | History (since v3) | persona_id + video_id (key, one row per video), last_watched_at, position_sec, duration_sec, is_watched (never goes back), watched_at? |
+| history | History (since v3) | persona_id + video_id (key, one row per video), last_watched_at, position_sec, duration_sec, is_watched (never goes back), watched_at?, completed_at? (v5) |
 
 Tables are created in the milestone that first uses them (v1 has only `persona`); the table above
 is the plan. Times are stored as epoch milliseconds; mappers convert to `kotlin.time.Instant`.
 Region codes are ISO 3166-1 alpha-2 (the UK is `GB`).
+
+Shared cache vs per persona (v5): `channel`, `channel_upload` and `video` are one shared cache of
+YouTube data, saved once however many personas use it. What a persona *does* with it is per
+persona: `persona_channel` (its own channel list), `history.completed_at` (Mark complete) and
+`video_relevance` (scores for its goal). Removing a channel from one persona never touches another.
 
 Persona-owned rows always carry `personaId`. Archive sets `archived_at`; nothing is deleted.
 The current persona is not a table: it is `current_persona_id` in `AppPreferences`.
@@ -267,8 +277,26 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
   isn't low; channels followed by active personas only, skipping any checked in the last 20 h.
   Stops at the daily limit (next run continues); retries after a network error. "Check now"
   checks the current persona's channels regardless of the 20 h gap.
-- New uploads feed: the persona's channels' uploads from the last 30 days, by day, newest first.
-  No dots or counters: channel rows show "Latest upload 2 h ago".
+- Back catalog: the first time a persona's feed is synced after a channel is followed (or after
+  the v5 upgrade), each followed channel's uploads are read up to 300 (6 playlist pages + details,
+  2 units per 50, at most 12 units a channel) and `channel.back_catalog_at` is set. A per-channel
+  lock checks `back_catalog_at` inside the lock, so two personas following the same channel load it
+  once. It stops quietly at the daily limit; the next feed open continues.
+- Channels feed (screen 08, Feed tab) is built by `BuildChannelFeedUseCase` from saved data only
+  (0 units, 0 OpenAI calls). Hidden: videos the persona watched or marked complete.
+  - No goal: date sections by calendar days in the phone's zone: This week (0-7 days), This month
+    (8-30), Last 6 months (31-182), newest first. Older uploads are not shown.
+  - Goal but no OpenAI key: the same date sections, with a note and "Open Settings".
+  - Goal and key: **New** = last 30 days with score >= 60, newest first; then **Best for your
+    goal** = score >= 50, any age, not already in New, highest score first (ties newest first),
+    20 at a time ("Show more" adds 20; leaving the screen resets it).
+  - Each section can be collapsed; collapsed sections are remembered per persona in
+    `AppPreferences` (`collapsed_sections_<personaId>`).
+  - No dots or counters: channel rows show "Latest upload 2 h ago".
+- Feed sync (`SyncChannelFeedUseCase`, runs in `@ApplicationScope`): back catalogs first, then
+  scoring. The status line shows "Loading older uploads…" or "Sorting by your goal…". Opening the
+  feed runs it only if something is missing; after an OpenAI error (not a network error) opening
+  the feed doesn't retry until an explicit run (Check now, adding a channel, a goal change).
 - Shorts detection: 3 minutes or less **and** vertical. `videos.list` is called with
   `maxHeight`, so YouTube reports the embed size; taller than wide = vertical. Live or upcoming
   videos (duration 0) are never Shorts.
@@ -277,19 +305,48 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
   persona's Watch later or History, or uploads of any followed channel (archived personas
   included), are never deleted; instead their details are refreshed when older than 30 days, at
   most once a day, when the Library opens or the daily job runs
-  (`VideoRepository.refreshStaleSavedVideos`, 1 unit per 50 videos). Channels nobody follows and
+  (`VideoRepository.refreshStaleSavedVideos`, 1 unit per 50 videos). Only Watch later, History
+  and followed channels' uploads from the last 30 days are refreshed; older uploads keep the view
+  counts they were saved with, so Popular on a channel page can use counts that are months old. Channels nobody follows and
   saved channel searches are deleted after 30 days (`ChannelRepository.removeStale`); followed
   channels' details refresh on the daily check.
 
 ## OpenAI
 
 - Called from `OpenAiDataSource` only, with the key from `SettingsStore`. No key ->
-  `AppError.NoOpenAiKey` -> screen 19.
-- Default model: a small, cheap model (e.g. `gpt-4.1-mini`). Keep the model name in one constant
-  so it can change.
-- Ask for JSON output and parse it with kotlinx.serialization. Invalid JSON -> one retry, then a
-  clear error.
+  `AppError.NoOpenAiKey` (the Channels feed shows its no-key note; picks show screen 19).
+- The key: typed in Settings > OpenAI key, encrypted with Tink (AES-256-GCM, keyset wrapped by an
+  Android Keystore master key) and saved in its own DataStore (`secure_settings`). It is sent only
+  in the `Authorization` header to `api.openai.com`. "Test key" calls `GET /v1/models` (no tokens).
+- Errors are mapped from the HTTP status only (401/403 -> `OpenAiKeyRejected`, 429 ->
+  `OpenAiBusy`, others -> `Server`); error bodies are never read or shown, so a key echoed back in
+  one can't leak. The debug HTTP log is BASIC level and redacts `Authorization`.
+- Model: `OpenAiModels.DEFAULT = "gpt-4.1-mini"` (one constant), temperature 0.
+- Chat Completions with `response_format: json_object`, parsed with kotlinx.serialization.
+  Invalid JSON -> one retry, then `OpenAiBadResponse`.
 - Prompts live in `data/remote/openai/prompts/` as functions that build the request text.
+- Debug builds log each call's token use under tag `FocusTubeOpenAi` (Debug level; on phones whose
+  default log level is Info, enable it with `adb shell setprop log.tag.FocusTubeOpenAi D`).
+
+## Goal relevance scoring (RelevanceRepository)
+
+- Scores every saved upload of the persona's channels that has no score for the current goal:
+  `ScoreVideosPrompt` sends up to 50 videos per call as numbered lines (title, channel, length,
+  "Short", first 150 characters of the description) and gets back `{n, score 0-100, level}`.
+  Each batch is saved as it arrives, so an interruption loses at most one batch.
+- Items the model leaves out are asked for once more; still missing -> saved with score 0.
+- `goal_hash` = first 8 bytes (hex) of SHA-256 over the normalised goal + prompt `VERSION` + model.
+  A goal, prompt or model change makes every score stale. Stale scores stay visible (and keep the
+  feed sorted) while the new ones arrive; the status line says "Sorting by your goal…". Each new
+  score replaces the old row.
+- Saved scores are never asked for again for the same goal: reopening the feed costs nothing.
+  New uploads (Check now, the daily job, More uploads on a channel page) are scored on the next sync.
+- One run per persona at a time (a per-persona lock). Scores of videos no longer saved are deleted
+  on app start (`RelevanceRepository.removeStale`).
+- Channel page sort "Best for your goal" uses the same scores (only shown when the persona has a
+  goal, follows the channel and a key is saved).
+- Cost: about 3,000 prompt and 500 completion tokens per call of 50; a persona with 4 channels of
+  300 uploads is about 25 calls, roughly $0.05 at gpt-4.1-mini prices (Nov 2026).
 
 ## AI picks pipeline (RefreshPicksUseCase)
 
@@ -333,6 +390,10 @@ from the persona's own channels (tag "Your channel"), and returns the top 15.
   one starts from 0:00.
 - `HistoryRepository.observeWatchedIds(personaId)` is what picks and AI search use to leave out
   watched videos (Milestones 6, 7). Classic search keeps them, with a thin progress bar.
+- Mark complete (`MarkCompleteUseCase`): sets `history.completed_at`, adding a History row at
+  0:00 if the video was never played. Completed videos leave the Channels feed at once (and
+  picks / AI search later); the channel page and Classic search keep them, with a Completed tag. Undo complete clears it; a row that was only there because of Mark complete (never
+  played, position 0) is removed from History. It never changes `is_watched`.
 - Swipe rows use `FtSwipeToDismiss` with non-saveable state, so an item brought back by Undo
   doesn't come back already dismissed.
 
@@ -347,4 +408,5 @@ from the persona's own channels (tag "Your channel"), and returns the top 15.
   and runs gitleaks when installed. Enable per clone: `git config core.hooksPath .githooks`.
 - `.gitignore` must include `local.properties`, `*.jks`, `*.keystore`, `keystore.properties`,
   `/screenshots/`, build outputs.
-- The OpenAI key is never in the build.
+- The OpenAI key is never in the build, tests, logs or git. Tests use a fake key string and
+  `FakeOpenAiApi`; `OpenAiNetworkTest` checks the key never appears in errors or logs.
