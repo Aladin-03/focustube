@@ -1,7 +1,6 @@
 package dev.aladins.focustube.data.remote.openai.prompts
 
 import dev.aladins.focustube.domain.model.Video
-import java.util.Locale
 import kotlinx.serialization.Serializable
 
 /**
@@ -30,23 +29,16 @@ object ScoreVideosPrompt {
 
     /** The user message: the goal, then one line per video ("n. title | channel | 12:30 | description"). */
     fun user(goal: String, videos: List<Video>): String = buildString {
-        append("Goal: ").append(goal.trim().replace(WHITESPACE, " ")).append('\n')
+        append("Goal: ").append(PromptText.oneLine(goal)).append('\n')
         append("Videos (n. title | channel | length | description start):\n")
         videos.forEachIndexed { i, v ->
             append(i + 1).append(". ")
-            append(clean(v.title)).append(" | ")
-            append(clean(v.channelTitle)).append(" | ")
-            append(length(v.durationSeconds)).append(if (v.isShort) " Short" else "").append(" | ")
-            append(clean(v.description).take(DESCRIPTION_CHARS)).append('\n')
+            append(PromptText.clean(v.title)).append(" | ")
+            append(PromptText.clean(v.channelTitle)).append(" | ")
+            append(PromptText.length(v.durationSeconds)).append(if (v.isShort) " Short" else "").append(" | ")
+            append(PromptText.clean(v.description).take(DESCRIPTION_CHARS)).append('\n')
         }
     }
-
-    private val WHITESPACE = Regex("\\s+")
-
-    private fun clean(text: String) = text.replace(WHITESPACE, " ").replace("|", "/").trim()
-
-    private fun length(seconds: Long): String =
-        if (seconds <= 0) "live" else String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
 }
 
 /** OpenAI's answer to [ScoreVideosPrompt]. */

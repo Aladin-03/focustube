@@ -35,18 +35,18 @@ class DefaultRelevanceRepository @Inject constructor(
     private val locks = ConcurrentHashMap<Long, Mutex>()
 
     override fun observeScores(personaId: Long, goal: String): Flow<Map<String, Relevance>> {
-        val hash = GoalHash.of(goal)
+        val hash = GoalHash.forScores(goal)
         return dao.observe(personaId).map { rows ->
             rows.associate { it.videoId to Relevance(it.score, it.level.toLevel(), isCurrent = it.goalHash == hash) }
         }
     }
 
     override suspend fun countUnscored(personaId: Long, goal: String): Int =
-        dao.countUnscored(personaId, GoalHash.of(goal))
+        dao.countUnscored(personaId, GoalHash.forScores(goal))
 
     override suspend fun scoreUnscored(personaId: Long, goal: String): AppResult<Int> =
         locks.getOrPut(personaId) { Mutex() }.withLock {
-            val hash = GoalHash.of(goal)
+            val hash = GoalHash.forScores(goal)
             var scored = 0
             while (true) {
                 val batch = dao.unscored(personaId, hash, BATCH_SIZE).map { it.toDomain() }
