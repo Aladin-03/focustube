@@ -12,7 +12,7 @@ Status: update this table as milestones finish.
 | 3 | Classic search and player | Done |
 | 4 | Library | Done |
 | 5 | My channels | Done |
-| 5.1 | Channel feed fix-up | Not started |
+| 5.1 | Channel feed fix-up | Done |
 | 6 | AI picks | Not started |
 | 7 | AI search | Not started |
 | 8 | Polish and release | Not started |
