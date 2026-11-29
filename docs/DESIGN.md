@@ -65,11 +65,11 @@ Build each once, use everywhere.
 | `FtBottomBar` / `FtNavRail` | Four tabs: Picks (sparkle), Channels (screen), Search (magnifier), Library (bookmark). Active = icon inside a pineSoft pill + ink bold label. Rail on wide screens. |
 | `PrimaryButton`, `SecondaryButton` | Filled pine / outlined line. Fully rounded. |
 | `RegionChip` | Globe icon + "US, UK, DE +4". Opens the region sheet. |
-| `SegmentedTabs` | Two options in a surface2 track; selected option on surface with a light shadow. In dark theme the selected option also gets a 1 dp muted (`#9BA9A2`) outline, because surface alone is too close to the track (needs 3:1 for non-text UI; checked in ContrastTest). Used for Feed / Channels, Watch later / History, AI / Classic. |
+| `SegmentedTabs` | Two options in a surface2 track; selected option on surface with a light shadow. In dark theme the selected option also gets a 1 dp muted (`#9BA9A2`) outline, because surface alone is too close to the track (needs 3:1 for non-text UI; checked in ContrastTest). Used for Feed / Channels, Watch later / History, AI / Classic, For you / Roadmap. |
 | `LevelMeter` | Three small rising bars (4×7, 4×10, 4×13 dp) + level word. Filled bars in pine, the rest meterOff. Beginner = 1, Intermediate = 2, Advanced = 3. Shown on goal-scored rows in the Channels feed (New and Best for your goal) and on the channel page. `core/ui/VideoLevelMeter` maps a video's level to it. |
 | `Tag` | Small uppercase label, 6 dp corners: "New voice" (amber), "Short" (surface2 / muted), "Your channel" (pineSoft / pine), "Coming later". "Watched" (pineSoft / pine) marks a watched video in the Library. "Completed" (pineSoft / pine) marks a video the user marked complete. |
 | `Thumbnail` | Rounded image with duration badge (mono, videoScrim) and optional progress bar (pine) along the bottom. |
-| `PickCard` | Large thumbnail, title (+ New voice tag), meta, reason box (surface2) with LevelMeter, action row: thumbs up, thumbs down, "Later", more (⋯). |
+| `PickCard` | Large thumbnail, title (+ New voice tag), meta, reason box (surface2) with LevelMeter, action row: thumbs up, thumbs down, "Later", more (⋯). Thumbs up given = filled pine icon (accessibility state "Selected"). |
 | `VideoRow` | 136×77 dp thumbnail left, title / meta / tags right. Used in channels, search, library. |
 | `ReasonBox` | surface2 box with optional LevelMeter + one-line reason. |
 | `StatusLine` | Mono uppercase muted line ("SAVED 3 H AGO") + optional Refresh icon button. |
@@ -77,7 +77,7 @@ Build each once, use everywhere.
 | `EmptyState` | Illustration block, title, text, primary button, optional text link. |
 | `SettingsGroup` / `SettingsRow` | Rounded surface group with mono section label above; rows with value + chevron. |
 | `OptionsSheet` | Bottom sheet for pick options. (The add-to-personas checklist is gone since 5.1: each persona has its own channel list.) |
-| `CollapsibleSection` | Section header (section style title + chevron up/down) that collapses its rows. Heading semantics, state "Expanded" / "Collapsed". Used for the Channels feed sections. |
+| `CollapsibleSection` | Section header (section style title + chevron up/down) that collapses its rows. Heading semantics, state "Expanded" / "Collapsed". Used for the Channels feed sections and roadmap stages. Optional leading slot (the roadmap's Done check) and subtitle line ("what you'll learn"). |
 | `InfoBox` | surface2 box with an info icon and text, optional text action ("Open Settings"). |
 | `TogglePill` | Outlined pill with icon + label that fills pineSoft when on. The player's Watch later and Complete buttons. |
 | `MarkCompleteButton` (`core/ui`) | Outlined check circle (not complete) / filled pine check circle (complete), 44 dp touch target. Sits under the Watch later bookmark at the end of feed and channel-page rows; the two stack vertically, centred on the thumbnail height. |
@@ -96,11 +96,11 @@ The approved wireframes number the screens; keep these names in code.
 | --- | --- | --- |
 | 01 | Welcome / create first persona | Logo mark, "Who is this feed for?", name field, optional goal field, info box ("With a goal, FocusTube picks videos for you and says why..."), Create persona button. |
 | 02 | Personas | Persona cards (current one outlined), + New persona, Archived (n) link. |
-| 03 | Create / edit persona | Name, goal, hidden channels, Archive persona (with "keeps everything" note). |
+| 03 | Create / edit persona | Name, goal, hidden channels (channel rows with an Unhide text button, Undo snackbar; section hidden when empty), Archive persona (with "keeps everything" note). |
 | 04 | Archived personas | List with Restore buttons. |
-| 05 | Picks | Top bar, goal line, "Today's picks" + status line, region chip, refresh button, PickCards, bottom bar. |
-| 06 | Picks, no goal | EmptyState "No picks without a goal" + Add a goal / Search instead. |
-| 07 | Pick options sheet | Save to watch later, Not for my goal, Never show [channel], Add [channel] to My channels. |
+| 05 | Picks, For you | Top bar, SegmentedTabs For you / Roadmap, goal line, "Today's picks" + status line ("12 PICKS · SAVED 3 H AGO" / "FINDING PICKS…"), region chip, refresh button, PickCards, then a "Show more" SecondaryButton (next 12 from the saved batch) or the end line "That's all for this batch. Refresh for new picks." Goal changed: InfoBox "Your goal changed. Refresh for new picks." above the cards. First visit with no batch: EmptyState "Find picks for your goal" + Find picks button. |
+| 06 | Picks, no goal | EmptyState "No picks without a goal" + Add a goal / Search instead. No For you / Roadmap tabs. |
+| 07 | Pick options sheet | Save to watch later, Not for my goal (same as thumbs down), Never show [channel], Add [channel] to My channels (or "In My channels" when followed). Also opened from the ⋯ on roadmap rows. |
 | 08 | Channels | Top bar with + (add channel), SegmentedTabs Feed / Channels (n), "CHECKED TODAY 08:10" + Check now (the status line says "LOADING OLDER UPLOADS…" / "SORTING BY YOUR GOAL…" while that runs). Feed: CollapsibleSections of VideoRows, each row with Watch later and Mark complete. No goal: This week / This month / Last 6 months. Goal and key: Best for your goal first (rows with LevelMeter, "Show more" after 20), then New (rows with LevelMeter). Goal without key: InfoBox "Add your OpenAI key to sort these by your goal" + Open Settings above the date sections; no LevelMeters. |
 | 09 | Add channel | Search field, channel rows with "Add" (adds to the current persona; accessibility label "Add [channel] to [persona]") or "Added". No persona sheet. |
 | 10 | Channel page | Avatar, name, subscribers, video count, "Remove from [persona]" text button or "Add to [persona]" outlined button (Undo snackbar after removing), sort chips Newest / Popular / Best for your goal (third chip only when the persona has a goal, follows the channel and a key is saved), uploads with Watch later and Mark complete; completed uploads stay with a Completed tag. |
@@ -112,7 +112,9 @@ The approved wireframes number the screens; keep these names in code.
 | 16 | Library | SegmentedTabs Watch later (n) / History. Watch later: "4 VIDEOS · 1 H 12 MIN" status line, newest first. History: day headers (Today, Yesterday, "Mon 24 Nov"), newest first, "Clear history" (asks first, no Undo). Rows: VideoRow with progress bar and a "Watched" tag or "Stopped at 6:50"; a completed video also shows a "Completed" tag and an "Undo complete" text button. Swipe left to remove (surface2 background, delete icon) with an Undo snackbar. |
 | 17 | Settings | AI group (OpenAI key row "Saved" / "Not set" opening a sheet with a masked field, Save and test, Remove key; Test key row with Test button and status "Key works" or the error), Videos group (default regions, YouTube daily limit with progress bar and reset time), Personas group (Archived, Backup "Coming later"), version footer. |
 | 18 | Daily limit reached | LimitBanner on top of the saved content; refresh greyed out. |
-| 19 | No OpenAI key | EmptyState "Add your OpenAI key" + Open Settings / Use Classic search. |
+| 19 | No OpenAI key | EmptyState "Add your OpenAI key" + Open Settings / Use Classic search. Shown under the For you / Roadmap tabs on both views. |
+| 20 | Picks, Roadmap (6.1) | SegmentedTabs on Roadmap. Search-style topic field prefilled with the goal, region chip, "Build roadmap" PrimaryButton. Below: "YOUR ROADMAPS" mono label and rows (topic, "2 OF 5 STAGES DONE · SAVED 2 D AGO", chevron), newest first. While building: status line "PLANNING STAGES…" then "FINDING VIDEOS…". Empty list: short InfoBox "A roadmap splits a topic into stages, each with a few videos to choose from." |
+| 21 | Roadmap detail (6.1) | Back, topic as screen title, region chip, status line "SAVED 2 D AGO" + Refresh, ⋯ menu with Delete roadmap. Stages in order as CollapsibleSections: leading Done check (outlined circle / filled pine check, 44 dp), stage name ("Beginner") in section style, "what you'll learn" line in meta below. Rows: VideoRow with ReasonBox (one-line reason, no LevelMeter: the stage is the level), Watched / Completed / New voice / Short tags, Watch later bookmark and ⋯ (options sheet 07). Done stage collapses and its title turns muted. Footer note "Pick any one video per stage. The others cover the same step." |
 
 Sample content used in the design: personas Guitar ("Learn fingerstyle guitar. I'm a beginner."),
 Cooking, General; channels Fingerstyle Fred, Ana Plays, Strum School, Lena Strings.

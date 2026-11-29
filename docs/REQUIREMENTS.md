@@ -1,6 +1,7 @@
 # FocusTube requirements
 
-Signed off by Aladin on 26 Nov 2026, with decisions added on 27 and 29 Nov 2026. This is the source of
+Signed off by Aladin on 26 Nov 2026, with decisions added on 27 and 29 Nov 2026 (Picks reshaped
+into For you and Roadmap on 29 Nov 2026). This is the source of
 truth for behaviour. If code and this file disagree, ask.
 
 ## Who it's for
@@ -33,16 +34,64 @@ Aladin's tablet. No Google sign-in. Nothing syncs back to YouTube.
 - On wide screens (tablet), the bottom tabs become a navigation rail on the left side and
   content stays at a comfortable phone-like width.
 
-### AI picks (personas with a goal)
-- 12 picks per batch. Each shows a one-line reason and a level: beginner, intermediate or advanced.
-- About 3 of 12 slots go to small creators, tagged **"New voice"**. A small creator is a
-  channel with **500 to 100,000 subscribers**.
+### Picks tab (personas with a goal)
+Reshaped on 29 Nov 2026. The Picks tab has two views, switched with SegmentedTabs at the top:
+**For you** (default) and **Roadmap**. Both need a goal and an OpenAI key. Without a key both show
+the "Add your OpenAI key" screen (19); a goal-less persona sees the "No picks without a goal"
+screen (06) instead of the tabs.
+
+#### For you (Milestone 6)
+- Picks from the persona's goal. Each shows a one-line reason and a level: beginner, intermediate
+  or advanced.
+- **12 picks are shown at a time.** One Refresh gathers and ranks a batch of up to 36. "Show more"
+  adds the next 12 from that same batch: no YouTube units and no OpenAI call. When the batch is
+  used up, "Show more" is replaced by "That's all for this batch. Refresh for new picks."
+- About 3 of every 12 go to small creators, tagged **"New voice"**. A small creator is a channel
+  with **500 to 100,000 subscribers**.
 - Pipeline: region first -> gather widely -> filter on numbers -> AI ranks against the goal.
   Details in `ARCHITECTURE.md`.
-- Feedback: thumbs up, thumbs down, "Never show this channel" (per persona).
-  Thumbs down removes the video from the list immediately and teaches the persona.
-- Picks are saved and stay until the user taps Refresh.
-- Watched and completed videos drop out of picks and AI search for that persona.
+- **Saved on the phone.** Picks stay until the user taps Refresh. Opening the tab again, or
+  restarting the app, costs nothing. The status line says "12 PICKS · SAVED 3 H AGO".
+- **Drop out at once:** videos the persona watched (past about half), marked complete, or gave a
+  thumbs down. They leave the list immediately, also while the tab is open.
+- **Refresh** fetches a new batch. It never brings back a video the persona watched, completed or
+  thumbed down, or anything from a hidden channel. A pick that was only shown before (no action)
+  may come back if it is still among the best.
+- Feedback on each pick: thumbs up, thumbs down, "Never show this channel" (per persona).
+  - Thumbs down removes the video at once (Undo snackbar) and teaches the persona.
+    "Not for my goal" in the options sheet does the same.
+  - Thumbs up stays on the card as a filled icon (tap again to undo) and teaches the persona.
+  - The last 20 thumbs up and 20 thumbs down feed into the next Refresh (search phrases and ranking).
+  - "Never show [channel]" removes that channel's picks at once (Undo snackbar) and keeps the channel
+    out of picks, roadmaps and AI search for that persona. My channels and Classic search are not
+    affected. Hidden channels are listed on the persona's edit screen, where they can be unhidden.
+  - The player's thumbs up and thumbs down record the same feedback.
+- Region filter: the persona's regions (region chip). Applying a different region choice starts a
+  Refresh.
+- Changing the persona's goal marks the saved picks as out of date ("Your goal changed. Refresh for
+  new picks."); they stay visible until Refresh.
+
+#### Roadmap (Milestone 6.1)
+- A learning path for one topic. A topic box, prefilled with the persona's goal, that the user can
+  edit (e.g. "Learn linear regression"). Tap **Build roadmap**.
+- The AI splits the topic into ordered stages from **Intro, Beginner, Intermediate, Advanced,
+  Pro**. It uses 3 to 5 of them, leaving out stages that don't fit the topic. Each stage has a
+  short "what you'll learn" line.
+- **Each stage has 3 to 5 alternative videos** covering the same step, each with a one-line reason,
+  so if one doesn't suit you, you can pick another. A video appears in only one stage.
+- Stages are CollapsibleSections, remembered per roadmap. Each stage can be ticked off
+  ("Done"); a done stage collapses and its header shows a check. Untick to reopen.
+- Unlike For you, watched and completed videos **stay** in the roadmap, with their "Watched" or
+  "Completed" tag, so you can see your progress. Thumbs down removes that video from its stage
+  (Undo) and teaches the persona; hidden channels never appear.
+- Region chips (US, UK, Germany, Australia and so on, India or any other country addable):
+  start from the persona's regions; changing them applies to this roadmap only.
+- **Saved per persona.** A persona can keep several roadmaps; the Roadmap view lists them
+  (topic, stages done "2 of 5", saved date) above the topic box. Opening one costs nothing.
+  Building the same topic with the same regions opens the saved one. **Refresh** rebuilds it
+  (keeps the Done ticks for stages with the same name). Roadmaps can be deleted (with Undo);
+  deleting one never touches History or Watch later.
+- Cost: about 5 YouTube searches (about 500 of the 10,000 daily units) and 2 OpenAI calls per build.
 
 ### My channels
 Changed on 29 Nov 2026 (Milestone 5.1).
@@ -75,6 +124,7 @@ Changed on 29 Nov 2026 (Milestone 5.1).
   "Add to [persona]". It no longer lists other personas.
 
 ### Search
+The Search tab stays flat: a list of the most relevant results, never a roadmap.
 - **AI search:** results ranked against the persona's goal, each with reason and level.
   May include videos from the persona's own channels, tagged "Your channel".
 - **Classic search:** plain YouTube results. Works without an OpenAI key and in every persona.
@@ -84,7 +134,7 @@ Changed on 29 Nov 2026 (Milestone 5.1).
 - Same search (same persona, query, mode and regions) reuses saved results until Refresh.
 
 ### Regions
-- Region filter on AI picks, AI search and Classic search.
+- Region filter on For you picks, Roadmap, AI search and Classic search.
 - Defaults (set in Settings): United States, United Kingdom, Germany, France, Spain, Italy,
   Netherlands. Users can add other countries.
 - Each persona remembers its own region choice; new personas start from the defaults.
@@ -129,8 +179,8 @@ Changed on 29 Nov 2026 (Milestone 5.1).
 ### Keys
 - YouTube key: Aladin's own key, built into the APK (restricted in Google Cloud to this app's
   package name and signing certificate). Bring-your-own YouTube key is a future feature.
-- OpenAI key: every user brings their own. Without one, Picks and AI search show an
-  "Add your OpenAI key" screen; Classic search, channels and Library still work.
+- OpenAI key: every user brings their own. Without one, Picks (For you and Roadmap) and AI search
+  show an "Add your OpenAI key" screen; Classic search, channels and Library still work.
 
 ## Not in v1 (leave room in the code and UI)
 - Summarize button in the player (transcript + cheap OpenAI model; fallback to description).
