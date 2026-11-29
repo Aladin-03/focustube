@@ -36,6 +36,7 @@ private const val FADE_MILLIS = 150
  */
 @Composable
 fun AppNavHost(navController: NavHostController, startDestination: Route, modifier: Modifier = Modifier) {
+    val rootTab = TopLevelDestination.entries.firstOrNull { it.route == startDestination } ?: TopLevelDestination.PICKS
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -43,7 +44,16 @@ fun AppNavHost(navController: NavHostController, startDestination: Route, modifi
         enterTransition = { fadeIn(tween(FADE_MILLIS)) },
         exitTransition = { fadeOut(tween(FADE_MILLIS)) }
     ) {
-        composable<Route.Picks> { PicksRoute() }
+        composable<Route.Picks> {
+            PicksRoute(
+                onOpenVideo = { id -> navController.navigate(Route.Player(id)) { launchSingleTop = true } },
+                onEditPersona = { id -> navController.navigate(Route.EditPersona(id)) { launchSingleTop = true } },
+                onOpenSettings = dropUnlessResumed {
+                    navController.navigate(Route.Settings) { launchSingleTop = true }
+                },
+                onOpenSearch = { navController.navigateToTab(TopLevelDestination.SEARCH, rootTab) }
+            )
+        }
         composable<Route.Channels> {
             ChannelsRoute(
                 onOpenVideo = { id -> navController.navigate(Route.Player(id)) { launchSingleTop = true } },

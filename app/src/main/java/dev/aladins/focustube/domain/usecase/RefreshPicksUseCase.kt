@@ -80,12 +80,6 @@ class RefreshPicksUseCase @Inject constructor(
         appScope.launch { invoke(personaId) }
     }
 
-    /** Forgets the last run's error (the screen showed it and the user moved on). */
-    fun clearError(personaId: Long) = states.update {
-        it +
-            (personaId to (it[personaId] ?: PicksRefreshState()).copy(error = null))
-    }
-
     suspend operator fun invoke(personaId: Long): AppResult<Unit> = locks.getOrPut(personaId) { Mutex() }.withLock {
         states.update { it + (personaId to PicksRefreshState(isRunning = true)) }
         val result = refresh(personaId)

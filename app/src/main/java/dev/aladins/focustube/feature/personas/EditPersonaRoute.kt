@@ -26,6 +26,12 @@ fun EditPersonaRoute(
         onGoalChange = viewModel::onGoalChange,
         onSave = viewModel::onSave,
         onArchive = viewModel::onArchive,
+        hiddenActions =
+            HiddenChannelActions(
+                onUnhide = viewModel::onUnhide,
+                onUndoUnhide = viewModel::onUndoUnhide,
+                onUndoDismissed = viewModel::onUnhideUndoDismissed
+            ),
         modifier = modifier
     )
 }

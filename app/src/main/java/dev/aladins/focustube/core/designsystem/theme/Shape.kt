@@ -19,6 +19,8 @@ data class FocusTubeShapes(
     val card: Shape = RoundedCornerShape(18.dp),
     /** Bottom sheets (top corners only). */
     val sheet: Shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+    /** Quiet surface2 boxes: info boxes and the reason box on picks. */
+    val box: Shape = RoundedCornerShape(14.dp),
     /** Small uppercase tags. */
     val tag: Shape = RoundedCornerShape(6.dp),
     /** Chips, buttons, tab pills, search field: fully rounded. */

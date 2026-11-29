@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import dev.aladins.focustube.R
+import dev.aladins.focustube.core.designsystem.components.TogglePill
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 
 /**
@@ -25,4 +26,26 @@ fun WatchLaterButton(isSaved: Boolean, onToggle: () -> Unit, modifier: Modifier 
             tint = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/**
+ * The Watch later toggle as a pill (TogglePill): outlined, or pineSoft with a filled bookmark when
+ * saved. "Watch later" in the player, "Later" on pick cards ([label]).
+ */
+@Composable
+fun WatchLaterPill(
+    isSaved: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.watch_later)
+) {
+    TogglePill(
+        label = label,
+        isOn = isSaved,
+        onToggle = onToggle,
+        iconOff = FocusTubeIcons.Library,
+        iconOn = FocusTubeIcons.BookmarkFilled,
+        stateText = stringResource(if (isSaved) R.string.watch_later_saved else R.string.watch_later),
+        modifier = modifier
+    )
 }

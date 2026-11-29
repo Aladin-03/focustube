@@ -6,13 +6,16 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
+import dev.aladins.focustube.domain.repository.FeedbackRepository
 import dev.aladins.focustube.domain.repository.HistoryRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.VideoRepository
 import dev.aladins.focustube.domain.repository.WatchLaterRepository
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.MarkWatchedUseCase
+import dev.aladins.focustube.domain.usecase.SetThumbUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
 import javax.inject.Inject
@@ -51,6 +54,8 @@ class PlayerViewModel @Inject constructor(
     private val markWatched: MarkWatchedUseCase,
     private val markComplete: MarkCompleteUseCase,
     private val undoComplete: UndoCompleteUseCase,
+    private val feedback: FeedbackRepository,
+    private val setThumb: SetThumbUseCase,
     @ApplicationScope private val appScope: CoroutineScope
 ) : ViewModel() {
     private val videoId: String = checkNotNull(savedStateHandle.get<String>(Route.Player.VIDEO_ID_KEY))
@@ -63,10 +68,18 @@ class PlayerViewModel @Inject constructor(
     private var lastSavedAt = -SAVE_EVERY_SECONDS
     private var savedAsWatched = false
 
-    /** Watch later ids and completed ids of the current persona. */
+    /** The current persona's marks on this video: Watch later, completed, thumb. */
+    private data class Marks(val saved: Boolean = false, val completed: Boolean = false, val thumb: Thumb? = null)
+
     private val marks =
         personas.observeCurrent().filterNotNull().flatMapLatest {
-            combine(watchLater.observeIds(it.id), history.observeCompletedIds(it.id), ::Pair)
+            combine(watchLater.observeIds(it.id), history.observeCompletedIds(it.id), feedback.observe(it.id)) {
+                    saved,
+                    done,
+                    thumbs
+                ->
+                Marks(videoId in saved, videoId in done, thumbs[videoId])
+            }
         }
 
     val uiState: StateFlow<PlayerUiState> =
@@ -74,14 +87,16 @@ class PlayerViewModel @Inject constructor(
             playback,
             videos.observe(videoId),
             personas.observeCurrent(),
-            marks.onStart { emit(emptySet<String>() to emptySet()) }
-        ) { state, video, persona, (saved, completed) ->
+            marks.onStart { emit(Marks()) }
+        ) { state, video, persona, m ->
             state.copy(
                 video = video,
                 personaName = persona?.name,
                 isLoading = state.isLoading,
-                isInWatchLater = videoId in saved,
-                isCompleted = videoId in completed
+                isInWatchLater = m.saved,
+                isCompleted = m.completed,
+                canRate = persona?.hasGoal == true,
+                thumb = m.thumb
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PlayerUiState(videoId))
 
@@ -159,6 +174,13 @@ class PlayerViewModel @Inject constructor(
         val video = currentVideo() ?: return
         val completed = uiState.value.isCompleted
         appScope.launch { if (completed) undoComplete(id, videoId) else markComplete(id, video) }
+    }
+
+    /** Thumbs up ("Helpful") or down ("Not for my goal"): the same feedback as on picks. Tapping the given one takes it back. */
+    fun onThumb(thumb: Thumb) {
+        val id = personaId ?: return
+        val video = currentVideo() ?: return
+        appScope.launch { setThumb(id, video, thumb) }
     }
 
     /** In History once it has played ~10 s, or if it was already there. */

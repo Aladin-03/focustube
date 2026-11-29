@@ -12,8 +12,6 @@
     <string name="action_back">Back</string>
 
     <!-- Placeholder screens (Milestone 1) -->
-    <string name="placeholder_picks_title">Picks come later</string>
-    <string name="placeholder_picks_message">Videos picked for your goal, each with a reason, will appear here.</string>
     <string name="settings_title">Settings</string>
     <!-- Top bar persona switcher -->
     <string name="action_switch_persona">Switch persona</string>
@@ -249,4 +247,41 @@
     <string name="sort_popular">Popular</string>
     <string name="action_more_uploads">More uploads</string>
     <string name="action_channel">Channel</string>
+
+    <!-- Picks (Milestone 6) -->
+    <string name="picks_tab_for_you">For you</string>
+    <string name="picks_tab_roadmap">Roadmap</string>
+    <string name="picks_title">Today\'s picks</string>
+    <plurals name="picks_status"><item quantity="one">%1$d pick · saved %2$s</item><item quantity="other">%1$d picks · saved %2$s</item></plurals>
+    <string name="picks_finding">Finding picks…</string>
+    <string name="picks_refresh_description">Refresh picks</string>
+    <string name="picks_goal_changed">Your goal changed. Refresh for new picks.</string>
+    <string name="picks_batch_end">That\'s all for this batch. Refresh for new picks.</string>
+    <string name="picks_first_title">Find picks for your goal</string>
+    <string name="picks_first_message">FocusTube searches YouTube for your goal and picks videos for you, each with a reason. A search uses about 4% of today\'s YouTube limit.</string>
+    <string name="action_find_picks">Find picks</string>
+    <string name="picks_no_goal_title">No picks without a goal</string>
+    <string name="picks_no_goal_message">Add a goal to this persona and FocusTube will pick videos for it, each with a reason.</string>
+    <string name="action_add_goal">Add a goal</string>
+    <string name="action_search_instead">Search instead</string>
+    <string name="picks_no_key_title">Add your OpenAI key</string>
+    <string name="picks_no_key_message">Picks use OpenAI to choose videos for your goal. Add your own key in Settings.</string>
+    <string name="action_use_classic_search">Use Classic search</string>
+    <string name="roadmap_coming_title">Roadmaps are coming next</string>
+    <string name="roadmap_coming_message">A roadmap splits a topic into stages, each with a few videos to choose from.</string>
+    <string name="pick_helpful">Helpful</string>
+    <string name="pick_not_for_my_goal">Not for my goal</string>
+    <string name="pick_never_show_channel">Never show %1$s</string>
+    <string name="pick_add_channel">Add %1$s to My channels</string>
+    <string name="pick_in_my_channels">In My channels</string>
+    <string name="action_later">Later</string>
+    <string name="action_more_options">More options</string>
+    <string name="pick_removed">Removed from your picks</string>
+    <string name="pick_channel_hidden">%1$s won\'t be shown again</string>
+    <string name="tag_new_voice">New voice</string>
+    <string name="hidden_channels_title">Hidden channels</string>
+    <string name="action_unhide">Unhide</string>
+    <string name="action_unhide_channel">Unhide %1$s</string>
+    <string name="channel_unhidden">%1$s will be shown again</string>
+    <string name="hidden_channel_unknown">A channel no longer saved</string>
 </resources>

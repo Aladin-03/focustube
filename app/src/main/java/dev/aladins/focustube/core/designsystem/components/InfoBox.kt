@@ -20,9 +20,6 @@ import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 
-/** Corner radius of info and reason boxes. */
-private val InfoBoxShape = RoundedCornerShape(14.dp)
-
 /**
  * A quiet surface2 box with an icon and a short explanation, e.g. the Welcome info box or the
  * "Archiving keeps everything" note, with an optional text link under it ([actionLabel], e.g.
@@ -41,7 +38,7 @@ fun InfoBox(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant, InfoBoxShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant, FocusTubeTheme.shapes.box)
                 .padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.Top
     ) {

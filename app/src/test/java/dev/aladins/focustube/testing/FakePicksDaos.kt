@@ -10,6 +10,9 @@ import dev.aladins.focustube.data.local.entity.PickBatchEntity
 import dev.aladins.focustube.data.local.entity.PickEntity
 import dev.aladins.focustube.data.local.entity.PickRow
 import dev.aladins.focustube.data.local.entity.VideoEntity
+import dev.aladins.focustube.data.repository.DefaultFeedbackRepository
+import dev.aladins.focustube.data.repository.DefaultHiddenChannelRepository
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -116,3 +119,11 @@ class FakeHiddenChannelDao(private val channels: FakeChannelDao) : HiddenChannel
 
     override suspend fun delete(personaId: Long, channelId: String) = rows.update { it - (personaId to channelId) }
 }
+
+/** The real feedback repository over fake DAOs (unit tests that only need thumbs). */
+fun feedbackRepository(videos: FakeVideoDao = FakeVideoDao(), clock: Clock = Clock.System) =
+    DefaultFeedbackRepository(FakeFeedbackDao(videos), clock)
+
+/** The real hidden-channel repository over fake DAOs; channel names come from [channels]. */
+fun hiddenChannelRepository(channels: FakeChannelDao = ChannelTestRig().dao, clock: Clock = Clock.System) =
+    DefaultHiddenChannelRepository(FakeHiddenChannelDao(channels), clock)

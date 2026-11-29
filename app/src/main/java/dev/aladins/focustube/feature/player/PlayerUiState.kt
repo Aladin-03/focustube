@@ -1,6 +1,7 @@
 package dev.aladins.focustube.feature.player
 
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
 
 /** Everything the player (14, 15) shows. */
@@ -21,7 +22,11 @@ data class PlayerUiState(
     /** In the current persona's Watch later. */
     val isInWatchLater: Boolean = false,
     /** The current persona marked it complete. */
-    val isCompleted: Boolean = false
+    val isCompleted: Boolean = false,
+    /** The persona has a goal: the thumbs show (they teach its picks). */
+    val canRate: Boolean = false,
+    /** The persona's thumb on this video, if any. */
+    val thumb: Thumb? = null
 ) {
     val isShort: Boolean get() = video?.isShort == true
 }
@@ -36,6 +41,8 @@ data class PlayerActions(
     val onUnplayable: () -> Unit,
     val onToggleWatchLater: () -> Unit,
     val onToggleComplete: () -> Unit,
+    /** Thumbs up or down (personas with a goal). */
+    val onThumb: (Thumb) -> Unit,
     /** Opens the video's channel page. */
     val onOpenChannel: (String) -> Unit
 )

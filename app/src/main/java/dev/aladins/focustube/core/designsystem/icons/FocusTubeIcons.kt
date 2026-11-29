@@ -63,4 +63,21 @@ object FocusTubeIcons {
 
     /** Completed (filled). */
     @DrawableRes val CheckCircleFilled = R.drawable.ic_check_circle_filled
+
+    /** Thumbs up, "Helpful" (outlined: not given). */
+    @DrawableRes val ThumbUp = R.drawable.ic_thumb_up
+
+    /** Thumbs up given (filled). */
+    @DrawableRes val ThumbUpFilled = R.drawable.ic_thumb_up_filled
+
+    /** Thumbs down, "Not for my goal". */
+    @DrawableRes val ThumbDown = R.drawable.ic_thumb_down
+
+    @DrawableRes val ThumbDownFilled = R.drawable.ic_thumb_down_filled
+
+    /** More options (⋯). */
+    @DrawableRes val More = R.drawable.ic_more_horiz
+
+    /** Never show this channel. */
+    @DrawableRes val Block = R.drawable.ic_block
 }
