@@ -60,7 +60,7 @@ class FirstLaunchTest {
             text(R.string.action_create_persona)
         ).performScrollTo().assertIsEnabled().performClick()
 
-        waitForText(text(R.string.placeholder_picks_title))
+        waitForText(text(R.string.picks_tab_for_you))
         composeRule.onNodeWithText(text(R.string.tab_picks)).assertIsSelected()
         composeRule.onNodeWithText("Guitar").assertIsDisplayed()
     }
@@ -98,7 +98,7 @@ class FirstLaunchTest {
         composeRule.onNodeWithText("General").performClick()
         waitForText("Guitar")
         composeRule.onNodeWithText("Guitar").performClick()
-        waitForText(text(R.string.placeholder_picks_title))
+        waitForText(text(R.string.picks_tab_for_you))
 
         // Archive Guitar (the current one): falls back to General on My channels.
         composeRule.onNodeWithText("Guitar").performClick()

@@ -14,7 +14,7 @@ import javax.inject.Singleton
 object TestOpenAiModule {
     @Provides
     @Singleton
-    fun provideFakeOpenAiApi(): FakeOpenAiApi = FakeOpenAiApi(FakeOpenAiApi.scoreByKeywords())
+    fun provideFakeOpenAiApi(): FakeOpenAiApi = FakeOpenAiApi(FakeOpenAiApi.picks())
 
     @Provides
     fun provideOpenAiApi(fake: FakeOpenAiApi): OpenAiApi = fake
