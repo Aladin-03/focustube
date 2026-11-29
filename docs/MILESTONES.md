@@ -98,7 +98,7 @@ Branch `m6-ai-picks`.
 - Picks tab shell: SegmentedTabs For you / Roadmap (Roadmap shows a "Coming next" EmptyState
   until 6.1), goal-less screen (06), no-key screen (19).
 - `RefreshPicksUseCase` pipeline (OpenAI key and data source exist since 5.1): search phrases
-  (saved per goal), gather, `FilterCandidatesUseCase`, rank up to 36, `ApplyNewVoiceQuotaUseCase`
+  (4 new ones each Refresh, written from the previous batch's), gather, `FilterCandidatesUseCase`, rank up to 36, `ApplyNewVoiceQuotaUseCase`
   per page of 12, save as a `pick_batch`.
 - For you screen (05): PickCards, status line, region chip, Refresh, "Show more" (next 12 from the
   saved batch, free), end-of-batch line, goal-changed note, LimitBanner.
@@ -118,7 +118,7 @@ Branch `m6-ai-picks`.
   Unhide works.
 - Change regions: a Refresh runs with them. Change the goal: the out-of-date note shows.
 - Without a key: screen 19. Goal-less persona: screen 06.
-- Units and OpenAI tokens per Refresh are reported (target about 405 units, 2 OpenAI calls).
+- Units and OpenAI tokens per Refresh are reported (target about 408 units, 2 OpenAI calls).
 - Unit tests with fake data: filter, new-voice quota per page, hidden-at-once flow, batch paging.
 
 ## 6.1 AI picks: Roadmap

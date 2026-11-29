@@ -307,11 +307,15 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
   videos (duration 0) are never Shorts.
 - Data older than 30 days is refetched or dropped: on app start, saved searches older than 30 days
   and video rows no saved search uses are deleted (`SearchRepository.removeStale`). Videos in any
-  persona's Watch later, History, saved picks batch or roadmap, or uploads of any followed channel
-  (archived personas included), are never deleted; instead their details are refreshed when older than 30 days, at
+  persona's Watch later, History, saved picks batch or roadmap, each persona's last 20 thumbs up
+  and 20 thumbs down, or uploads of any followed channel (archived personas included), are never
+  deleted; instead their details are refreshed when older than 30 days, at
   most once a day, when the Library opens or the daily job runs
-  (`VideoRepository.refreshStaleSavedVideos`, 1 unit per 50 videos). Only Watch later, History
-  and followed channels' uploads from the last 30 days are refreshed; older uploads keep the view
+  (`VideoRepository.refreshStaleSavedVideos`, 1 unit per 50 videos). Only Watch later, History,
+  the last 20 thumbs of each kind and followed channels' uploads from the last 30 days are
+  refreshed (picked videos are not: picks batches older than 30 days are deleted on app start, and
+  the screen then offers "Find picks"); older thumbs keep only their ids, enough to keep a video
+  hidden; older uploads keep the view
   counts they were saved with, so Popular on a channel page can use counts that are months old. Channels nobody follows and
   saved channel searches are deleted after 30 days (`ChannelRepository.removeStale`); followed
   channels' details refresh on the daily check.
@@ -361,8 +365,11 @@ Reshaped 29 Nov 2026. One Refresh builds a batch of up to 36 ranked picks, shown
    thumbs up and 20 thumbs down: titles and channels) and the previous batch's phrases into 4 new
    search phrases, so each Refresh looks somewhere slightly different. Saved on the batch.
 2. **Gather:** one `search.list` per phrase (`type=video`, `videoEmbeddable=true`,
-   `safeSearch=moderate`, `maxResults=50`), `regionCode` rotated across the persona's regions.
-   Add saved uploads of the persona's own channels with a current relevance score >= 60 (free).
+   `safeSearch=moderate`, `maxResults=50`), `regionCode` rotated across the persona's regions:
+   regions the previous batch didn't have go first, the rest take turns from where the last Refresh
+   stopped (saved per persona), so with more regions than searches every region gets used.
+   Add the persona's own channels' saved uploads with a current relevance score >= 60, at most the
+   top 20 by score (free; their channels' country is not checked).
 3. **Filter on numbers (`FilterCandidatesUseCase`, plain Kotlin, no AI):** remove duplicates, live
    or upcoming videos, and everything in the persona's hidden set (below). Fetch details
    (`videos.list`, `channels.list`, 50 ids per call). Region first: drop a video whose channel has
@@ -372,10 +379,15 @@ Reshaped 29 Nov 2026. One Refresh builds a batch of up to 36 ranked picks, shown
    small-creator candidates when there are that many.
 4. **Rank:** OpenAI (`RankPicksPrompt`) gets the goal, the feedback summary and the 60 candidates as
    numbered lines (title, channel, length, "Short", subscribers, first 200 characters of the
-   description) and returns up to 36 in order: `{n, reason, level}`. Invalid JSON -> one retry.
+   description) and returns up to 36 in order: `{n, reason, level}`. The system prompt also says
+   "Subscriber count is not a measure of quality; don't favour big channels." Unknown or repeated
+   numbers are dropped; invalid JSON, or fewer than 12 usable picks, -> one retry, then
+   `OpenAiBadResponse`. Both prompts carry a `VERSION`.
 5. **New voice per page (`ApplyNewVoiceQuotaUseCase`):** the ranked list is cut into pages of 12.
    If a page has fewer than 3 small creators, the lowest-ranked others on that page swap with the
-   best-ranked small creators from later pages. At most 2 Shorts per page. Mark `is_new_voice`.
+   best-ranked small creators from later pages. At most 2 Shorts per page: extra Shorts swap with
+   later non-Shorts, and are dropped when none are left. Mark `is_new_voice`. The quota can only use
+   the small creators OpenAI ranked.
 6. **Save** as a new `pick_batch` (keep the last 3 per persona). The For you screen shows pages up to
    the one the user reached with "Show more"; leaving the screen keeps the page count until the
    next Refresh.
@@ -386,11 +398,23 @@ AI search): watched or completed (`HistoryRepository.observeHiddenIds`), thumbs 
 everything in it at once. Roadmap drops only thumbs down and hidden channels (watched and completed
 stay, with tags).
 
+- Pages are fixed: a pick that drops out leaves a gap (the status counts what is visible, "11
+  PICKS"), later picks don't move up, and Undo puts it back in place. The page count is saved per
+  persona and batch in `AppPreferences`.
+- Before anything is spent a Refresh needs a key, a goal and at least 420 units left today
+  (otherwise `NotEnoughQuota`: "Not enough of today's YouTube limit left for a Refresh."; also for
+  a region change). Nothing is saved unless every step works, so a failed run keeps the old batch.
+  When ranking fails after the searches, the filtered candidates stay in memory per persona, goal
+  and regions while the app runs, so Try again only ranks (0 units); a different goal or regions
+  means a full Refresh. A Refresh runs in `@ApplicationScope`, one at a time per persona.
+- `goal_hash` on a batch is `GoalHash.forGoal` (the goal alone); relevance scores use
+  `GoalHash.forScores` (goal + scoring prompt version + model, unchanged since 5.1).
 - Changing the goal makes the saved batch out of date (its `goal_hash` no longer matches): the
   screen shows a note and keeps the picks until Refresh. Nothing runs automatically.
 - Applying a different region choice on the Picks tab saves it on the persona and starts a Refresh.
-- Cost per Refresh: 4 searches (400 units) + about 8 detail calls = **about 408 units**, and 2 OpenAI
-  calls (about 6,000 prompt and 1,500 completion tokens, well under 1 cent at gpt-4.1-mini prices).
+- Cost per Refresh: 4 searches (400 units) + about 8 detail calls = **about 408 units** (measured on
+  the phone: 405-406), and 2 OpenAI calls (measured: about 5,000 prompt and 450-900 completion
+  tokens, about $0.003 at gpt-4.1-mini prices).
   "Show more" and reopening cost nothing.
 
 ## Picks: Roadmap (BuildRoadmapUseCase, Milestone 6.1)
@@ -448,6 +472,8 @@ as one flat list (no roadmap).
   0:00 if the video was never played. Completed videos leave the Channels feed at once (and
   picks / AI search later); the channel page and Classic search keep them, with a Completed tag. Undo complete clears it; a row that was only there because of Mark complete (never
   played, position 0) is removed from History. It never changes `is_watched`.
+- Thumbs (personas with a goal): icon-only `ThumbButton`s before Watch later, "Helpful" and "Not
+  for my goal", recording the same feedback as picks. Tapping the given thumb takes it back.
 - Swipe rows use `FtSwipeToDismiss` with non-saveable state, so an item brought back by Undo
   doesn't come back already dismissed.
 
