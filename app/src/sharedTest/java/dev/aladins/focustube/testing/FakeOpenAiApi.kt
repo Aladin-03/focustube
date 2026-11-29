@@ -63,6 +63,47 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
             """{"items":[${items.joinToString(",")}]}"""
         }
 
+        /**
+         * Answers the For you prompts: the phrases prompt with [phrases] (numbered by call, so each
+         * Refresh asks for different ones), the rank prompt with every candidate in [order] (default:
+         * as listed) with a reason and "beginner", anything else like [scoreByKeywords].
+         */
+        fun picks(
+            phrases: (call: Int) -> List<String> = { call -> (1..4).map { "phrase $call $it" } },
+            order: (candidates: Int) -> List<Int> = { n -> (1..n).toList() }
+        ): (ChatRequest) -> String {
+            var phraseCalls = 0
+            val scores = scoreByKeywords()
+            return { request ->
+                val system = request.messages.first().content
+                when {
+                    system.startsWith("You write YouTube search phrases") -> {
+                        phraseCalls++
+                        val list = phrases(phraseCalls).joinToString(",") { "\"$it\"" }
+                        """{"phrases":[$list]}"""
+                    }
+
+                    system.startsWith("You choose YouTube videos") -> {
+                        val count = request.messages.last().content.lineSequence().count { CANDIDATE_LINE.matches(it) }
+                        val items = order(count).joinToString(",") { n ->
+                            """{"n":$n,"reason":"Fits $n","level":"beginner"}"""
+                        }
+                        """{"items":[$items]}"""
+                    }
+
+                    else -> scores(request)
+                }
+            }
+        }
+
+        /** Requests of the For you prompts. */
+        fun isPhrases(request: ChatRequest) =
+            request.messages.first().content.startsWith("You write YouTube search phrases")
+
+        fun isRank(request: ChatRequest) = request.messages.first().content.startsWith("You choose YouTube videos")
+
+        private val CANDIDATE_LINE = Regex("""\d+\. .*""")
+
         private val VIDEO_LINE = Regex("""(\d+)\. ([^|]*) \|.*""")
 
         private fun words(text: String) = text.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 4 }.toSet()

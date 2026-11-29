@@ -4,8 +4,11 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import dev.aladins.focustube.data.local.dao.ChannelDao
+import dev.aladins.focustube.data.local.dao.FeedbackDao
+import dev.aladins.focustube.data.local.dao.HiddenChannelDao
 import dev.aladins.focustube.data.local.dao.HistoryDao
 import dev.aladins.focustube.data.local.dao.PersonaDao
+import dev.aladins.focustube.data.local.dao.PicksDao
 import dev.aladins.focustube.data.local.dao.QuotaDao
 import dev.aladins.focustube.data.local.dao.RelevanceDao
 import dev.aladins.focustube.data.local.dao.SearchDao
@@ -14,9 +17,13 @@ import dev.aladins.focustube.data.local.dao.WatchLaterDao
 import dev.aladins.focustube.data.local.entity.ChannelEntity
 import dev.aladins.focustube.data.local.entity.ChannelSearchEntity
 import dev.aladins.focustube.data.local.entity.ChannelUploadEntity
+import dev.aladins.focustube.data.local.entity.FeedbackEntity
+import dev.aladins.focustube.data.local.entity.HiddenChannelEntity
 import dev.aladins.focustube.data.local.entity.HistoryEntity
 import dev.aladins.focustube.data.local.entity.PersonaChannelEntity
 import dev.aladins.focustube.data.local.entity.PersonaEntity
+import dev.aladins.focustube.data.local.entity.PickBatchEntity
+import dev.aladins.focustube.data.local.entity.PickEntity
 import dev.aladins.focustube.data.local.entity.QuotaLogEntity
 import dev.aladins.focustube.data.local.entity.SearchCacheEntity
 import dev.aladins.focustube.data.local.entity.SearchResultEntity
@@ -44,9 +51,13 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         PersonaChannelEntity::class,
         ChannelUploadEntity::class,
         ChannelSearchEntity::class,
-        VideoRelevanceEntity::class
+        VideoRelevanceEntity::class,
+        PickBatchEntity::class,
+        PickEntity::class,
+        FeedbackEntity::class,
+        HiddenChannelEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         // v2 (Milestone 3): video, search_cache, search_result, quota_log.
@@ -56,7 +67,9 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         // v4 (Milestone 5): channel, persona_channel, channel_upload, channel_search.
         AutoMigration(from = 3, to = 4),
         // v5 (Milestone 5.1): history.completed_at, channel.back_catalog_at, video_relevance.
-        AutoMigration(from = 4, to = 5)
+        AutoMigration(from = 4, to = 5),
+        // v6 (Milestone 6): pick_batch, pick, feedback, hidden_channel.
+        AutoMigration(from = 5, to = 6)
     ]
 )
 abstract class FocusTubeDatabase : RoomDatabase() {
@@ -75,6 +88,12 @@ abstract class FocusTubeDatabase : RoomDatabase() {
     abstract fun channelDao(): ChannelDao
 
     abstract fun relevanceDao(): RelevanceDao
+
+    abstract fun picksDao(): PicksDao
+
+    abstract fun feedbackDao(): FeedbackDao
+
+    abstract fun hiddenChannelDao(): HiddenChannelDao
 
     companion object {
         const val NAME = "focustube.db"

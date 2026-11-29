@@ -8,8 +8,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.aladins.focustube.data.local.dao.ChannelDao
+import dev.aladins.focustube.data.local.dao.FeedbackDao
+import dev.aladins.focustube.data.local.dao.HiddenChannelDao
 import dev.aladins.focustube.data.local.dao.HistoryDao
 import dev.aladins.focustube.data.local.dao.PersonaDao
+import dev.aladins.focustube.data.local.dao.PicksDao
 import dev.aladins.focustube.data.local.dao.QuotaDao
 import dev.aladins.focustube.data.local.dao.RelevanceDao
 import dev.aladins.focustube.data.local.dao.SearchDao
@@ -50,4 +53,13 @@ object DatabaseModule {
 
     @Provides
     fun provideRelevanceDao(database: FocusTubeDatabase): RelevanceDao = database.relevanceDao()
+
+    @Provides
+    fun providePicksDao(database: FocusTubeDatabase): PicksDao = database.picksDao()
+
+    @Provides
+    fun provideFeedbackDao(database: FocusTubeDatabase): FeedbackDao = database.feedbackDao()
+
+    @Provides
+    fun provideHiddenChannelDao(database: FocusTubeDatabase): HiddenChannelDao = database.hiddenChannelDao()
 }

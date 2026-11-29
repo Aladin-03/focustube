@@ -1,0 +1,63 @@
+package dev.aladins.focustube.domain.repository
+
+import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.PickBatch
+import dev.aladins.focustube.domain.model.RankedPick
+import dev.aladins.focustube.domain.model.Region
+import kotlinx.coroutines.flow.Flow
+
+/** For you: saved batches, the pages reached, and the two OpenAI steps of a Refresh. */
+interface PicksRepository {
+    /** The persona's newest batch with its picks, or null. */
+    fun observeLatest(personaId: Long): Flow<PickBatch?>
+
+    /** How many pages of batch [batchId] the persona has opened ("Show more"); 1 at first. */
+    fun observePagesShown(personaId: Long, batchId: Long): Flow<Int>
+
+    suspend fun setPagesShown(personaId: Long, batchId: Long, pages: Int)
+
+    /** The hash a batch made for [goal] carries; a batch with another hash is out of date. */
+    fun goalHash(goal: String): String
+
+    /**
+     * The order the next Refresh searches [regions] in: regions the newest batch didn't have come
+     * first, then the rest take turns from where the last Refresh stopped, so with more regions
+     * than searches every region gets used over a few Refreshes. [searches] is how many it will run.
+     */
+    suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region>
+
+    /** The newest batch's search phrases (the next Refresh writes different ones). */
+    suspend fun latestPhrases(personaId: Long): List<String>
+
+    /** Ids of videos in the persona's last [batches] batches (those go to the back of a new one). */
+    suspend fun recentPickIds(personaId: Long, batches: Int): Set<String>
+
+    /** OpenAI writes [count] new search phrases for the goal. */
+    suspend fun writePhrases(
+        goal: String,
+        feedback: FeedbackSummary,
+        previous: List<String>,
+        count: Int
+    ): AppResult<List<String>>
+
+    /**
+     * OpenAI ranks [candidates] for the goal and returns up to [limit], best first. When fewer than
+     * [topUpBelow] come back, it is asked once more about the candidates it didn't choose and its
+     * extra picks are added after the first ones (if that second call fails, the first answer stands).
+     */
+    suspend fun rank(
+        goal: String,
+        feedback: FeedbackSummary,
+        candidates: List<Candidate>,
+        limit: Int,
+        topUpBelow: Int = 0
+    ): AppResult<List<RankedPick>>
+
+    /** Saves a batch (picks with page and new-voice already set) and keeps the persona's newest [keep]. */
+    suspend fun save(batch: PickBatch, keep: Int): Long
+
+    /** Deletes batches older than 30 days (on app start). */
+    suspend fun removeStale()
+}

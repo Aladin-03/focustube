@@ -62,14 +62,16 @@ import dev.aladins.focustube.core.designsystem.components.FtTextButton
 import dev.aladins.focustube.core.designsystem.components.PersonaAvatar
 import dev.aladins.focustube.core.designsystem.components.PrimaryButton
 import dev.aladins.focustube.core.designsystem.components.SecondaryButton
+import dev.aladins.focustube.core.designsystem.components.ThumbButton
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.WatchLaterPill
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.core.ui.videoMetaText
+import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.feature.player.components.CompleteAction
 import dev.aladins.focustube.feature.player.components.EmbeddedYouTubePlayer
-import dev.aladins.focustube.feature.player.components.WatchLaterAction
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 
@@ -261,7 +263,23 @@ private fun VideoInfo(video: Video, state: PlayerUiState, actions: PlayerActions
             horizontalArrangement = Arrangement.spacedBy(FocusTubeTheme.spacing.sm),
             verticalArrangement = Arrangement.spacedBy(FocusTubeTheme.spacing.sm)
         ) {
-            WatchLaterAction(isSaved = state.isInWatchLater, onToggle = actions.onToggleWatchLater)
+            if (state.canRate) {
+                ThumbButton(
+                    icon = FocusTubeIcons.ThumbUp,
+                    iconSelected = FocusTubeIcons.ThumbUpFilled,
+                    label = stringResource(R.string.pick_helpful),
+                    isSelected = state.thumb == Thumb.Up,
+                    onClick = { actions.onThumb(Thumb.Up) }
+                )
+                ThumbButton(
+                    icon = FocusTubeIcons.ThumbDown,
+                    iconSelected = FocusTubeIcons.ThumbDownFilled,
+                    label = stringResource(R.string.pick_not_for_my_goal),
+                    isSelected = state.thumb == Thumb.Down,
+                    onClick = { actions.onThumb(Thumb.Down) }
+                )
+            }
+            WatchLaterPill(isSaved = state.isInWatchLater, onToggle = actions.onToggleWatchLater)
             CompleteAction(isCompleted = state.isCompleted, onToggle = actions.onToggleComplete)
             SecondaryButton(
                 text = stringResource(R.string.action_channel),

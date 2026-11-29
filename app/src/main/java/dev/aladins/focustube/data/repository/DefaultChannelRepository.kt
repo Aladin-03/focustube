@@ -123,7 +123,7 @@ class DefaultChannelRepository @Inject constructor(
         since: Instant,
         minScore: Int
     ): Flow<List<FeedVideo>> {
-        val hash = goal?.takeIf { it.isNotBlank() }?.let(GoalHash::of)
+        val hash = goal?.takeIf { it.isNotBlank() }?.let(GoalHash::forScores)
         return dao.observeFeedCandidates(personaId, since.toEpochMilliseconds(), minScore).map { rows ->
             rows.map { it.toDomain(hash) }
         }

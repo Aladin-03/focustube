@@ -96,7 +96,9 @@ data class ChannelSnippet(
     val title: String,
     /** "@fingerstylefred". */
     val customUrl: String? = null,
-    val thumbnails: Thumbnails? = null
+    val thumbnails: Thumbnails? = null,
+    /** ISO 3166-1 country the channel set ("US"); many channels set none. Used only while filtering picks. */
+    val country: String? = null
 )
 
 @Serializable

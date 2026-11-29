@@ -157,9 +157,14 @@ interface ChannelDao {
     @Upsert
     suspend fun saveSearch(search: ChannelSearchEntity)
 
-    /** Channels nobody follows, fetched before [cutoff] (their uploads go with them). */
+    /**
+     * Channels nobody follows or hides, fetched before [cutoff] (their uploads go with them). Hidden
+     * channels keep their row so the edit persona screen can name them.
+     */
     @Query(
-        "DELETE FROM channel WHERE fetched_at < :cutoff AND youtube_id NOT IN (SELECT channel_id FROM persona_channel)"
+        "DELETE FROM channel WHERE fetched_at < :cutoff " +
+            "AND youtube_id NOT IN (SELECT channel_id FROM persona_channel) " +
+            "AND youtube_id NOT IN (SELECT channel_id FROM hidden_channel)"
     )
     suspend fun deleteUnfollowedOlderThan(cutoff: Long): Int
 

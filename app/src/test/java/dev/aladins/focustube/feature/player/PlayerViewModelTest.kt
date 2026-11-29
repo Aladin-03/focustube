@@ -4,9 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.WatchProgress
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.MarkWatchedUseCase
+import dev.aladins.focustube.domain.usecase.SetThumbUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
 import dev.aladins.focustube.testing.FakeHistoryRepository
@@ -14,6 +16,7 @@ import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeVideoRepository
 import dev.aladins.focustube.testing.FakeWatchLaterRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
+import dev.aladins.focustube.testing.feedbackRepository
 import dev.aladins.focustube.testing.persona
 import dev.aladins.focustube.testing.video
 import kotlin.time.Clock
@@ -38,6 +41,7 @@ class PlayerViewModelTest {
     private val personas = FakePersonaRepository(listOf(persona(1, "Guitar")), currentId = 1)
     private val history = FakeHistoryRepository()
     private val watchLater = FakeWatchLaterRepository()
+    private val feedback = feedbackRepository()
     private val clock = object : Clock {
         override fun now() = Instant.parse("2026-11-27T12:00:00Z")
     }
@@ -51,6 +55,8 @@ class PlayerViewModelTest {
         MarkWatchedUseCase(history, clock),
         MarkCompleteUseCase(history, clock),
         UndoCompleteUseCase(history),
+        feedback,
+        SetThumbUseCase(feedback),
         CoroutineScope(UnconfinedTestDispatcher())
     )
 
@@ -183,6 +189,24 @@ class PlayerViewModelTest {
             assertFalse(expectMostRecentItem().isInWatchLater)
         }
         assertTrue(watchLater.observeIds(1).first().isEmpty())
+    }
+
+    @Test
+    fun thumbsShowOnlyForAGoalPersona_andToggle() = runTest {
+        val vm = viewModel(FakeVideoRepository(mapOf("v1" to longVideo)), "v1")
+        vm.uiState.test {
+            assertFalse(expectMostRecentItem().canRate) // Guitar has no goal here
+            personas.update(1, "Guitar", "Learn guitar")
+            assertTrue(expectMostRecentItem().canRate)
+            vm.onThumb(Thumb.Up)
+            assertEquals(Thumb.Up, expectMostRecentItem().thumb)
+            vm.onThumb(Thumb.Down) // replaces
+            assertEquals(Thumb.Down, expectMostRecentItem().thumb)
+            vm.onThumb(Thumb.Down) // tap again: taken back
+            assertNull(expectMostRecentItem().thumb)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(emptyMap<String, Thumb>(), feedback.observe(1).first())
     }
 
     @Test

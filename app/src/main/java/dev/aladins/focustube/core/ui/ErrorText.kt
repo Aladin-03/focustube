@@ -25,6 +25,12 @@ fun errorText(error: AppError): ErrorText = when (error) {
         FocusTubeIcons.Clock
     )
 
+    AppError.NotEnoughQuota -> ErrorText(
+        stringResource(R.string.error_not_enough_quota_title),
+        stringResource(R.string.error_not_enough_quota_message),
+        FocusTubeIcons.Clock
+    )
+
     AppError.MissingYouTubeKey ->
         ErrorText(
             stringResource(R.string.error_key_missing_title),
@@ -66,6 +72,12 @@ fun errorText(error: AppError): ErrorText = when (error) {
             stringResource(R.string.error_openai_bad_response_message),
             FocusTubeIcons.Info
         )
+
+    AppError.NoResults -> ErrorText(
+        stringResource(R.string.error_no_results_title),
+        stringResource(R.string.error_no_results_message),
+        FocusTubeIcons.Search
+    )
 
     AppError.NotFound -> ErrorText(
         stringResource(R.string.error_not_found_title),

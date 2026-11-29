@@ -13,7 +13,8 @@ Status: update this table as milestones finish.
 | 4 | Library | Done |
 | 5 | My channels | Done |
 | 5.1 | Channel feed fix-up | Done |
-| 6 | AI picks | Not started |
+| 6 | AI picks: For you | Done |
+| 6.1 | AI picks: Roadmap | Not started |
 | 7 | AI search | Not started |
 | 8 | Polish and release | Not started |
 
@@ -90,13 +91,56 @@ Added 29 Nov 2026 after Aladin used Milestone 5. Branch `m5.1-channel-feed`.
 - YouTube units spent and OpenAI calls are reported (back catalog once per channel; no re-scoring
   on reopen).
 
-## 6. AI picks
-**Scope:** `RefreshPicksUseCase` pipeline (OpenAI key and data source exist since 5.1), screens 05-07,
-feedback (thumbs, never show channel), New voice quota (500-100,000 subscribers), no-key screen
-(19), goal-less behaviour.
-**Acceptance:** with a key and a goal, Refresh gives 12 picks with reasons and levels and about 3
-New voice; thumbs down removes immediately; hidden channel never returns; without a key, screen 19.
-Pipeline filter and new-voice rule have unit tests with fake data.
+## 6. AI picks: For you
+Reshaped 29 Nov 2026: the Picks tab gets two views, For you (this milestone) and Roadmap (6.1).
+Branch `m6-ai-picks`.
+**Scope:**
+- Picks tab shell: SegmentedTabs For you / Roadmap (Roadmap shows a "Coming next" EmptyState
+  until 6.1), goal-less screen (06), no-key screen (19).
+- `RefreshPicksUseCase` pipeline (OpenAI key and data source exist since 5.1): search phrases
+  (4 new ones each Refresh, written from the previous batch's), gather, `FilterCandidatesUseCase`, rank up to 36, `ApplyNewVoiceQuotaUseCase`
+  per page of 12, save as a `pick_batch`.
+- For you screen (05): PickCards, status line, region chip, Refresh, "Show more" (next 12 from the
+  saved batch, free), end-of-batch line, goal-changed note, LimitBanner.
+- Hidden at once: watched, completed, thumbs down, hidden channels (one combined flow).
+- Feedback: `feedback` and `hidden_channel` tables; thumbs on PickCards and in the player; options
+  sheet (07); hidden channels section on the edit persona screen (03) with Unhide.
+- Room v6 auto-migration (new tables only) and a MigrationTest case for 5 -> 6.
+**Acceptance:**
+- Upgrade from the 5.1 build keeps every persona's channels, scores, Watch later and History.
+- With a key and a goal, Refresh gives 12 picks with reasons and levels, about 3 New voice.
+- Show more adds 12 without spending YouTube units or OpenAI calls; after the batch ends, the
+  end line shows.
+- Reopen the tab and restart the app: same picks, nothing spent.
+- Watch a pick past half, mark one complete, thumbs down one: each leaves the list at once.
+  Refresh: none of them come back.
+- Never show a channel: its picks go at once, it never returns, it is listed on the edit screen,
+  Unhide works.
+- Change regions: a Refresh runs with them. Change the goal: the out-of-date note shows.
+- Without a key: screen 19. Goal-less persona: screen 06.
+- Units and OpenAI tokens per Refresh are reported (target about 408 units, 2 OpenAI calls).
+- Unit tests with fake data: filter, new-voice quota per page, hidden-at-once flow, batch paging.
+
+## 6.1 AI picks: Roadmap
+Added 29 Nov 2026. Branch `m6.1-roadmap`, after Milestone 6 is merged.
+**Scope:**
+- Roadmap view (screen 20): saved roadmaps list, topic box prefilled from the goal, region chip,
+  Build roadmap.
+- Roadmap detail (screen 21): stages as CollapsibleSections with "what you'll learn", 3 to 5
+  alternative VideoRows each (reason, Watched / Completed tags, thumbs down), tick a stage Done,
+  Refresh, delete with Undo.
+- `BuildRoadmapUseCase`: OpenAI plans stages and one search phrase each, one `search.list` per
+  stage (regions rotated), cached videos from the persona's channels added, filter (reuses
+  `FilterCandidatesUseCase`), OpenAI assigns 3 to 5 per stage.
+- `roadmap`, `roadmap_stage`, `roadmap_video` tables, Room v7, MigrationTest 6 -> 7.
+**Acceptance:**
+- "Learn linear regression" builds 3 to 5 stages in order, each with 3 to 5 different videos and
+  reasons; no video in two stages.
+- Add India to the regions: the build uses it. Same topic and regions again opens the saved one,
+  spending nothing.
+- Tick a stage Done, force-stop, reopen: still done and collapsed. Watched videos stay with a tag.
+- Refresh keeps Done ticks for stages with the same name. Delete with Undo works.
+- About 505 units and 2 OpenAI calls per build, reported.
 
 ## 7. AI search
 **Scope:** AI search (11) with reasons, levels, "Your channel" tags, saved results, AI/Classic toggle.

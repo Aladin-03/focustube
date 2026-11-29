@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.aladins.focustube.domain.model.HiddenChannel
 import dev.aladins.focustube.domain.model.PersonaNameError
 import dev.aladins.focustube.domain.model.PersonaSaveResult
+import dev.aladins.focustube.domain.repository.HiddenChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.usecase.ArchivePersonaUseCase
 import dev.aladins.focustube.domain.usecase.CreatePersonaUseCase
@@ -31,7 +33,8 @@ class EditPersonaViewModel @Inject constructor(
     private val validate: ValidatePersonaInputUseCase,
     private val createPersona: CreatePersonaUseCase,
     private val updatePersona: UpdatePersonaUseCase,
-    private val archivePersona: ArchivePersonaUseCase
+    private val archivePersona: ArchivePersonaUseCase,
+    private val hiddenChannels: HiddenChannelRepository
 ) : ViewModel() {
     private val personaId: Long? = savedStateHandle.get<Long>(Route.EditPersona.PERSONA_ID_KEY)
 
@@ -53,6 +56,11 @@ class EditPersonaViewModel @Inject constructor(
                         it.copy(isLoading = false, name = persona.name, goal = persona.goal.orEmpty()).validated()
                     }
                 }
+            }
+        }
+        if (personaId != null) {
+            viewModelScope.launch {
+                hiddenChannels.observe(personaId).collect { list -> state.update { it.copy(hiddenChannels = list) } }
             }
         }
         viewModelScope.launch {
@@ -93,6 +101,22 @@ class EditPersonaViewModel @Inject constructor(
             }
         }
     }
+
+    /** Unhides a channel: its videos can show in picks again (Undo hides it again). */
+    fun onUnhide(channel: HiddenChannel) {
+        val id = personaId ?: return
+        state.update { it.copy(unhideUndo = channel) }
+        viewModelScope.launch { hiddenChannels.unhide(id, channel.channelId) }
+    }
+
+    fun onUndoUnhide() {
+        val id = personaId ?: return
+        val channel = state.value.unhideUndo ?: return
+        state.update { it.copy(unhideUndo = null) }
+        viewModelScope.launch { hiddenChannels.restore(id, channel.channelId, channel.hiddenAt) }
+    }
+
+    fun onUnhideUndoDismissed() = state.update { it.copy(unhideUndo = null) }
 
     fun onArchive() {
         val id = personaId ?: return

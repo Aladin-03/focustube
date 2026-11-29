@@ -1,6 +1,7 @@
 package dev.aladins.focustube.feature.personas
 
 import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
 import dev.aladins.focustube.domain.model.PersonaNameError
 import dev.aladins.focustube.domain.usecase.ArchivePersonaUseCase
 import dev.aladins.focustube.domain.usecase.CreatePersonaUseCase
@@ -11,6 +12,7 @@ import dev.aladins.focustube.testing.ChannelTestRig
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeSettingsRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
+import dev.aladins.focustube.testing.hiddenChannelRepository
 import dev.aladins.focustube.testing.persona
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -27,6 +29,8 @@ class EditPersonaViewModelTest {
 
     private val validate = ValidatePersonaInputUseCase()
 
+    private val hidden = hiddenChannelRepository()
+
     private fun viewModel(repo: FakePersonaRepository, personaId: Long? = null) = EditPersonaViewModel(
         savedStateHandle = SavedStateHandle(
             personaId?.let {
@@ -37,8 +41,29 @@ class EditPersonaViewModelTest {
         validate = validate,
         createPersona = CreatePersonaUseCase(repo, validate, FakeSettingsRepository()),
         updatePersona = UpdatePersonaUseCase(repo, validate, ChannelTestRig().sync(repo, FakeSettingsRepository())),
-        archivePersona = ArchivePersonaUseCase(repo)
+        archivePersona = ArchivePersonaUseCase(repo),
+        hiddenChannels = hidden
     )
+
+    @Test
+    fun hiddenChannelsAreListed_unhideAndUndo() = runTest {
+        val repo =
+            FakePersonaRepository(listOf(persona(1, "Guitar", goal = "Learn"), persona(2, "General")), currentId = 1)
+        hidden.hide(1, "UC_a")
+        hidden.hide(2, "UC_b")
+        val vm = viewModel(repo, personaId = 1)
+        vm.uiState.test {
+            val shown = expectMostRecentItem().hiddenChannels
+            assertEquals(listOf("UC_a"), shown.map { it.channelId })
+            vm.onUnhide(shown.single())
+            val after = expectMostRecentItem()
+            assertTrue(after.hiddenChannels.isEmpty())
+            assertEquals("UC_a", after.unhideUndo?.channelId)
+            vm.onUndoUnhide()
+            assertEquals(listOf("UC_a"), expectMostRecentItem().hiddenChannels.map { it.channelId })
+        }
+        assertTrue(viewModel(repo).uiState.value.hiddenChannels.isEmpty()) // Create mode has none
+    }
 
     @Test
     fun createModeStartsEmpty_cannotArchive_andCreatingSwitchesPersona() = runTest {

@@ -15,7 +15,11 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.debug.HiltTestActivity
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.Region
+import dev.aladins.focustube.domain.repository.PersonaRepository
+import javax.inject.Inject
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,12 +49,21 @@ class AppNavigationTest {
         composeRule.waitForIdle()
     }
 
+    @Inject lateinit var personas: PersonaRepository
+
+    /** Saves [persona] as the current one (screens read it from the repository) and shows the app for it. */
     private fun start(persona: Persona = Guitar) {
-        composeRule.setContent { FocusTubeTheme { AppScaffold(appState = AppUiState.Ready(persona)) } }
+        val saved = runBlocking {
+            val id = personas.create(persona.name, persona.goal, persona.regions)
+            personas.setCurrent(id)
+            personas.observe(id).first()!!
+        }
+        composeRule.setContent { FocusTubeTheme { AppScaffold(appState = AppUiState.Ready(saved)) } }
     }
 
     @Before
     fun setUp() {
+        hiltRule.inject()
         if (startsWithDefaultPersona) start()
     }
 
@@ -64,7 +77,7 @@ class AppNavigationTest {
     @Test
     fun topBarShowsPersonaAndOpensPersonasFromName() {
         composeRule.onNodeWithText("Guitar").assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.placeholder_picks_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.picks_tab_for_you)).assertIsDisplayed()
     }
 
     @Test
@@ -80,7 +93,7 @@ class AppNavigationTest {
     @Test
     fun startsOnPicks() {
         tab(R.string.tab_picks).assertIsSelected()
-        composeRule.onNodeWithText(text(R.string.placeholder_picks_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.picks_tab_for_you)).assertIsDisplayed()
     }
 
     @Test
@@ -89,7 +102,7 @@ class AppNavigationTest {
             R.string.tab_channels to R.string.channels_tab_feed,
             R.string.tab_search to R.string.search_idle_message,
             R.string.tab_library to R.string.library_tab_history,
-            R.string.tab_picks to R.string.placeholder_picks_title
+            R.string.tab_picks to R.string.picks_tab_for_you
         ).forEach { (tabLabel, title) ->
             tab(tabLabel).performClick()
             tab(tabLabel).assertIsSelected()
@@ -126,7 +139,7 @@ class AppNavigationTest {
         tab(R.string.tab_library).assertIsSelected()
         pressSystemBack()
         tab(R.string.tab_picks).assertIsSelected()
-        composeRule.onNodeWithText(text(R.string.placeholder_picks_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.picks_tab_for_you)).assertIsDisplayed()
     }
 
     private companion object {
