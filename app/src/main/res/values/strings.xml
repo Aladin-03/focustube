@@ -202,6 +202,29 @@
     <string name="add_channel_none_message">Check the spelling, or paste the channel\'s link.</string>
 
     <!-- 10 Channel page -->
+    <string name="error_no_openai_key_title">Add your OpenAI key</string>
+    <string name="error_no_openai_key_message">Sorting by your goal needs an OpenAI key. Add it in Settings.</string>
+    <string name="error_openai_key_rejected_title">OpenAI key not accepted</string>
+    <string name="error_openai_key_rejected_message">OpenAI refused the key. Check it in Settings, or make a new one on OpenAI\'s site.</string>
+    <string name="error_openai_busy_title">OpenAI is busy</string>
+    <string name="error_openai_busy_message">OpenAI is busy or your account is out of credit. Try again later.</string>
+    <string name="error_openai_bad_response_title">Couldn\'t read OpenAI\'s answer</string>
+    <string name="error_openai_bad_response_message">OpenAI\'s answer was incomplete. Try again.</string>
+    <string name="settings_group_ai">AI</string>
+    <string name="settings_openai_key">OpenAI key</string>
+    <string name="settings_openai_key_saved">Saved</string>
+    <string name="settings_openai_key_not_set">Not set</string>
+    <string name="settings_openai_key_test">Test key</string>
+    <string name="settings_openai_key_not_tested">Not tested yet</string>
+    <string name="settings_openai_key_checking">Checking…</string>
+    <string name="settings_openai_key_works">Key works</string>
+    <string name="settings_openai_key_explainer">Sorting your channels by your goal uses OpenAI. Your key is stored encrypted on this phone and only sent to OpenAI.</string>
+    <string name="settings_openai_key_field">Key</string>
+    <string name="settings_openai_key_hint">Paste your key</string>
+    <string name="settings_openai_key_replace_hint">Type a new key to replace the saved one</string>
+    <string name="settings_openai_key_save">Save and test</string>
+    <string name="settings_openai_key_remove">Remove key</string>
+    <string name="action_test">Test</string>
     <string name="tag_completed">Completed</string>
     <string name="action_mark_complete">Mark complete</string>
     <string name="action_undo_complete">Undo complete</string>

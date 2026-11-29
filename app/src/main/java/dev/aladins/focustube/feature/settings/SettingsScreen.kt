@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.BuildConfig
 import dev.aladins.focustube.R
+import dev.aladins.focustube.core.designsystem.components.FtTextButton
 import dev.aladins.focustube.core.designsystem.components.FtTopBar
 import dev.aladins.focustube.core.designsystem.components.SettingsDivider
 import dev.aladins.focustube.core.designsystem.components.SettingsGroup
@@ -33,8 +34,10 @@ import dev.aladins.focustube.core.designsystem.components.TagStyle
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.RegionSheet
+import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.Region
+import dev.aladins.focustube.feature.settings.components.OpenAiKeySheet
 import java.text.NumberFormat
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -42,24 +45,59 @@ import java.time.format.FormatStyle
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
-/** Settings (17): Videos (default regions, YouTube daily limit), Personas (archived, backup), version. */
+/** Everything Settings can ask for. */
+data class SettingsActions(
+    val onBack: () -> Unit,
+    val onDefaultRegionsApply: (List<Region>) -> Unit,
+    val onOpenArchived: () -> Unit,
+    val onSaveOpenAiKey: (String) -> Unit,
+    val onTestOpenAiKey: () -> Unit,
+    val onRemoveOpenAiKey: () -> Unit
+)
+
+/**
+ * Settings (17): AI (OpenAI key with Test and its status), Videos (default regions, YouTube daily
+ * limit), Personas (archived, backup), version. The key is never shown, only whether it is saved.
+ */
 @Composable
-fun SettingsScreen(
-    state: SettingsUiState,
-    onBack: () -> Unit,
-    onDefaultRegionsApply: (List<Region>) -> Unit,
-    onOpenArchived: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
     val spacing = FocusTubeTheme.spacing
     var regionSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var keySheetOpen by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        FtTopBar(title = stringResource(R.string.settings_title), onBack = onBack)
+        FtTopBar(title = stringResource(R.string.settings_title), onBack = actions.onBack)
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal, vertical = spacing.sm)
         ) {
+            SettingsGroup(label = stringResource(R.string.settings_group_ai)) {
+                SettingsRow(
+                    title = stringResource(R.string.settings_openai_key),
+                    value =
+                        if (state.hasOpenAiKey) {
+                            stringResource(R.string.settings_openai_key_saved)
+                        } else {
+                            stringResource(R.string.settings_openai_key_not_set)
+                        },
+                    onClick = { keySheetOpen = true }
+                )
+                if (state.hasOpenAiKey) {
+                    SettingsDivider()
+                    SettingsRow(
+                        title = stringResource(R.string.settings_openai_key_test),
+                        supporting = { KeyCheckText(state.keyCheck) },
+                        trailing = {
+                            FtTextButton(
+                                text = stringResource(R.string.action_test),
+                                onClick = actions.onTestOpenAiKey,
+                                enabled = state.keyCheck != KeyCheck.Checking
+                            )
+                        }
+                    )
+                }
+            }
+            Spacer(Modifier.height(spacing.xxl))
             SettingsGroup(label = stringResource(R.string.settings_group_videos)) {
                 SettingsRow(
                     title = stringResource(R.string.settings_default_regions),
@@ -77,7 +115,7 @@ fun SettingsScreen(
                 SettingsRow(
                     title = stringResource(R.string.settings_archived),
                     value = state.archivedCount.toString(),
-                    onClick = onOpenArchived
+                    onClick = actions.onOpenArchived
                 )
                 SettingsDivider()
                 SettingsRow(
@@ -101,11 +139,46 @@ fun SettingsScreen(
             defaults = Region.Defaults,
             onApply = {
                 regionSheetOpen = false
-                onDefaultRegionsApply(it)
+                actions.onDefaultRegionsApply(it)
             },
             onDismiss = { regionSheetOpen = false }
         )
     }
+    if (keySheetOpen) {
+        OpenAiKeySheet(
+            hasKey = state.hasOpenAiKey,
+            onSave = {
+                keySheetOpen = false
+                actions.onSaveOpenAiKey(it)
+            },
+            onRemove = {
+                keySheetOpen = false
+                actions.onRemoveOpenAiKey()
+            },
+            onDismiss = { keySheetOpen = false }
+        )
+    }
+}
+
+/** "Key works" / "Checking…" / what went wrong / "Not tested yet". */
+@Composable
+private fun KeyCheckText(check: KeyCheck) {
+    val text =
+        when (check) {
+            KeyCheck.NotTested -> stringResource(R.string.settings_openai_key_not_tested)
+            KeyCheck.Checking -> stringResource(R.string.settings_openai_key_checking)
+            KeyCheck.Works -> stringResource(R.string.settings_openai_key_works)
+            is KeyCheck.Failed -> errorText(check.error).title
+        }
+    Text(
+        text = text,
+        style = FocusTubeTheme.typography.meta,
+        color = if (check is KeyCheck.Works) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    )
 }
 
 @Composable
@@ -147,11 +220,11 @@ private fun SettingsScreenPreview() {
         SettingsScreen(
             state = SettingsUiState(
                 quota = QuotaStatus(1240, 10_000, Instant.fromEpochMilliseconds(0), false),
-                archivedCount = 1
+                archivedCount = 1,
+                hasOpenAiKey = true,
+                keyCheck = KeyCheck.Works
             ),
-            onBack = {},
-            onDefaultRegionsApply = {},
-            onOpenArchived = {}
+            actions = SettingsActions({}, {}, {}, {}, {}, {})
         )
     }
 }

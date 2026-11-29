@@ -1,5 +1,6 @@
 package dev.aladins.focustube.testing
 
+import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.local.entity.VideoEntity
 import dev.aladins.focustube.domain.model.FeedSection
@@ -20,7 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** Settings in memory: default regions and collapsed feed sections per persona. */
+/** Settings in memory: default regions, the OpenAI key, collapsed feed sections per persona. */
 class FakeSettingsRepository(initial: List<Region> = Region.Defaults) : SettingsRepository {
     private val regions = MutableStateFlow(initial)
     val collapsed = MutableStateFlow<Map<Long, Set<FeedSection>>>(emptyMap())
@@ -30,6 +31,22 @@ class FakeSettingsRepository(initial: List<Region> = Region.Defaults) : Settings
     override suspend fun setDefaultRegions(regions: List<Region>) {
         this.regions.value = regions
     }
+
+    val openAiKey = MutableStateFlow<String?>(null)
+    var keyTestResult: AppResult<Unit> = AppResult.Success(Unit)
+
+    override fun observeHasOpenAiKey(): Flow<Boolean> = openAiKey.map { it != null }
+
+    override suspend fun setOpenAiKey(key: String) {
+        openAiKey.value = key.trim()
+    }
+
+    override suspend fun clearOpenAiKey() {
+        openAiKey.value = null
+    }
+
+    override suspend fun testOpenAiKey(): AppResult<Unit> =
+        if (openAiKey.value == null) AppResult.Failure(AppError.NoOpenAiKey) else keyTestResult
 
     override fun observeCollapsedSections(personaId: Long): Flow<Set<FeedSection>> =
         collapsed.map { it[personaId].orEmpty() }
