@@ -51,22 +51,36 @@ class DefaultChannelRepositoryTest {
     @Test
     fun firstFollowSavesFirstUploadsForTwoUnits_sharingWithASecondPersonaIsFree() = runTest {
         repo.find(ChannelQuery.Handle("fred"))
-        repo.setFollowers("UC_fred", setOf(1L))
+        repo.follow(1L, "UC_fred")
         assertEquals(3L, api.unitsSpent) // lookup 1 + playlist 1 + videos 1
         assertEquals(6, repo.observeUploads("UC_fred").first().size)
         assertTrue(repo.observe("UC_fred").first()!!.hasMoreUploads)
 
-        repo.setFollowers("UC_fred", setOf(1L, 2L))
+        repo.follow(2L, "UC_fred")
         assertEquals(3L, api.unitsSpent)
-        assertEquals(setOf(1L, 2L), repo.observeFollowers("UC_fred").first())
+        assertEquals(setOf("UC_fred"), repo.observeFollowedIds(2L).first())
         assertEquals(6, repo.observeFeed(2L, now - 30.days).first().size)
+    }
+
+    @Test
+    fun eachPersonaHasItsOwnList_removingFromOneKeepsTheOther() = runTest {
+        repo.find(ChannelQuery.Handle("fred"))
+        repo.follow(1L, "UC_fred")
+        assertEquals(emptySet<String>(), repo.observeFollowedIds(2L).first())
+        assertFalse(repo.observeIsFollowed(2L, "UC_fred").first())
+
+        repo.follow(2L, "UC_fred")
+        repo.unfollow(1L, "UC_fred")
+        assertFalse(repo.observeIsFollowed(1L, "UC_fred").first())
+        assertTrue(repo.observeIsFollowed(2L, "UC_fred").first())
+        assertEquals(6, repo.observeUploads("UC_fred").first().size) // shared cache kept
     }
 
     @Test
     fun checkCostsOneUnitPerChannel_plusOneForAllNewVideos() = runTest {
         listOf("fred", "ana").forEach {
             repo.find(ChannelQuery.Handle(it))
-            repo.setFollowers("UC_$it", setOf(1L))
+            repo.follow(1L, "UC_$it")
         }
         val before = api.unitsSpent
 
@@ -85,7 +99,7 @@ class DefaultChannelRepositoryTest {
     @Test
     fun moreUploadsCostsTwoUnits_untilThereAreNoMore() = runTest {
         repo.find(ChannelQuery.Handle("fred"))
-        repo.setFollowers("UC_fred", setOf(1L))
+        repo.follow(1L, "UC_fred")
         val before = api.unitsSpent
         repo.loadMoreUploads("UC_fred")
         assertEquals(before + 2, api.unitsSpent)
@@ -106,7 +120,7 @@ class DefaultChannelRepositoryTest {
     @Test
     fun feedShowsOnlyTheLast30Days_newestFirst() = runTest {
         repo.find(ChannelQuery.Handle("fred"))
-        repo.setFollowers("UC_fred", setOf(1L))
+        repo.follow(1L, "UC_fred")
         repo.loadMoreUploads("UC_fred")
         val feed = repo.observeFeed(1L, now - 8.days).first()
         assertEquals((0..7).map { "fred-u$it" }, feed.map { it.id }) // u8 is 8 days 1 hour old
@@ -116,7 +130,7 @@ class DefaultChannelRepositoryTest {
     fun unfollowThenRestoreKeepsTheDate_andCleanupKeepsFollowedChannels() = runTest {
         repo.find(ChannelQuery.Handle("fred"))
         repo.find(ChannelQuery.Handle("ana"))
-        repo.setFollowers("UC_fred", setOf(1L))
+        repo.follow(1L, "UC_fred")
         val since = repo.followedSince(1L, "UC_fred")!!
         repo.unfollow(1L, "UC_fred")
         assertNull(repo.followedSince(1L, "UC_fred"))

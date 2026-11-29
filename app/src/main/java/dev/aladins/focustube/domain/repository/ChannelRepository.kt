@@ -8,8 +8,12 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Channels, which personas follow them, and their uploads. Cache first: YouTube is called to find
- * a channel, to check for new uploads, or for "More uploads".
+ * Channels, each persona's own channel list, and their uploads. Cache first: YouTube is called to
+ * find a channel, to check for new uploads, or for "More uploads".
+ *
+ * Channel details and uploads are a shared cache of public YouTube data (fetched once, whoever
+ * follows). Following is per persona: adding or removing a channel in one persona never touches
+ * another.
  */
 interface ChannelRepository {
     /** Finds channels: a link or @handle costs 1 unit; words cost 101 (saved 30 days). */
@@ -20,11 +24,11 @@ interface ChannelRepository {
     /** Channels a persona follows, by name. */
     fun observeFollowed(personaId: Long): Flow<List<Channel>>
 
-    /** Ids of personas following [channelId] (archived ones included). */
-    fun observeFollowers(channelId: String): Flow<Set<Long>>
+    /** Ids of the channels a persona follows (the Add channel screen's "Added" state). */
+    fun observeFollowedIds(personaId: Long): Flow<Set<String>>
 
-    /** For each channel, which personas follow it (the Add channel screen's "Added" state). */
-    fun observeAllFollowers(): Flow<Map<String, Set<Long>>>
+    /** Whether [personaId] follows [channelId]. */
+    fun observeIsFollowed(personaId: Long, channelId: String): Flow<Boolean>
 
     /** Uploads of the persona's channels published since [since], newest first. */
     fun observeFeed(personaId: Long, since: Instant): Flow<List<Video>>
@@ -36,10 +40,10 @@ interface ChannelRepository {
     fun observeLastChecked(personaId: Long): Flow<Instant?>
 
     /**
-     * Makes exactly [personaIds] follow [channelId]. A channel followed for the first time gets
-     * its first page of uploads (2 units).
+     * Adds [channelId] to [personaId]'s channels (other personas are not touched). A channel with
+     * no saved uploads gets its first page (2 units).
      */
-    suspend fun setFollowers(channelId: String, personaIds: Set<Long>): AppResult<Unit>
+    suspend fun follow(personaId: Long, channelId: String): AppResult<Unit>
 
     suspend fun unfollow(personaId: Long, channelId: String)
 

@@ -70,7 +70,10 @@ class ChannelDaoTest {
         dao.follow(PersonaChannelEntity(general, "UC_fred", 1))
         dao.follow(PersonaChannelEntity(general, "UC_ana", 1))
 
-        assertEquals(setOf(guitar, general), dao.observeFollowers("UC_fred").first().toSet())
+        assertEquals(listOf("UC_fred"), dao.observeFollowedIds(guitar).first())
+        assertEquals(setOf("UC_fred", "UC_ana"), dao.observeFollowedIds(general).first().toSet())
+        assertEquals(true, dao.observeIsFollowed(general, "UC_ana").first())
+        assertEquals(false, dao.observeIsFollowed(guitar, "UC_ana").first())
         assertEquals(listOf("v2", "v1"), dao.observeFeed(guitar, since = 0).first().map { it.youtubeId })
         assertEquals(listOf("v2", "v3", "v1"), dao.observeFeed(general, since = 60).first().map { it.youtubeId })
         val fred = dao.observeFollowed(guitar).first().single()

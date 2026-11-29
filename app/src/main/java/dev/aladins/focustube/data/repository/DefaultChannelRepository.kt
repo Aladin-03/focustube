@@ -107,13 +107,11 @@ class DefaultChannelRepository @Inject constructor(
         rows.map { it.toDomain() }
     }
 
-    override fun observeFollowers(channelId: String): Flow<Set<Long>> = dao.observeFollowers(channelId).map {
-        it.toSet()
-    }
+    override fun observeFollowedIds(personaId: Long): Flow<Set<String>> =
+        dao.observeFollowedIds(personaId).map { it.toSet() }
 
-    override fun observeAllFollowers(): Flow<Map<String, Set<Long>>> = dao.observeAllFollows().map { rows ->
-        rows.groupBy({ it.channelId }, { it.personaId }).mapValues { it.value.toSet() }
-    }
+    override fun observeIsFollowed(personaId: Long, channelId: String): Flow<Boolean> =
+        dao.observeIsFollowed(personaId, channelId)
 
     override fun observeFeed(personaId: Long, since: Instant): Flow<List<Video>> =
         dao.observeFeed(personaId, since.toEpochMilliseconds()).map { rows ->
@@ -128,21 +126,10 @@ class DefaultChannelRepository @Inject constructor(
         it?.let(Instant::fromEpochMilliseconds)
     }
 
-    override suspend fun setFollowers(channelId: String, personaIds: Set<Long>): AppResult<Unit> {
-        val before = dao.followers(channelId).toSet()
-        val now = clock.now().toEpochMilliseconds()
-        transaction {
-            (personaIds - before).forEach { dao.follow(PersonaChannelEntity(it, channelId, now)) }
-            (before - personaIds).forEach { dao.unfollow(it, channelId) }
-        }
-        // First follow: fetch the first page of uploads so the feed isn't empty.
-        return if (personaIds.isNotEmpty() &&
-            dao.uploadIds(channelId).isEmpty()
-        ) {
-            firstUploads(channelId)
-        } else {
-            AppResult.Success(Unit)
-        }
+    override suspend fun follow(personaId: Long, channelId: String): AppResult<Unit> {
+        dao.follow(PersonaChannelEntity(personaId, channelId, clock.now().toEpochMilliseconds()))
+        // First follow of this channel by anyone: fetch the first page of uploads so the feed isn't empty.
+        return if (dao.uploadIds(channelId).isEmpty()) firstUploads(channelId) else AppResult.Success(Unit)
     }
 
     override suspend fun unfollow(personaId: Long, channelId: String) = dao.unfollow(personaId, channelId)

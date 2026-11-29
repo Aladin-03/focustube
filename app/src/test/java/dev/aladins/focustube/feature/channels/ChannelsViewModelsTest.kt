@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.aladins.focustube.domain.model.ChannelQuery
 import dev.aladins.focustube.domain.usecase.CheckUploadsUseCase
+import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
 import dev.aladins.focustube.domain.usecase.GroupByDayUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
@@ -23,6 +24,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,7 +54,7 @@ class ChannelsViewModelsTest {
 
     private suspend fun follow(slug: String, vararg personaIds: Long) {
         rig.repository.find(ChannelQuery.Handle(slug))
-        rig.repository.setFollowers("UC_$slug", personaIds.toSet())
+        personaIds.forEach { rig.repository.follow(it, "UC_$slug") }
     }
 
     @Test
@@ -97,22 +99,20 @@ class ChannelsViewModelsTest {
     }
 
     @Test
-    fun addChannelPreTicksTheCurrentPersona_andShowsAddedAfterSaving() = runTest {
-        val vm = AddChannelViewModel(rig.repository, personas, quota)
+    fun addChannelAddsToTheCurrentPersonaOnly_andShowsAdded() = runTest {
+        val vm = AddChannelViewModel(rig.repository, personas, FollowChannelUseCase(rig.repository), quota)
         vm.uiState.test {
             vm.query.setTextAndPlaceCursorAtEnd("@fred")
             vm.onSearch()
             val found = expectMostRecentItem()
             val fred = found.results.single()
             assertFalse(found.isAdded(fred))
-            assertEquals(setOf(1L), found.sheetTicks(fred))
+            assertEquals("Guitar", found.personaName)
 
             vm.onAdd(fred)
-            vm.onSave(setOf(1L, 2L))
-            val saved = expectMostRecentItem()
-            assertNull(saved.sheetChannel)
-            assertTrue(saved.isAdded(fred))
+            assertTrue(expectMostRecentItem().isAdded(fred))
         }
+        assertEquals(setOf(1L), rig.dao.followers("UC_fred").toSet())
         assertEquals(3L, api.unitsSpent)
     }
 
@@ -124,13 +124,15 @@ class ChannelsViewModelsTest {
                 SavedStateHandle(mapOf(Route.Channel.CHANNEL_ID_KEY to "UC_fred")),
                 rig.repository,
                 personas,
+                FollowChannelUseCase(rig.repository),
                 quota,
                 marks,
                 ToggleWatchLaterUseCase(watchLater)
             )
         vm.uiState.test {
             val first = expectMostRecentItem()
-            assertEquals(listOf("Guitar"), first.followers.map { it.name })
+            assertTrue(first.isFollowed)
+            assertEquals("Guitar", first.personaName)
             assertEquals("fred-u0", first.uploads.first().id)
             assertTrue(first.canLoadMore)
 
@@ -140,9 +142,37 @@ class ChannelsViewModelsTest {
             val popular = expectMostRecentItem()
             assertEquals(popular.uploads.sortedByDescending { it.viewCount }, popular.uploads)
             assertFalse(popular.canLoadMore)
-
-            vm.onSaveFollowers(setOf(2L))
-            assertEquals(listOf("General"), expectMostRecentItem().followers.map { it.name })
         }
+    }
+
+    @Test
+    fun channelPageRemovesFromTheCurrentPersonaOnly_withUndo_andAddsBack() = runTest {
+        follow("fred", 1, 2)
+        val vm =
+            ChannelViewModel(
+                SavedStateHandle(mapOf(Route.Channel.CHANNEL_ID_KEY to "UC_fred")),
+                rig.repository,
+                personas,
+                FollowChannelUseCase(rig.repository),
+                quota,
+                marks,
+                ToggleWatchLaterUseCase(watchLater)
+            )
+        vm.uiState.test {
+            assertTrue(expectMostRecentItem().isFollowed)
+            vm.onUnfollow()
+            val removed = expectMostRecentItem()
+            assertFalse(removed.isFollowed)
+            assertNotNull(removed.undo)
+            assertEquals(setOf(2L), rig.dao.followers("UC_fred").toSet())
+
+            vm.onUndo()
+            assertTrue(expectMostRecentItem().isFollowed)
+            vm.onUnfollow()
+            vm.onUndoDismissed()
+            vm.onFollow()
+            assertTrue(expectMostRecentItem().isFollowed)
+        }
+        assertEquals(setOf(1L, 2L), rig.dao.followers("UC_fred").toSet())
     }
 }

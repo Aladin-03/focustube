@@ -70,26 +70,28 @@ class ChannelsFlowTest {
         composeRule.setContent { FocusTubeTheme { AppScaffold(appState = AppUiState.Ready(persona)) } }
     }
 
-    private fun addFredToBothPersonas() {
+    /** Adds Fred Channel to General (the current persona) through Add channel. */
+    private fun addFred() {
         waitFor(hasText(text(R.string.channels_empty_title)))
         composeRule.onNodeWithText(text(R.string.action_add_channel)).performClick()
         waitFor(hasSetTextAction())
         composeRule.onNode(hasSetTextAction()).performTextInput("@fred")
         composeRule.onNode(hasSetTextAction()).performImeAction()
-        waitFor(hasContentDescription(text(R.string.add_channel_add_named, "Fred Channel")))
-        composeRule.onNodeWithContentDescription(text(R.string.add_channel_add_named, "Fred Channel")).performClick()
-        waitFor(hasText(text(R.string.add_channel_sheet_title, "Fred Channel")))
-        composeRule.onNodeWithText("Guitar").performClick() // General is pre-ticked
-        composeRule.onNodeWithText(text(R.string.action_save)).performClick()
+        val add = text(R.string.add_channel_add_named, "Fred Channel", "General")
+        waitFor(hasContentDescription(add))
+        composeRule.onNodeWithContentDescription(add).performClick()
         waitFor(hasText(text(R.string.add_channel_added).uppercase()))
         composeRule.onNodeWithContentDescription(text(R.string.action_back)).performClick()
     }
 
     @Test
-    fun addingAChannelToTwoPersonasFillsTheFeed_andRemovingCanBeUndone() {
-        addFredToBothPersonas()
+    fun addingAChannelAddsItToTheCurrentPersonaOnly_andRemovingCanBeUndone() {
+        addFred()
         waitFor(hasText("Video fred-u0"))
-        runBlocking { assertEquals(setOf(general, guitar), channels.observeFollowers("UC_fred").first()) }
+        runBlocking {
+            assertEquals(setOf("UC_fred"), channels.observeFollowedIds(general).first())
+            assertEquals(emptySet<String>(), channels.observeFollowedIds(guitar).first())
+        }
 
         composeRule.onNodeWithText(text(R.string.channels_tab_channels, 1)).performClick()
         waitFor(hasText("Fred Channel"))
@@ -101,12 +103,18 @@ class ChannelsFlowTest {
     }
 
     @Test
-    fun channelPageShowsWhoFollowsIt_sortsAndLoadsMore() {
-        addFredToBothPersonas()
+    fun channelPageRemovesFromThisPersonaOnly_sortsAndLoadsMore() {
+        addFred()
+        runBlocking { channels.follow(guitar, "UC_fred") }
         composeRule.onNodeWithText(text(R.string.channels_tab_channels, 1)).performClick()
         waitFor(hasText("Fred Channel"))
         composeRule.onNodeWithText("Fred Channel").performClick()
-        waitFor(hasText(text(R.string.channel_in, "Guitar, General")))
+        waitFor(hasText(text(R.string.channel_remove_from, "General")))
+        composeRule.onNodeWithText(text(R.string.channel_remove_from, "General")).performClick()
+        waitFor(hasText(text(R.string.channel_add_to, "General")))
+        runBlocking { assertEquals(setOf("UC_fred"), channels.observeFollowedIds(guitar).first()) }
+        composeRule.onNodeWithText(text(R.string.action_undo)).performClick()
+        waitFor(hasText(text(R.string.channel_remove_from, "General")))
         composeRule.onNodeWithText(text(R.string.sort_popular)).performClick()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(text(R.string.action_more_uploads)))
         composeRule.onNodeWithText(text(R.string.action_more_uploads)).performClick()
@@ -116,7 +124,7 @@ class ChannelsFlowTest {
 
     @Test
     fun playerChannelButtonOpensTheChannelPage() {
-        addFredToBothPersonas()
+        addFred()
         waitFor(hasText("Video fred-u0"))
         composeRule.onNodeWithText("Video fred-u0").performClick()
         waitFor(hasText(text(R.string.action_channel)))

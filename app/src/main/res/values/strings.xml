@@ -190,16 +190,14 @@
     <string name="add_channel_hint">A link or @handle is found straight away. Searching by name uses more of YouTube\'s daily limit, so names you searched are remembered for 30 days.</string>
     <string name="action_add">Add</string>
     <string name="add_channel_added">Added</string>
-    <string name="add_channel_add_named">Add %1$s</string>
-    <string name="add_channel_sheet_title">Add %1$s to…</string>
+    <string name="add_channel_add_named">Add %1$s to %2$s</string>
     <string name="add_channel_none_title">No channels found</string>
     <string name="add_channel_none_message">Check the spelling, or paste the channel\'s link.</string>
 
     <!-- 10 Channel page -->
-    <string name="channel_in">In: %1$s</string>
-    <string name="channel_in_none">Not in any persona</string>
+    <string name="channel_remove_from">Remove from %1$s</string>
+    <string name="channel_add_to">Add to %1$s</string>
     <string name="action_edit">Edit</string>
-    <string name="channel_sheet_title">%1$s is in…</string>
     <string name="sort_newest">Newest</string>
     <string name="sort_popular">Popular</string>
     <string name="action_more_uploads">More uploads</string>

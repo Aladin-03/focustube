@@ -56,7 +56,7 @@ class DailyUploadsWorkerTest {
             hiltRule.inject()
             personaId = personas.create("Guitar", "Learn", listOf(Region("US")))
             channels.find(ChannelQuery.Handle("fred"))
-            channels.setFollowers("UC_fred", setOf(personaId))
+            channels.follow(personaId, "UC_fred")
         }
     }
 

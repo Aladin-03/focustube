@@ -14,7 +14,7 @@ import dev.aladins.focustube.data.local.entity.PersonaChannelEntity
 import dev.aladins.focustube.data.local.entity.VideoEntity
 import kotlinx.coroutines.flow.Flow
 
-/** Channels, who follows them, their uploads, and saved channel searches. */
+/** Channels, each persona's follows, their uploads, and saved channel searches. */
 @Dao
 interface ChannelDao {
     @Query(
@@ -36,17 +36,14 @@ interface ChannelDao {
     )
     fun observeFollowed(personaId: Long): Flow<List<ChannelRow>>
 
-    @Query("SELECT persona_id FROM persona_channel WHERE channel_id = :channelId")
-    fun observeFollowers(channelId: String): Flow<List<Long>>
+    @Query("SELECT channel_id FROM persona_channel WHERE persona_id = :personaId")
+    fun observeFollowedIds(personaId: Long): Flow<List<String>>
 
-    @Query("SELECT * FROM persona_channel")
-    fun observeAllFollows(): Flow<List<PersonaChannelEntity>>
+    @Query("SELECT EXISTS(SELECT 1 FROM persona_channel WHERE persona_id = :personaId AND channel_id = :channelId)")
+    fun observeIsFollowed(personaId: Long, channelId: String): Flow<Boolean>
 
     @Query("SELECT * FROM persona_channel WHERE persona_id = :personaId AND channel_id = :channelId")
     suspend fun getFollow(personaId: Long, channelId: String): PersonaChannelEntity?
-
-    @Query("SELECT persona_id FROM persona_channel WHERE channel_id = :channelId")
-    suspend fun followers(channelId: String): List<Long>
 
     @Query(
         "SELECT video.* FROM persona_channel pc JOIN channel_upload cu ON cu.channel_id = pc.channel_id " +

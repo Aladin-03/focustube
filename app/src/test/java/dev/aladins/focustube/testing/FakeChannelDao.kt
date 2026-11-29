@@ -47,19 +47,19 @@ class FakeChannelDao(
         }.mapNotNull { c[it.channelId] }.sortedBy { it.title.lowercase() }.map { ChannelRow(it, latest(it.youtubeId)) }
     }
 
-    override fun observeFollowers(channelId: String): Flow<List<Long>> = follows.map { f ->
-        f.filter {
-            it.channelId ==
-                channelId
-        }.map { it.personaId }
+    override fun observeFollowedIds(personaId: Long): Flow<List<String>> = follows.map { f ->
+        f.filter { it.personaId == personaId }.map { it.channelId }
     }
 
-    override fun observeAllFollows(): Flow<List<PersonaChannelEntity>> = follows
+    override fun observeIsFollowed(personaId: Long, channelId: String): Flow<Boolean> = follows.map { f ->
+        f.any { it.personaId == personaId && it.channelId == channelId }
+    }
 
     override suspend fun getFollow(personaId: Long, channelId: String) =
         follows.value.firstOrNull { it.personaId == personaId && it.channelId == channelId }
 
-    override suspend fun followers(channelId: String) = follows.value.filter {
+    /** Test helper: ids of personas that have [channelId]. */
+    fun followers(channelId: String) = follows.value.filter {
         it.channelId == channelId
     }.map { it.personaId }
 
