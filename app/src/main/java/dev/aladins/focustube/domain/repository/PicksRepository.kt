@@ -18,6 +18,11 @@ interface PicksRepository {
 
     suspend fun setPagesShown(personaId: Long, batchId: Long, pages: Int)
 
+    /** The Picks view ("ForYou" / "Roadmap") the persona had open last; null at first. */
+    fun observeView(personaId: Long): Flow<String?>
+
+    suspend fun setView(personaId: Long, view: String)
+
     /** The hash a batch made for [goal] carries; a batch with another hash is out of date. */
     fun goalHash(goal: String): String
 

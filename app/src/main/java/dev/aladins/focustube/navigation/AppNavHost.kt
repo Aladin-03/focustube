@@ -19,6 +19,7 @@ import dev.aladins.focustube.feature.personas.ArchivedPersonasRoute
 import dev.aladins.focustube.feature.personas.EditPersonaRoute
 import dev.aladins.focustube.feature.personas.PersonasRoute
 import dev.aladins.focustube.feature.picks.PicksRoute
+import dev.aladins.focustube.feature.picks.roadmap.RoadmapRoute
 import dev.aladins.focustube.feature.player.PlayerRoute
 import dev.aladins.focustube.feature.search.SearchRoute
 import dev.aladins.focustube.feature.settings.SettingsRoute
@@ -51,7 +52,16 @@ fun AppNavHost(navController: NavHostController, startDestination: Route, modifi
                 onOpenSettings = dropUnlessResumed {
                     navController.navigate(Route.Settings) { launchSingleTop = true }
                 },
-                onOpenSearch = { navController.navigateToTab(TopLevelDestination.SEARCH, rootTab) }
+                onOpenSearch = { navController.navigateToTab(TopLevelDestination.SEARCH, rootTab) },
+                onOpenRoadmap = { open ->
+                    navController.navigate(Route.Roadmap(open.roadmapId, open.sameTopic)) { launchSingleTop = true }
+                }
+            )
+        }
+        composable<Route.Roadmap> {
+            RoadmapRoute(
+                onBack = dropUnlessResumed { navController.popBackStack<Route.Roadmap>(inclusive = true) },
+                onOpenVideo = { id -> navController.navigate(Route.Player(id)) { launchSingleTop = true } }
             )
         }
         composable<Route.Channels> {

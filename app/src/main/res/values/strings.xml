@@ -267,8 +267,6 @@
     <string name="picks_no_key_title">Add your OpenAI key</string>
     <string name="picks_no_key_message">Picks use OpenAI to choose videos for your goal. Add your own key in Settings.</string>
     <string name="action_use_classic_search">Use Classic search</string>
-    <string name="roadmap_coming_title">Roadmaps are coming next</string>
-    <string name="roadmap_coming_message">A roadmap splits a topic into stages, each with a few videos to choose from.</string>
     <string name="pick_helpful">Helpful</string>
     <string name="pick_not_for_my_goal">Not for my goal</string>
     <string name="pick_never_show_channel">Never show %1$s</string>
@@ -284,4 +282,31 @@
     <string name="action_unhide_channel">Unhide %1$s</string>
     <string name="channel_unhidden">%1$s will be shown again</string>
     <string name="hidden_channel_unknown">A channel no longer saved</string>
+
+    <!-- Roadmap (Milestone 6.1) -->
+    <string name="roadmap_topic_hint">Topic, e.g. Learn linear regression</string>
+    <string name="action_build_roadmap">Build roadmap</string>
+    <string name="roadmap_list_title">Your roadmaps</string>
+    <plurals name="roadmap_row_status"><item quantity="one">%1$d of %2$d stage done · saved %3$s</item><item quantity="other">%1$d of %2$d stages done · saved %3$s</item></plurals>
+    <string name="roadmap_planning">Planning stages…</string>
+    <string name="roadmap_finding">Finding videos…</string>
+    <string name="roadmap_intro">A roadmap splits a topic into stages, each with a few videos to choose from.</string>
+    <string name="roadmap_saved">Saved %1$s</string>
+    <string name="roadmap_refresh_description">Refresh roadmap</string>
+    <string name="roadmap_stage_empty">No good videos found for this stage. Refresh to try again.</string>
+    <string name="roadmap_footer">Pick any one video per stage. The others cover the same step.</string>
+    <string name="action_delete_roadmap">Delete roadmap</string>
+    <string name="roadmap_deleted">Roadmap deleted</string>
+    <string name="roadmap_same_topic">You already have this roadmap. Change its regions here.</string>
+    <string name="roadmap_regions_title">Regions for this roadmap</string>
+    <string name="roadmap_next_regions_title">Regions for the next roadmap</string>
+    <string name="action_mark_stage_done">Mark %1$s done</string>
+    <string name="action_mark_stage_not_done">Mark %1$s not done</string>
+    <string name="stage_done">Done</string>
+    <string name="stage_not_done">Not done</string>
+    <string name="stage_intro">Intro</string>
+    <string name="stage_beginner">Beginner</string>
+    <string name="stage_intermediate">Intermediate</string>
+    <string name="stage_advanced">Advanced</string>
+    <string name="stage_pro">Pro</string>
 </resources>

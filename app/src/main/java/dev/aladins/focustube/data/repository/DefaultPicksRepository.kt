@@ -70,6 +70,10 @@ class DefaultPicksRepository @Inject constructor(
 
     override fun goalHash(goal: String): String = GoalHash.forGoal(goal)
 
+    override fun observeView(personaId: Long): Flow<String?> = preferences.picksView(personaId)
+
+    override suspend fun setView(personaId: Long, view: String) = preferences.setPicksView(personaId, view)
+
     override suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region> {
         if (regions.isEmpty()) return regions
         val before = dao.latest(personaId)?.regions?.toRegions().orEmpty()

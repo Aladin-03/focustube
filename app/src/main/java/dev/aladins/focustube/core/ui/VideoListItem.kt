@@ -1,16 +1,26 @@
 package dev.aladins.focustube.core.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.components.Tag
 import dev.aladins.focustube.core.designsystem.components.TagStyle
 import dev.aladins.focustube.core.designsystem.components.VideoRow
+import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.domain.model.Video
@@ -21,7 +31,8 @@ import kotlin.time.Instant
  * A video in a list (search results, the Channels feed, a channel's uploads): meta line, "Short"
  * and "Completed" tags, a thin progress bar if started, and the Watch later bookmark. With
  * [onToggleComplete] the Mark complete check sits under the bookmark (both 44 dp, so the row keeps
- * its height). A scored video shows its [level] with a LevelMeter.
+ * its height). A scored video shows its [level] with a LevelMeter. Roadmap rows add the "Watched"
+ * and "New voice" tags, a [below] slot (the reason box) and ⋯ ([onMore]) beside it.
  */
 @Composable
 fun VideoListItem(
@@ -33,43 +44,78 @@ fun VideoListItem(
     modifier: Modifier = Modifier,
     showShortTag: Boolean = true,
     onToggleComplete: (() -> Unit)? = null,
-    level: Level? = null
+    level: Level? = null,
+    showWatchedTag: Boolean = false,
+    isNewVoice: Boolean = false,
+    below: (@Composable () -> Unit)? = null,
+    onMore: (() -> Unit)? = null
 ) {
     val isCompleted = video.id in marks.completedIds
-    VideoRow(
-        title = video.title,
-        meta = videoMetaText(video, now),
-        thumbnailUrl = video.thumbnailUrl,
-        durationSeconds = video.durationSeconds,
-        onClick = onOpen,
-        progress = marks.progress[video.id]?.fraction?.takeIf { it > 0f },
-        modifier = modifier,
-        tags = {
-            if (level != null) VideoLevelMeter(level)
-            if (showShortTag && video.isShort) Tag(text = stringResource(R.string.tag_short), style = TagStyle.Short)
-            if (isCompleted) Tag(text = stringResource(R.string.tag_completed), style = TagStyle.Completed)
-        },
-        trailing = {
-            val isSaved = video.id in marks.savedIds
-            if (onToggleComplete == null) {
-                WatchLaterButton(isSaved = isSaved, onToggle = onToggleWatchLater)
-            } else {
-                val size = FocusTubeTheme.spacing.compactTouchTarget
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides size) {
-                    Column {
-                        WatchLaterButton(
-                            isSaved = isSaved,
-                            onToggle = onToggleWatchLater,
-                            modifier = Modifier.size(size)
-                        )
-                        MarkCompleteButton(
-                            isCompleted = isCompleted,
-                            onToggle = onToggleComplete,
-                            modifier = Modifier.size(size)
-                        )
-                    }
-                }
+    val isWatched = marks.progress[video.id]?.isWatched == true
+    Column(modifier) {
+        VideoRow(
+            title = video.title,
+            meta = videoMetaText(video, now),
+            thumbnailUrl = video.thumbnailUrl,
+            durationSeconds = video.durationSeconds,
+            onClick = onOpen,
+            progress = marks.progress[video.id]?.fraction?.takeIf { it > 0f },
+            tags = {
+                if (level != null) VideoLevelMeter(level)
+                if (isNewVoice) VideoTag(R.string.tag_new_voice, TagStyle.NewVoice)
+                if (showWatchedTag && isWatched) VideoTag(R.string.tag_watched, TagStyle.Watched)
+                if (showShortTag && video.isShort) VideoTag(R.string.tag_short, TagStyle.Short)
+                if (isCompleted) VideoTag(R.string.tag_completed, TagStyle.Completed)
+            },
+            trailing = {
+                RowButtons(video.id in marks.savedIds, isCompleted, onToggleWatchLater, onToggleComplete)
+            }
+        )
+        if (below != null || onMore != null) BelowRow(below, onMore)
+    }
+}
+
+@Composable
+private fun VideoTag(@StringRes text: Int, style: TagStyle) = Tag(text = stringResource(text), style = style)
+
+/** The Watch later bookmark, with the Mark complete check under it when [onToggleComplete] is set. */
+@Composable
+private fun RowButtons(
+    isSaved: Boolean,
+    isCompleted: Boolean,
+    onToggleWatchLater: () -> Unit,
+    onToggleComplete: (() -> Unit)?
+) {
+    if (onToggleComplete == null) {
+        WatchLaterButton(isSaved = isSaved, onToggle = onToggleWatchLater)
+        return
+    }
+    val size = FocusTubeTheme.spacing.compactTouchTarget
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides size) {
+        Column {
+            WatchLaterButton(isSaved = isSaved, onToggle = onToggleWatchLater, modifier = Modifier.size(size))
+            MarkCompleteButton(isCompleted = isCompleted, onToggle = onToggleComplete, modifier = Modifier.size(size))
+        }
+    }
+}
+
+/** Under the row: the [below] slot (a reason box) and ⋯. */
+@Composable
+private fun BelowRow(below: (@Composable () -> Unit)?, onMore: (() -> Unit)?) {
+    val spacing = FocusTubeTheme.spacing
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = spacing.screenHorizontal, end = spacing.xs)
+    ) {
+        Box(Modifier.weight(1f)) { below?.invoke() }
+        if (onMore != null) {
+            IconButton(onClick = onMore) {
+                Icon(
+                    painterResource(FocusTubeIcons.More),
+                    contentDescription = stringResource(R.string.action_more_options),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
-    )
+    }
 }

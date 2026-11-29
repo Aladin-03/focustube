@@ -85,6 +85,8 @@ fun AppScaffold(
     // Before the first destination is known, follow the start destination so bars don't flicker.
     val showTabs =
         persona != null && (currentTab != null || (currentDestination == null && startDestination != Route.Welcome))
+    // A roadmap keeps the tabs (it belongs to Picks) but draws its own top bar.
+    val ownTopBar = currentDestination?.hasRoute<Route.Roadmap>() == true
     // The player handles its own insets and goes edge to edge (full screen in landscape).
     val edgeToEdge = currentDestination?.hasRoute<Route.Player>() == true
     val useRail =
@@ -131,7 +133,7 @@ fun AppScaffold(
                         ).fillMaxSize()
                     }
                 ) {
-                    if (showTabs) {
+                    if (showTabs && !ownTopBar) {
                         PersonaTopBar(
                             persona = persona,
                             onPersonaClick = { navController.navigate(Route.Personas) { launchSingleTop = true } },
@@ -216,8 +218,9 @@ private fun PersonaTopBar(
     )
 }
 
-/** The tab this destination belongs to, or null for full-screen routes. */
-private fun NavDestination.topLevelDestination(): TopLevelDestination? =
-    TopLevelDestination.entries.firstOrNull { tab ->
-        hierarchy.any { it.hasRoute(tab.route::class) }
-    }
+/** The tab this destination belongs to (a roadmap belongs to Picks), or null for full-screen routes. */
+private fun NavDestination.topLevelDestination(): TopLevelDestination? = if (hasRoute<Route.Roadmap>()) {
+    TopLevelDestination.PICKS
+} else {
+    TopLevelDestination.entries.firstOrNull { tab -> hierarchy.any { it.hasRoute(tab.route::class) } }
+}

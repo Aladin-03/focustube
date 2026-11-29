@@ -96,11 +96,17 @@ class PicksViewModel @Inject constructor(
         combine(
             combine(persona, settings.observeHasOpenAiKey(), settings.observeDefaultRegions(), ::Triple),
             batchView,
-            combine(refreshState, quota.observeToday().map { it.isExhausted }.onStart { emit(false) }, ::Pair),
+            combine(
+                refreshState,
+                quota.observeToday().map { it.isExhausted }.onStart { emit(false) },
+                persona.flatMapLatest { picks.observeView(it.id) }.onStart { emit(null) },
+                ::Triple
+            ),
             marks,
             local
-        ) { (p, hasKey, defaults), view, (run, exhausted), m, l ->
-            state(p, hasKey, defaults, view, run, exhausted, m, l)
+        ) { (p, hasKey, defaults), view, (run, exhausted, savedView), m, l ->
+            val shown = PicksView.entries.firstOrNull { it.name == savedView } ?: PicksView.ForYou
+            state(p, hasKey, defaults, view, run, exhausted, m, l).copy(view = shown)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PicksUiState())
 
     @Suppress("LongParameterList")
@@ -121,7 +127,6 @@ class PicksViewModel @Inject constructor(
             personaId = p.id,
             goal = p.goal,
             hasKey = hasKey,
-            view = l.view,
             regions = p.regions,
             defaultRegions = defaults,
             hasBatch = view.batch != null,
@@ -140,7 +145,10 @@ class PicksViewModel @Inject constructor(
         )
     }
 
-    fun onViewChange(view: PicksView) = local.update { it.copy(view = view) }
+    /** Switches For you / Roadmap; remembered per persona. */
+    fun onViewChange(view: PicksView) {
+        viewModelScope.launch { picks.setView(persona.first().id, view.name) }
+    }
 
     /** Find picks, Refresh and Try again: one Refresh in the background (ignored while one runs). */
     fun onRefresh() {
@@ -214,7 +222,7 @@ class PicksViewModel @Inject constructor(
         }
     }
 
-    private data class Local(val view: PicksView = PicksView.ForYou, val undo: PicksUndo? = null)
+    private data class Local(val undo: PicksUndo? = null)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +41,9 @@ fun FtSearchField(
     placeholder: String,
     clearDescription: String,
     modifier: Modifier = Modifier,
-    leading: @Composable () -> Unit = {}
+    leading: @Composable () -> Unit = {},
+    /** Longest text allowed (the roadmap topic: 300); null for no limit. */
+    maxLength: Int? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val textStyle = FocusTubeTheme.typography.body.copy(
@@ -62,6 +66,7 @@ fun FtSearchField(
                 BasicTextField(
                     state = state,
                     lineLimits = TextFieldLineLimits.SingleLine,
+                    inputTransformation = maxLength?.let { InputTransformation.maxLength(it) },
                     textStyle = textStyle,
                     cursorBrush = SolidColor(scheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
