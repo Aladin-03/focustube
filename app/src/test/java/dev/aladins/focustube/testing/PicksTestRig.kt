@@ -9,11 +9,14 @@ import dev.aladins.focustube.data.repository.DefaultCandidateRepository
 import dev.aladins.focustube.data.repository.DefaultFeedbackRepository
 import dev.aladins.focustube.data.repository.DefaultHiddenChannelRepository
 import dev.aladins.focustube.data.repository.DefaultPicksRepository
+import dev.aladins.focustube.data.repository.DefaultRoadmapRepository
 import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.usecase.ApplyNewVoiceQuotaUseCase
 import dev.aladins.focustube.domain.usecase.BuildPicksListUseCase
+import dev.aladins.focustube.domain.usecase.BuildRoadmapUseCase
 import dev.aladins.focustube.domain.usecase.CheckBuildQuotaUseCase
+import dev.aladins.focustube.domain.usecase.DeleteRoadmapUseCase
 import dev.aladins.focustube.domain.usecase.FilterCandidatesUseCase
 import dev.aladins.focustube.domain.usecase.ObserveHiddenForPersonaUseCase
 import dev.aladins.focustube.domain.usecase.OwnChannelCandidatesUseCase
@@ -56,13 +59,14 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
     val feedbackDao = FakeFeedbackDao(channelRig.videoDao)
     val hiddenDao = FakeHiddenChannelDao(channelRig.dao)
     private val json = Json { ignoreUnknownKeys = true }
+    private val openAiSource = OpenAiDataSource(openAi, channelRig.store, json)
     val preferences =
         AppPreferences(PreferenceDataStoreFactory.create(scope = scope) { File(folder, "picks.preferences_pb") })
     val picks =
         DefaultPicksRepository(
             picksDao,
             preferences,
-            OpenAiDataSource(openAi, channelRig.store, json),
+            openAiSource,
             json,
             DirectTransactionRunner,
             clock
@@ -89,6 +93,22 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
         picks, feedback, observeHidden,
         FilterCandidatesUseCase(), ApplyNewVoiceQuotaUseCase(), clock, scope
     )
+
+    val roadmapDao = FakeRoadmapDao(channelRig.videoDao)
+    val roadmaps = DefaultRoadmapRepository(roadmapDao, preferences, openAiSource, DirectTransactionRunner, clock)
+    val buildRoadmap = BuildRoadmapUseCase(
+        personas, settings,
+        CheckBuildQuotaUseCase(
+            quota
+        ),
+        OwnChannelCandidatesUseCase(channelRig.repository), candidates,
+        roadmaps, feedback, observeHidden, FilterCandidatesUseCase(), clock, scope
+    )
+    val deleteRoadmap = DeleteRoadmapUseCase(roadmaps, scope)
+
+    /** OpenAI calls of the roadmap prompts so far. */
+    val planCalls: Int get() = openAi.chatRequests.count { FakeOpenAiApi.isPlan(it) }
+    val assignCalls: Int get() = openAi.chatRequests.count { FakeOpenAiApi.isAssign(it) }
 
     /** Big channels (2M subscribers) for these video ids; the rest stay small creators. */
     val bigChannels = mutableSetOf<String>()

@@ -83,7 +83,11 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
                         """{"phrases":[$list]}"""
                     }
 
-                    system.startsWith("You choose YouTube videos") -> {
+                    system.startsWith("You plan a learning roadmap") -> plan(request)
+
+                    system.startsWith("You choose YouTube videos for each stage") -> assign(request)
+
+                    system.startsWith("You choose YouTube videos for one learner") -> {
                         val count = request.messages.last().content.lineSequence().count { CANDIDATE_LINE.matches(it) }
                         val items = order(count).joinToString(",") { n ->
                             """{"n":$n,"reason":"Fits $n","level":"beginner"}"""
@@ -100,7 +104,40 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
         fun isPhrases(request: ChatRequest) =
             request.messages.first().content.startsWith("You write YouTube search phrases")
 
-        fun isRank(request: ChatRequest) = request.messages.first().content.startsWith("You choose YouTube videos")
+        fun isRank(request: ChatRequest) =
+            request.messages.first().content.startsWith("You choose YouTube videos for one learner")
+
+        fun isPlan(request: ChatRequest) = request.messages.first().content.startsWith("You plan a learning roadmap")
+
+        fun isAssign(request: ChatRequest) =
+            request.messages.first().content.startsWith("You choose YouTube videos for each stage")
+
+        /** A roadmap plan: Beginner, Intermediate, Advanced, each searching "<topic> <stage>". */
+        fun plan(request: ChatRequest): String {
+            val topic = request.messages.last().content.lineSequence().first().removePrefix("Topic: ").trim()
+            val stages = listOf("Beginner", "Intermediate", "Advanced").joinToString(",") {
+                """{"name":"$it","learn":"Learn the $it part","search":"$topic ${it.lowercase()}"}"""
+            }
+            return """{"stages":[$stages]}"""
+        }
+
+        /** Assigns each stage the first 4 candidates its own search found ("found for stage" column). */
+        fun assign(request: ChatRequest): String {
+            val user = request.messages.last().content
+            val stageLine = user.lineSequence().first { it.startsWith("Stages: ") }
+            val stageCount = Regex("""(\d+)\. [A-Za-z]+: """).findAll(stageLine).count()
+            val found = user.lineSequence().mapNotNull { CANDIDATE_LINE.matchEntire(it) }.mapNotNull { m ->
+                val fields = m.value.split(" | ")
+                fields.getOrNull(4)?.toIntOrNull()?.let { stage -> m.value.substringBefore(".").toInt() to stage }
+            }.toList()
+            val stages = (1..stageCount).joinToString(",") { stage ->
+                val picks = found.filter { it.second == stage }.take(4).joinToString(",") { (n, _) ->
+                    """{"n":$n,"reason":"Covers stage $stage"}"""
+                }
+                """{"stage":$stage,"videos":[$picks]}"""
+            }
+            return """{"stages":[$stages]}"""
+        }
 
         private val CANDIDATE_LINE = Regex("""\d+\. .*""")
 
