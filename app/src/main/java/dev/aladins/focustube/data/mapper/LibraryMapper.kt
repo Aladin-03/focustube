@@ -24,7 +24,9 @@ fun WatchLaterRow.toDomain(): WatchLaterItem = WatchLaterItem(
 fun HistoryRow.toDomain(): HistoryEntry = HistoryEntry(
     video = video.toDomain(),
     lastWatchedAt = Instant.fromEpochMilliseconds(lastWatchedAt),
-    progress = WatchProgress(positionSec, durationSec, isWatched)
+    progress = WatchProgress(positionSec, durationSec, isWatched),
+    watchedAt = watchedAt?.let(Instant::fromEpochMilliseconds),
+    completedAt = completedAt?.let(Instant::fromEpochMilliseconds)
 )
 
 /** Stored History entry -> its progress. */

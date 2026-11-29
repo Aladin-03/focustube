@@ -37,6 +37,7 @@ import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.dayHeaderText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.Channel
+import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.feature.channels.components.ChannelRow
 import java.time.LocalDate
 import java.time.ZoneId
@@ -54,6 +55,9 @@ data class ChannelsActions(
     val onOpenChannel: (String) -> Unit,
     val onAddChannel: () -> Unit,
     val onToggleWatchLater: (String) -> Unit,
+    val onMarkComplete: (Video) -> Unit,
+    val onUndoComplete: () -> Unit,
+    val onCompleteUndoDismissed: () -> Unit,
     val onUnfollow: (Channel) -> Unit,
     val onUndo: () -> Unit,
     val onUndoDismissed: () -> Unit
@@ -74,6 +78,12 @@ fun ChannelsScreen(state: ChannelsUiState, actions: ChannelsActions, modifier: M
         state.undo ?: return@LaunchedEffect
         val result = snackbar.showSnackbar(removedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) actions.onUndo() else actions.onUndoDismissed()
+    }
+    val completedText = stringResource(R.string.marked_complete)
+    LaunchedEffect(state.completeUndo) {
+        state.completeUndo ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(completedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) actions.onUndoComplete() else actions.onCompleteUndoDismissed()
     }
 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -170,7 +180,8 @@ private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
                     marks = state.marks,
                     now = now,
                     onOpen = { actions.onOpenVideo(video.id) },
-                    onToggleWatchLater = { actions.onToggleWatchLater(video.id) }
+                    onToggleWatchLater = { actions.onToggleWatchLater(video.id) },
+                    onToggleComplete = { actions.onMarkComplete(video) }
                 )
             }
         }

@@ -26,5 +26,17 @@ data class WatchLaterItem(
     val progress: WatchProgress?
 )
 
-/** A video in a persona's History (one entry per video; re-watching updates it). */
-data class HistoryEntry(val video: Video, val lastWatchedAt: Instant, val progress: WatchProgress)
+/**
+ * A video in a persona's History (one entry per video; re-watching updates it). [completedAt] is
+ * set when the persona marked it complete; an entry created only by that has position 0.
+ */
+data class HistoryEntry(
+    val video: Video,
+    val lastWatchedAt: Instant,
+    val progress: WatchProgress,
+    /** When it first counted as watched. */
+    val watchedAt: Instant? = null,
+    val completedAt: Instant? = null
+) {
+    val isCompleted: Boolean get() = completedAt != null
+}

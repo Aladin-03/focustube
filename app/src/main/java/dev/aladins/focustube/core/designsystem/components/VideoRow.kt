@@ -16,14 +16,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 
 /**
  * A video in a list: 136x77 dp thumbnail on the left; title, [meta] and [tags] on the right, and
- * an optional [trailing] action (e.g. the Watch later bookmark). Used by search, channels and the
- * library.
+ * an optional [trailing] action (e.g. the Watch later bookmark, or the bookmark and Mark complete
+ * stacked). Used by search, channels and the library.
+ *
+ * The trailing slot never makes the row taller than its thumbnail: a slot taller than the
+ * thumbnail is centred on it and reaches into the row's top and bottom padding.
  */
 @Composable
 fun VideoRow(
@@ -50,7 +55,7 @@ fun VideoRow(
             durationSeconds = durationSeconds,
             shape = FocusTubeTheme.shapes.thumbnailRow,
             progress = progress,
-            modifier = Modifier.size(width = 136.dp, height = 77.dp)
+            modifier = Modifier.size(width = THUMBNAIL_WIDTH, height = THUMBNAIL_HEIGHT)
         )
         Spacer(Modifier.width(spacing.md))
         Column(Modifier.weight(1f)) {
@@ -75,7 +80,18 @@ fun VideoRow(
             ) { tags() }
         }
         if (trailing != null) {
-            Box(Modifier.padding(start = spacing.xs)) { trailing() }
+            Box(
+                Modifier.padding(start = spacing.xs).layout { measurable, constraints ->
+                    val placeable = measurable.measure(
+                        constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                    )
+                    val height = minOf(placeable.height, THUMBNAIL_HEIGHT.roundToPx())
+                    layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+                }
+            ) { trailing() }
         }
     }
 }
+
+private val THUMBNAIL_WIDTH = 136.dp
+private val THUMBNAIL_HEIGHT = 77.dp

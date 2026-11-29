@@ -14,8 +14,10 @@ import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.QuotaRepository
 import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
 import dev.aladins.focustube.domain.usecase.LibraryMarks
+import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,6 +60,7 @@ data class ChannelUiState(
 
 /**
  * Channel page (10): header, "Remove from / Add to [persona]" (the current persona only), uploads
+ * with Mark complete (completed ones stay, tagged)
  * (Newest, or Popular = loaded uploads by views, 0 units), "More uploads" (2 units per 50).
  * Opening a channel nobody follows saves its details and first uploads (3 units).
  */
@@ -70,7 +73,9 @@ class ChannelViewModel @Inject constructor(
     private val followChannel: FollowChannelUseCase,
     quota: QuotaRepository,
     observeMarks: ObserveLibraryMarksUseCase,
-    private val toggleWatchLater: ToggleWatchLaterUseCase
+    private val toggleWatchLater: ToggleWatchLaterUseCase,
+    private val markComplete: MarkCompleteUseCase,
+    private val undoComplete: UndoCompleteUseCase
 ) : ViewModel() {
     private val channelId: String = checkNotNull(savedStateHandle.get<String>(Route.Channel.CHANNEL_ID_KEY))
     private val local = MutableStateFlow(ChannelUiState())
@@ -154,6 +159,14 @@ class ChannelViewModel @Inject constructor(
     }
 
     fun onUndoDismissed() = local.update { it.copy(undo = null) }
+
+    /** Marks a video complete for the current persona, or undoes that. It stays listed here, tagged. */
+    fun onToggleComplete(video: Video) {
+        viewModelScope.launch {
+            val id = current.first().id
+            if (video.id in uiState.value.marks.completedIds) undoComplete(id, video.id) else markComplete(id, video)
+        }
+    }
 
     fun onToggleWatchLater(videoId: String) {
         viewModelScope.launch { toggleWatchLater(current.first().id, videoId) }

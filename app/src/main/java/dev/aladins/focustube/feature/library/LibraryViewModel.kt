@@ -10,6 +10,7 @@ import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.VideoRepository
 import dev.aladins.focustube.domain.repository.WatchLaterRepository
 import dev.aladins.focustube.domain.usecase.GroupByDayUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.time.Clock
@@ -37,6 +38,7 @@ class LibraryViewModel @Inject constructor(
     private val watchLater: WatchLaterRepository,
     private val history: HistoryRepository,
     videos: VideoRepository,
+    private val undoComplete: UndoCompleteUseCase,
     groupByDay: GroupByDayUseCase,
     clock: Clock,
     zone: ZoneId
@@ -76,6 +78,9 @@ class LibraryViewModel @Inject constructor(
         history.remove(id, entry.video.id)
         undo.value = LibraryUndo.History(entry)
     }
+
+    /** "Undo complete": the video goes back to the feeds (a never-played one leaves History). */
+    fun onUndoComplete(entry: HistoryEntry) = withPersona { id -> undoComplete(id, entry.video.id) }
 
     /** Puts the last removed item back. */
     fun onUndo() {

@@ -26,6 +26,9 @@ fun ChannelsRoute(
                 onOpenChannel = onOpenChannel,
                 onAddChannel = onAddChannel,
                 onToggleWatchLater = viewModel::onToggleWatchLater,
+                onMarkComplete = viewModel::onMarkComplete,
+                onUndoComplete = viewModel::onUndoComplete,
+                onCompleteUndoDismissed = viewModel::onCompleteUndoDismissed,
                 onUnfollow = viewModel::onUnfollow,
                 onUndo = viewModel::onUndo,
                 onUndoDismissed = viewModel::onUndoDismissed

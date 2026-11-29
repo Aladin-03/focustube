@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -62,6 +63,7 @@ import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.core.ui.videoMetaText
+import dev.aladins.focustube.feature.player.components.CompleteAction
 import dev.aladins.focustube.feature.player.components.EmbeddedYouTubePlayer
 import dev.aladins.focustube.feature.player.components.WatchLaterAction
 import kotlin.time.Clock
@@ -187,8 +189,13 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(FocusTubeTheme.spacing.sm)) {
+                // Wraps onto a second line on narrow phones.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(FocusTubeTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(FocusTubeTheme.spacing.sm)
+                ) {
                     WatchLaterAction(isSaved = state.isInWatchLater, onToggle = actions.onToggleWatchLater)
+                    CompleteAction(isCompleted = state.isCompleted, onToggle = actions.onToggleComplete)
                     SecondaryButton(
                         text = stringResource(R.string.action_channel),
                         onClick = { actions.onOpenChannel(video.channelId) },

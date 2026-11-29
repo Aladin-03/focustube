@@ -22,6 +22,7 @@ fun LibraryRoute(
                 onOpenVideo = onOpenVideo,
                 onRemoveFromWatchLater = viewModel::onRemoveFromWatchLater,
                 onRemoveFromHistory = viewModel::onRemoveFromHistory,
+                onUndoComplete = viewModel::onUndoComplete,
                 onUndo = viewModel::onUndo,
                 onUndoDismissed = viewModel::onUndoDismissed,
                 onClearHistory = viewModel::onClearHistory

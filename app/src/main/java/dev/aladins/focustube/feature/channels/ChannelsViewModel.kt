@@ -7,14 +7,18 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.domain.model.QuotaStatus
+import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.repository.ChannelRepository
+import dev.aladins.focustube.domain.repository.HistoryRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.QuotaRepository
 import dev.aladins.focustube.domain.usecase.CheckUploadsUseCase
 import dev.aladins.focustube.domain.usecase.GroupByDayUseCase
 import dev.aladins.focustube.domain.usecase.LibraryMarks
+import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.time.Clock
@@ -34,7 +38,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * My channels (08): the persona's New uploads (last 30 days, by day) and its channels. "Check now"
+ * My channels (08): the persona's New uploads (last 30 days, by day, without watched or completed
+ * videos) and its channels. "Check now"
  * checks this persona's channels (1 unit each, plus 1 per 50 new videos). Removing a channel from
  * the persona can be undone.
  */
@@ -46,6 +51,9 @@ class ChannelsViewModel @Inject constructor(
     quota: QuotaRepository,
     observeMarks: ObserveLibraryMarksUseCase,
     private val toggleWatchLater: ToggleWatchLaterUseCase,
+    history: HistoryRepository,
+    private val markComplete: MarkCompleteUseCase,
+    private val undoComplete: UndoCompleteUseCase,
     private val checkUploads: CheckUploadsUseCase,
     groupByDay: GroupByDayUseCase,
     private val clock: Clock,
@@ -57,7 +65,10 @@ class ChannelsViewModel @Inject constructor(
         personas.observeCurrent().filterNotNull().flatMapLatest { persona ->
             combine(
                 combine(
-                    channels.observeFeed(persona.id, clock.now() - FEED_WINDOW),
+                    combine(
+                        channels.observeFeed(persona.id, clock.now() - FEED_WINDOW),
+                        history.observeHiddenIds(persona.id)
+                    ) { feed, hidden -> feed.filterNot { it.id in hidden } },
                     channels.observeFollowed(persona.id),
                     channels.observeLastChecked(persona.id),
                     ::Triple
@@ -78,6 +89,7 @@ class ChannelsViewModel @Inject constructor(
                     quota = q,
                     marks = marks,
                     undo = l.undo,
+                    completeUndo = l.completeUndo,
                     today = clock.now().toJavaInstant().atZone(zone).toLocalDate()
                 )
             }
@@ -112,6 +124,20 @@ class ChannelsViewModel @Inject constructor(
 
     fun onUndoDismissed() = local.update { it.copy(undo = null) }
 
+    /** Marks a feed video complete: it leaves the feed at once (Undo brings it back). */
+    fun onMarkComplete(video: Video) = withPersona { id ->
+        markComplete(id, video)
+        local.update { it.copy(completeUndo = video) }
+    }
+
+    fun onUndoComplete() {
+        val video = local.value.completeUndo ?: return
+        local.update { it.copy(completeUndo = null) }
+        withPersona { id -> undoComplete(id, video.id) }
+    }
+
+    fun onCompleteUndoDismissed() = local.update { it.copy(completeUndo = null) }
+
     private fun withPersona(block: suspend (Long) -> Unit) {
         viewModelScope.launch {
             val persona = personas.observeCurrent().first() ?: return@launch
@@ -123,7 +149,8 @@ class ChannelsViewModel @Inject constructor(
         val tab: ChannelsTab = ChannelsTab.NewUploads,
         val isChecking: Boolean = false,
         val error: AppError? = null,
-        val undo: UnfollowUndo? = null
+        val undo: UnfollowUndo? = null,
+        val completeUndo: Video? = null
     )
 
     internal companion object {

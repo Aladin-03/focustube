@@ -19,7 +19,9 @@ data class PlayerUiState(
     /** Where playback is (starts at the saved position for a video not yet watched). */
     val positionSeconds: Float = 0f,
     /** In the current persona's Watch later. */
-    val isInWatchLater: Boolean = false
+    val isInWatchLater: Boolean = false,
+    /** The current persona marked it complete. */
+    val isCompleted: Boolean = false
 ) {
     val isShort: Boolean get() = video?.isShort == true
 }
@@ -33,6 +35,7 @@ data class PlayerActions(
     val onReplay: () -> Unit,
     val onUnplayable: () -> Unit,
     val onToggleWatchLater: () -> Unit,
+    val onToggleComplete: () -> Unit,
     /** Opens the video's channel page. */
     val onOpenChannel: (String) -> Unit
 )

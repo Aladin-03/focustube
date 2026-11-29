@@ -57,4 +57,10 @@ object FocusTubeIcons {
     @DrawableRes val BookmarkFilled = R.drawable.ic_bookmark_filled
 
     @DrawableRes val Delete = R.drawable.ic_delete
+
+    /** Mark complete (outlined: not completed). */
+    @DrawableRes val CheckCircle = R.drawable.ic_check_circle
+
+    /** Completed (filled). */
+    @DrawableRes val CheckCircleFilled = R.drawable.ic_check_circle_filled
 }

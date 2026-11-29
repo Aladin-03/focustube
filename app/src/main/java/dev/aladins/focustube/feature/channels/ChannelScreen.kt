@@ -47,6 +47,7 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.META_SEPARATOR
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.errorText
+import dev.aladins.focustube.domain.model.Video
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -71,7 +72,8 @@ fun ChannelRoute(
                 onUnfollow = viewModel::onUnfollow,
                 onUndo = viewModel::onUndo,
                 onUndoDismissed = viewModel::onUndoDismissed,
-                onToggleWatchLater = viewModel::onToggleWatchLater
+                onToggleWatchLater = viewModel::onToggleWatchLater,
+                onToggleComplete = viewModel::onToggleComplete
             ),
         modifier = modifier
     )
@@ -87,7 +89,8 @@ data class ChannelActions(
     val onUnfollow: () -> Unit,
     val onUndo: () -> Unit,
     val onUndoDismissed: () -> Unit,
-    val onToggleWatchLater: (String) -> Unit
+    val onToggleWatchLater: (String) -> Unit,
+    val onToggleComplete: (Video) -> Unit
 )
 
 /**
@@ -189,7 +192,8 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                             marks = state.marks,
                             now = now,
                             onOpen = { actions.onOpenVideo(video.id) },
-                            onToggleWatchLater = { actions.onToggleWatchLater(video.id) }
+                            onToggleWatchLater = { actions.onToggleWatchLater(video.id) },
+                            onToggleComplete = { actions.onToggleComplete(video) }
                         )
                     }
                     if (channel.hasMoreUploads) {

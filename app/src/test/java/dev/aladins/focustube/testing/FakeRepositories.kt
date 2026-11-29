@@ -1,6 +1,7 @@
 package dev.aladins.focustube.testing
 
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.data.local.entity.VideoEntity
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
@@ -122,3 +123,19 @@ fun video(id: String, isShort: Boolean = false) = Video(
     description = "About $id",
     thumbnailUrl = null
 )
+
+/** A test video row as Room stores it. */
+fun videoEntity(id: String, channelId: String = "channel-1", publishedAt: Long = 0, durationSec: Long = 664) =
+    VideoEntity(
+        id,
+        "Video $id",
+        channelId,
+        "Fingerstyle Fred",
+        durationSec,
+        publishedAt,
+        84_000,
+        false,
+        "About $id",
+        null,
+        1_000
+    )

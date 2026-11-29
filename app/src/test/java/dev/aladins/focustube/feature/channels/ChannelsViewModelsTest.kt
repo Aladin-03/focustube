@@ -4,11 +4,14 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.aladins.focustube.domain.model.ChannelQuery
+import dev.aladins.focustube.domain.model.WatchProgress
 import dev.aladins.focustube.domain.usecase.CheckUploadsUseCase
 import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
 import dev.aladins.focustube.domain.usecase.GroupByDayUseCase
+import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
 import dev.aladins.focustube.testing.ChannelTestRig
 import dev.aladins.focustube.testing.FakeHistoryRepository
@@ -21,6 +24,7 @@ import dev.aladins.focustube.testing.persona
 import java.time.ZoneId
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,11 +48,13 @@ class ChannelsViewModelsTest {
     private val personas =
         FakePersonaRepository(listOf(persona(1, "Guitar", goal = "Learn"), persona(2, "General")), currentId = 1)
     private val watchLater = FakeWatchLaterRepository()
-    private val marks = ObserveLibraryMarksUseCase(watchLater, FakeHistoryRepository())
+    private val history = FakeHistoryRepository()
+    private val marks = ObserveLibraryMarksUseCase(watchLater, history)
     private val quota = FakeQuotaRepository()
 
     private fun myChannels() = ChannelsViewModel(
         personas, rig.repository, quota, marks, ToggleWatchLaterUseCase(watchLater),
+        history, MarkCompleteUseCase(history, clock), UndoCompleteUseCase(history),
         CheckUploadsUseCase(rig.repository, clock), GroupByDayUseCase(), clock, ZoneId.of("UTC")
     )
 
@@ -67,6 +73,53 @@ class ChannelsViewModelsTest {
             assertEquals(6, state.feed.size) // u0..u5: one per day
             assertEquals(listOf("fred-u0"), state.feed.first().items.map { it.id })
             assertEquals(now, state.lastCheckedAt)
+        }
+    }
+
+    @Test
+    fun markCompleteLeavesTheFeedAtOnce_undoBringsItBack_andWatchedVideosAreLeftOut() = runTest {
+        follow("fred", 1)
+        val vm = myChannels()
+        vm.uiState.test {
+            val first = expectMostRecentItem().feed.first().items.first()
+            assertEquals("fred-u0", first.id)
+            vm.onMarkComplete(first)
+            val after = expectMostRecentItem()
+            assertEquals(first, after.completeUndo)
+            assertFalse(after.feed.flatMap { it.items }.any { it.id == "fred-u0" })
+
+            vm.onUndoComplete()
+            assertEquals("fred-u0", expectMostRecentItem().feed.first().items.first().id)
+            assertTrue(history.observe(1).first().isEmpty()) // never played: History is clean again
+
+            history.save(1, "fred-u1", WatchProgress(400, 664, true), now)
+            assertFalse(expectMostRecentItem().feed.flatMap { it.items }.any { it.id == "fred-u1" })
+        }
+    }
+
+    @Test
+    fun channelPageKeepsCompletedVideosWithTheTag() = runTest {
+        follow("fred", 1)
+        val vm =
+            ChannelViewModel(
+                SavedStateHandle(mapOf(Route.Channel.CHANNEL_ID_KEY to "UC_fred")),
+                rig.repository,
+                personas,
+                FollowChannelUseCase(rig.repository),
+                quota,
+                marks,
+                ToggleWatchLaterUseCase(watchLater),
+                MarkCompleteUseCase(history, clock),
+                UndoCompleteUseCase(history)
+            )
+        vm.uiState.test {
+            val video = expectMostRecentItem().uploads.first()
+            vm.onToggleComplete(video)
+            val completed = expectMostRecentItem()
+            assertTrue(video.id in completed.marks.completedIds)
+            assertEquals(video.id, completed.uploads.first().id)
+            vm.onToggleComplete(video)
+            assertFalse(video.id in expectMostRecentItem().marks.completedIds)
         }
     }
 
@@ -127,7 +180,9 @@ class ChannelsViewModelsTest {
                 FollowChannelUseCase(rig.repository),
                 quota,
                 marks,
-                ToggleWatchLaterUseCase(watchLater)
+                ToggleWatchLaterUseCase(watchLater),
+                MarkCompleteUseCase(history, clock),
+                UndoCompleteUseCase(history)
             )
         vm.uiState.test {
             val first = expectMostRecentItem()
@@ -156,7 +211,9 @@ class ChannelsViewModelsTest {
                 FollowChannelUseCase(rig.repository),
                 quota,
                 marks,
-                ToggleWatchLaterUseCase(watchLater)
+                ToggleWatchLaterUseCase(watchLater),
+                MarkCompleteUseCase(history, clock),
+                UndoCompleteUseCase(history)
             )
         vm.uiState.test {
             assertTrue(expectMostRecentItem().isFollowed)

@@ -195,6 +195,11 @@
     <string name="add_channel_none_message">Check the spelling, or paste the channel\'s link.</string>
 
     <!-- 10 Channel page -->
+    <string name="tag_completed">Completed</string>
+    <string name="action_mark_complete">Mark complete</string>
+    <string name="action_undo_complete">Undo complete</string>
+    <string name="action_complete">Complete</string>
+    <string name="marked_complete">Marked complete</string>
     <string name="channel_remove_from">Remove from %1$s</string>
     <string name="channel_add_to">Add to %1$s</string>
     <string name="action_edit">Edit</string>

@@ -20,7 +20,7 @@ data class ChannelsUiState(
     val isLoading: Boolean = true,
     val personaName: String = "",
     val tab: ChannelsTab = ChannelsTab.NewUploads,
-    /** Uploads from the last 30 days, by day, newest first. */
+    /** Uploads from the last 30 days, by day, newest first; watched and completed ones left out. */
     val feed: List<DayGroup<Video>> = emptyList(),
     /** Followed channels, by name. */
     val channels: List<Channel> = emptyList(),
@@ -30,6 +30,8 @@ data class ChannelsUiState(
     val quota: QuotaStatus? = null,
     val marks: LibraryMarks = LibraryMarks(),
     val undo: UnfollowUndo? = null,
+    /** A video just marked complete from the feed, which Undo brings back. */
+    val completeUndo: Video? = null,
     val today: LocalDate = LocalDate.MIN
 ) {
     val isLimitReached: Boolean get() = quota?.isExhausted == true || error == AppError.QuotaExceeded

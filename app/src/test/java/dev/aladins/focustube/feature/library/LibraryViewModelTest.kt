@@ -3,6 +3,7 @@ package dev.aladins.focustube.feature.library
 import app.cash.turbine.test
 import dev.aladins.focustube.domain.model.WatchProgress
 import dev.aladins.focustube.domain.usecase.GroupByDayUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.testing.FakeHistoryRepository
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeVideoRepository
@@ -32,8 +33,16 @@ class LibraryViewModelTest {
         override fun now() = Instant.parse("2026-11-27T12:00:00Z")
     }
 
-    private fun viewModel() =
-        LibraryViewModel(personas, watchLater, history, videos, GroupByDayUseCase(), clock, ZoneId.of("UTC"))
+    private fun viewModel() = LibraryViewModel(
+        personas,
+        watchLater,
+        history,
+        videos,
+        UndoCompleteUseCase(history),
+        GroupByDayUseCase(),
+        clock,
+        ZoneId.of("UTC")
+    )
 
     @Test
     fun showsOnlyTheCurrentPersonasLibrary_andRefreshesOnce() = runTest {

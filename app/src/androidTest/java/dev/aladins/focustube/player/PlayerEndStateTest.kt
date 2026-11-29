@@ -58,6 +58,7 @@ class PlayerEndStateTest {
                             },
                             onUnplayable = {},
                             onToggleWatchLater = {},
+                            onToggleComplete = {},
                             onOpenChannel = {}
                         )
                 )

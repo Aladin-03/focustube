@@ -24,6 +24,12 @@ object FocusTubeSpacing {
     /** Minimum touch target. */
     val touchTarget = 48.dp
 
+    /**
+     * Smallest touch target DESIGN.md allows (44 dp), for two actions stacked at the end of a
+     * video row so the row keeps its height.
+     */
+    val compactTouchTarget = 44.dp
+
     /** Height of the top bar. */
     val topBarHeight = 64.dp
 

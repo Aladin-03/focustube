@@ -29,6 +29,7 @@ fun PlayerRoute(
                 onReplay = viewModel::onReplay,
                 onUnplayable = viewModel::onUnplayable,
                 onToggleWatchLater = viewModel::onToggleWatchLater,
+                onToggleComplete = viewModel::onToggleComplete,
                 onOpenChannel = onOpenChannel
             ),
         modifier = modifier
