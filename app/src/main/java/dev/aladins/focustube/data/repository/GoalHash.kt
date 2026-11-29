@@ -1,5 +1,6 @@
 package dev.aladins.focustube.data.repository
 
+import dev.aladins.focustube.core.common.format.normalizeText
 import dev.aladins.focustube.data.remote.openai.OpenAiModels
 import dev.aladins.focustube.data.remote.openai.prompts.ScoreVideosPrompt
 import java.security.MessageDigest
@@ -16,12 +17,10 @@ object GoalHash {
      * since Milestone 5.1, so saved scores stay valid.
      */
     fun forScores(goal: String): String =
-        digest("${normalize(goal)}|v${ScoreVideosPrompt.VERSION}|${OpenAiModels.DEFAULT}")
+        digest("${normalizeText(goal)}|v${ScoreVideosPrompt.VERSION}|${OpenAiModels.DEFAULT}")
 
     /** The goal alone (a picks batch): a prompt or model change never makes saved picks look out of date. */
-    fun forGoal(goal: String): String = digest(normalize(goal))
-
-    private fun normalize(goal: String): String = goal.trim().lowercase().replace(Regex("\\s+"), " ")
+    fun forGoal(goal: String): String = digest(normalizeText(goal))
 
     private fun digest(input: String): String = MessageDigest.getInstance("SHA-256")
         .digest(input.toByteArray(Charsets.UTF_8))

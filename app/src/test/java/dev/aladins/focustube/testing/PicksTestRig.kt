@@ -13,8 +13,10 @@ import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.usecase.ApplyNewVoiceQuotaUseCase
 import dev.aladins.focustube.domain.usecase.BuildPicksListUseCase
+import dev.aladins.focustube.domain.usecase.CheckBuildQuotaUseCase
 import dev.aladins.focustube.domain.usecase.FilterCandidatesUseCase
 import dev.aladins.focustube.domain.usecase.ObserveHiddenForPersonaUseCase
+import dev.aladins.focustube.domain.usecase.OwnChannelCandidatesUseCase
 import dev.aladins.focustube.domain.usecase.RefreshPicksUseCase
 import dev.aladins.focustube.domain.usecase.SetThumbUseCase
 import java.io.File
@@ -79,7 +81,12 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
     val setThumb = SetThumbUseCase(feedback)
     val buildList = BuildPicksListUseCase()
     val refresh = RefreshPicksUseCase(
-        personas, settings, quota, channelRig.repository, candidates, picks, feedback, observeHidden,
+        personas, settings,
+        CheckBuildQuotaUseCase(
+            quota
+        ),
+        OwnChannelCandidatesUseCase(channelRig.repository), candidates,
+        picks, feedback, observeHidden,
         FilterCandidatesUseCase(), ApplyNewVoiceQuotaUseCase(), clock, scope
     )
 

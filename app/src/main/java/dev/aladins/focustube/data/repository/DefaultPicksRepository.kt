@@ -24,6 +24,8 @@ import dev.aladins.focustube.domain.model.PickBatch
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.PicksRepository
+import dev.aladins.focustube.domain.usecase.nextStart
+import dev.aladins.focustube.domain.usecase.orderRegions
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
@@ -72,10 +74,8 @@ class DefaultPicksRepository @Inject constructor(
         if (regions.isEmpty()) return regions
         val before = dao.latest(personaId)?.regions?.toRegions().orEmpty()
         val start = preferences.picksRegionStart(personaId)
-        val turn = regions.indices.map { regions[(start + it) % regions.size] }
-        val order = (regions.filter { it !in before } + turn).distinct()
-        preferences.setPicksRegionStart(personaId, (start + searches) % regions.size)
-        return order
+        preferences.setPicksRegionStart(personaId, nextStart(start, searches, regions.size))
+        return orderRegions(regions, before, start)
     }
 
     override suspend fun latestPhrases(personaId: Long): List<String> =
