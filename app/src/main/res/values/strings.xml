@@ -241,7 +241,6 @@
     <string name="marked_complete">Marked complete</string>
     <string name="channel_remove_from">Remove from %1$s</string>
     <string name="channel_add_to">Add to %1$s</string>
-    <string name="action_edit">Edit</string>
     <string name="sort_newest">Newest</string>
     <string name="sort_popular">Popular</string>
     <string name="action_more_uploads">More uploads</string>
