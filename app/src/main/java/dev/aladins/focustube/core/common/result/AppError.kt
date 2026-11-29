@@ -14,10 +14,22 @@ sealed interface AppError {
     /** YouTube refused the key (invalid, API not enabled, or a restriction mismatch). */
     data object KeyRejected : AppError
 
+    /** No OpenAI key saved in Settings (goal sorting needs one). */
+    data object NoOpenAiKey : AppError
+
+    /** OpenAI refused the key (wrong, revoked, or not allowed to use the model). */
+    data object OpenAiKeyRejected : AppError
+
+    /** OpenAI is busy, or the account is out of credit (HTTP 429). */
+    data object OpenAiBusy : AppError
+
+    /** OpenAI's answer couldn't be read, even after one retry. */
+    data object OpenAiBadResponse : AppError
+
     /** The video or item no longer exists. */
     data object NotFound : AppError
 
-    /** Any other HTTP error from YouTube. */
+    /** Any other HTTP error from YouTube or OpenAI. */
     data class Server(val code: Int) : AppError
 
     data object Unknown : AppError

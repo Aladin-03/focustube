@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.repository.ChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
+import dev.aladins.focustube.domain.repository.RelevanceRepository
 import dev.aladins.focustube.domain.repository.SearchRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,7 +35,8 @@ sealed interface AppUiState {
 class AppViewModel @Inject constructor(
     repository: PersonaRepository,
     searches: SearchRepository,
-    channels: ChannelRepository
+    channels: ChannelRepository,
+    relevance: RelevanceRepository
 ) : ViewModel() {
     val uiState: StateFlow<AppUiState> =
         repository
@@ -46,6 +48,7 @@ class AppViewModel @Inject constructor(
         viewModelScope.launch {
             searches.removeStale()
             channels.removeStale()
+            relevance.removeStale()
         }
     }
 }

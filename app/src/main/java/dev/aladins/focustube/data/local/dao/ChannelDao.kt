@@ -10,11 +10,12 @@ import dev.aladins.focustube.data.local.entity.ChannelEntity
 import dev.aladins.focustube.data.local.entity.ChannelRow
 import dev.aladins.focustube.data.local.entity.ChannelSearchEntity
 import dev.aladins.focustube.data.local.entity.ChannelUploadEntity
+import dev.aladins.focustube.data.local.entity.FeedCandidateRow
 import dev.aladins.focustube.data.local.entity.PersonaChannelEntity
 import dev.aladins.focustube.data.local.entity.VideoEntity
 import kotlinx.coroutines.flow.Flow
 
-/** Channels, who follows them, their uploads, and saved channel searches. */
+/** Channels, each persona's follows, their uploads, and saved channel searches. */
 @Dao
 interface ChannelDao {
     @Query(
@@ -36,25 +37,28 @@ interface ChannelDao {
     )
     fun observeFollowed(personaId: Long): Flow<List<ChannelRow>>
 
-    @Query("SELECT persona_id FROM persona_channel WHERE channel_id = :channelId")
-    fun observeFollowers(channelId: String): Flow<List<Long>>
+    @Query("SELECT channel_id FROM persona_channel WHERE persona_id = :personaId")
+    fun observeFollowedIds(personaId: Long): Flow<List<String>>
 
-    @Query("SELECT * FROM persona_channel")
-    fun observeAllFollows(): Flow<List<PersonaChannelEntity>>
+    @Query("SELECT EXISTS(SELECT 1 FROM persona_channel WHERE persona_id = :personaId AND channel_id = :channelId)")
+    fun observeIsFollowed(personaId: Long, channelId: String): Flow<Boolean>
 
     @Query("SELECT * FROM persona_channel WHERE persona_id = :personaId AND channel_id = :channelId")
     suspend fun getFollow(personaId: Long, channelId: String): PersonaChannelEntity?
 
-    @Query("SELECT persona_id FROM persona_channel WHERE channel_id = :channelId")
-    suspend fun followers(channelId: String): List<Long>
-
+    /**
+     * Uploads of the persona's channels published since [since], or scored at least [minScore]
+     * for this persona (any age), newest first, with the persona's score if any.
+     */
     @Query(
-        "SELECT video.* FROM persona_channel pc JOIN channel_upload cu ON cu.channel_id = pc.channel_id " +
+        "SELECT video.*, r.score, r.level, r.goal_hash FROM persona_channel pc " +
+            "JOIN channel_upload cu ON cu.channel_id = pc.channel_id " +
             "JOIN video ON video.youtube_id = cu.video_id " +
-            "WHERE pc.persona_id = :personaId AND cu.published_at >= :since " +
+            "LEFT JOIN video_relevance r ON r.persona_id = pc.persona_id AND r.video_id = cu.video_id " +
+            "WHERE pc.persona_id = :personaId AND (cu.published_at >= :since OR r.score >= :minScore) " +
             "ORDER BY cu.published_at DESC"
     )
-    fun observeFeed(personaId: Long, since: Long): Flow<List<VideoEntity>>
+    fun observeFeedCandidates(personaId: Long, since: Long, minScore: Int): Flow<List<FeedCandidateRow>>
 
     @Query(
         "SELECT video.* FROM channel_upload cu JOIN video ON video.youtube_id = cu.video_id " +
@@ -81,6 +85,16 @@ interface ChannelDao {
 
     @Query("SELECT video_id FROM channel_upload WHERE channel_id = :channelId")
     suspend fun uploadIds(channelId: String): List<String>
+
+    /** The persona's channels whose back catalog hasn't been loaded yet. */
+    @Query(
+        "SELECT channel.youtube_id FROM persona_channel pc JOIN channel ON channel.youtube_id = pc.channel_id " +
+            "WHERE pc.persona_id = :personaId AND channel.back_catalog_at IS NULL"
+    )
+    suspend fun withoutBackCatalog(personaId: Long): List<String>
+
+    @Query("UPDATE channel SET back_catalog_at = :at WHERE youtube_id = :id")
+    suspend fun setBackCatalogAt(id: String, at: Long)
 
     /** Saves new channels; for known ones only the details change (paging and check times stay). */
     @Insert(onConflict = OnConflictStrategy.IGNORE)

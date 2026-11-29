@@ -40,8 +40,8 @@ class ChannelRulesTest {
         val check = CheckUploadsUseCase(rig.repository, clock)
         rig.repository.find(ChannelQuery.Handle("fred"))
         rig.repository.find(ChannelQuery.Handle("ana"))
-        rig.repository.setFollowers("UC_fred", setOf(1L))
-        rig.repository.setFollowers("UC_ana", setOf(2L))
+        rig.repository.follow(1L, "UC_fred")
+        rig.repository.follow(2L, "UC_ana")
         val afterFollow = rig.api.playlistCalls
 
         now += 2.hours

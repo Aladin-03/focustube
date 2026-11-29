@@ -21,5 +21,7 @@ data class HistoryRow(
     @ColumnInfo(name = "last_watched_at") val lastWatchedAt: Long,
     @ColumnInfo(name = "position_sec") val positionSec: Long,
     @ColumnInfo(name = "history_duration_sec") val durationSec: Long,
-    @ColumnInfo(name = "is_watched") val isWatched: Boolean
+    @ColumnInfo(name = "is_watched") val isWatched: Boolean,
+    @ColumnInfo(name = "watched_at") val watchedAt: Long?,
+    @ColumnInfo(name = "completed_at") val completedAt: Long?
 )

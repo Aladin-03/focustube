@@ -3,6 +3,7 @@ package dev.aladins.focustube.domain.usecase
 import dev.aladins.focustube.domain.model.PersonaNameError
 import dev.aladins.focustube.domain.model.PersonaSaveResult
 import dev.aladins.focustube.domain.model.Region
+import dev.aladins.focustube.testing.ChannelTestRig
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeSettingsRepository
 import dev.aladins.focustube.testing.persona
@@ -71,7 +72,7 @@ class PersonaUseCasesTest {
     @Test
     fun updateKeepsOwnNameAndRefusesAnothersName() = runTest {
         val repo = FakePersonaRepository(listOf(persona(1, "Guitar"), persona(2, "Cooking")))
-        val update = UpdatePersonaUseCase(repo, validate)
+        val update = UpdatePersonaUseCase(repo, validate, ChannelTestRig().sync(repo, FakeSettingsRepository()))
 
         assertTrue(update(1, "guitar", "New goal") is PersonaSaveResult.Saved)
         assertEquals("guitar", repo.observe(1).first()!!.name)

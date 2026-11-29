@@ -51,22 +51,36 @@ class DefaultChannelRepositoryTest {
     @Test
     fun firstFollowSavesFirstUploadsForTwoUnits_sharingWithASecondPersonaIsFree() = runTest {
         repo.find(ChannelQuery.Handle("fred"))
-        repo.setFollowers("UC_fred", setOf(1L))
+        repo.follow(1L, "UC_fred")
         assertEquals(3L, api.unitsSpent) // lookup 1 + playlist 1 + videos 1
         assertEquals(6, repo.observeUploads("UC_fred").first().size)
         assertTrue(repo.observe("UC_fred").first()!!.hasMoreUploads)
 
-        repo.setFollowers("UC_fred", setOf(1L, 2L))
+        repo.follow(2L, "UC_fred")
         assertEquals(3L, api.unitsSpent)
-        assertEquals(setOf(1L, 2L), repo.observeFollowers("UC_fred").first())
-        assertEquals(6, repo.observeFeed(2L, now - 30.days).first().size)
+        assertEquals(setOf("UC_fred"), repo.observeFollowedIds(2L).first())
+        assertEquals(6, repo.feed(2L, now - 30.days).size)
+    }
+
+    @Test
+    fun eachPersonaHasItsOwnList_removingFromOneKeepsTheOther() = runTest {
+        repo.find(ChannelQuery.Handle("fred"))
+        repo.follow(1L, "UC_fred")
+        assertEquals(emptySet<String>(), repo.observeFollowedIds(2L).first())
+        assertFalse(repo.observeIsFollowed(2L, "UC_fred").first())
+
+        repo.follow(2L, "UC_fred")
+        repo.unfollow(1L, "UC_fred")
+        assertFalse(repo.observeIsFollowed(1L, "UC_fred").first())
+        assertTrue(repo.observeIsFollowed(2L, "UC_fred").first())
+        assertEquals(6, repo.observeUploads("UC_fred").first().size) // shared cache kept
     }
 
     @Test
     fun checkCostsOneUnitPerChannel_plusOneForAllNewVideos() = runTest {
         listOf("fred", "ana").forEach {
             repo.find(ChannelQuery.Handle(it))
-            repo.setFollowers("UC_$it", setOf(1L))
+            repo.follow(1L, "UC_$it")
         }
         val before = api.unitsSpent
 
@@ -77,7 +91,7 @@ class DefaultChannelRepositoryTest {
         api.addUpload("ana", "ana-new-1")
         assertEquals(AppResult.Success(2), repo.checkUploads(listOf("UC_fred", "UC_ana")))
         assertEquals(before + 2 + 3, api.unitsSpent) // 2 playlists + 1 batched videos.list
-        val newest = repo.observeFeed(1L, now - 30.days).first().take(2).map { it.id }.toSet()
+        val newest = repo.feed(1L, now - 30.days).take(2).map { it.id }.toSet()
         assertEquals(setOf("fred-new-1", "ana-new-1"), newest)
         assertNotNull(repo.observe("UC_fred").first()!!.lastCheckedAt)
     }
@@ -85,7 +99,7 @@ class DefaultChannelRepositoryTest {
     @Test
     fun moreUploadsCostsTwoUnits_untilThereAreNoMore() = runTest {
         repo.find(ChannelQuery.Handle("fred"))
-        repo.setFollowers("UC_fred", setOf(1L))
+        repo.follow(1L, "UC_fred")
         val before = api.unitsSpent
         repo.loadMoreUploads("UC_fred")
         assertEquals(before + 2, api.unitsSpent)
@@ -106,9 +120,9 @@ class DefaultChannelRepositoryTest {
     @Test
     fun feedShowsOnlyTheLast30Days_newestFirst() = runTest {
         repo.find(ChannelQuery.Handle("fred"))
-        repo.setFollowers("UC_fred", setOf(1L))
+        repo.follow(1L, "UC_fred")
         repo.loadMoreUploads("UC_fred")
-        val feed = repo.observeFeed(1L, now - 8.days).first()
+        val feed = repo.feed(1L, now - 8.days)
         assertEquals((0..7).map { "fred-u$it" }, feed.map { it.id }) // u8 is 8 days 1 hour old
     }
 
@@ -116,7 +130,7 @@ class DefaultChannelRepositoryTest {
     fun unfollowThenRestoreKeepsTheDate_andCleanupKeepsFollowedChannels() = runTest {
         repo.find(ChannelQuery.Handle("fred"))
         repo.find(ChannelQuery.Handle("ana"))
-        repo.setFollowers("UC_fred", setOf(1L))
+        repo.follow(1L, "UC_fred")
         val since = repo.followedSince(1L, "UC_fred")!!
         repo.unfollow(1L, "UC_fred")
         assertNull(repo.followedSince(1L, "UC_fred"))
@@ -128,4 +142,8 @@ class DefaultChannelRepositoryTest {
         assertNotNull(repo.observe("UC_fred").first())
         assertNull(repo.observe("UC_ana").first()) // nobody follows it
     }
+
+    /** The date feed's candidates (no scores) since [since], as videos. */
+    private suspend fun DefaultChannelRepository.feed(personaId: Long, since: Instant) =
+        observeFeedCandidates(personaId, null, since, minScore = 101).first().map { it.video }
 }

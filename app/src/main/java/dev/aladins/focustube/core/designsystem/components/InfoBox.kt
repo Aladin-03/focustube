@@ -2,6 +2,7 @@ package dev.aladins.focustube.core.designsystem.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,10 +25,17 @@ private val InfoBoxShape = RoundedCornerShape(14.dp)
 
 /**
  * A quiet surface2 box with an icon and a short explanation, e.g. the Welcome info box or the
- * "Archiving keeps everything" note. The reason box on picks (later) builds on the same look.
+ * "Archiving keeps everything" note, with an optional text link under it ([actionLabel], e.g.
+ * "Open Settings"). The reason box on picks (later) builds on the same look.
  */
 @Composable
-fun InfoBox(text: String, modifier: Modifier = Modifier, @DrawableRes icon: Int? = FocusTubeIcons.Info) {
+fun InfoBox(
+    text: String,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = FocusTubeIcons.Info,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {}
+) {
     val spacing = FocusTubeTheme.spacing
     Row(
         modifier =
@@ -45,12 +53,14 @@ fun InfoBox(text: String, modifier: Modifier = Modifier, @DrawableRes icon: Int?
                 modifier = Modifier.padding(end = spacing.md).size(20.dp)
             )
         }
-        Text(
-            text = text,
-            style = FocusTubeTheme.typography.body,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterVertically)
-        )
+        Column(Modifier.align(Alignment.CenterVertically)) {
+            Text(
+                text = text,
+                style = FocusTubeTheme.typography.body,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (actionLabel != null) FtTextButton(text = actionLabel, onClick = onAction)
+        }
     }
 }
 

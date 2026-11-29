@@ -56,11 +56,12 @@ class FakeVideoDao : VideoDao {
     /** Library ids (set by the test) for [keptIdsFetchedBefore]. */
     var libraryIds: Set<String> = emptySet()
 
-    override suspend fun keptIdsFetchedBefore(cutoff: Long): List<String> = rows.value.values.filter {
-        it.fetchedAt <
-            cutoff &&
-            it.youtubeId in libraryIds
-    }.map { it.youtubeId }
+    override suspend fun keptIdsFetchedBefore(cutoff: Long, uploadsSince: Long): List<String> =
+        rows.value.values.filter {
+            it.fetchedAt <
+                cutoff &&
+                it.youtubeId in libraryIds
+        }.map { it.youtubeId }
 
     override suspend fun deleteUnusedOlderThan(cutoff: Long): Int {
         val keep = referencedIds() + libraryIds

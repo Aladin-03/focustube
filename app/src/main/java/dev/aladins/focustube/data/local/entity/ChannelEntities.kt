@@ -20,7 +20,9 @@ data class ChannelEntity(
     /** Next page of the uploads playlist after what is saved; null = no more (or not loaded). */
     @ColumnInfo(name = "uploads_next_token") val uploadsNextToken: String? = null,
     @ColumnInfo(name = "last_checked_at") val lastCheckedAt: Long? = null,
-    @ColumnInfo(name = "fetched_at") val fetchedAt: Long
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long,
+    /** When its back catalog (newest uploads up to 300) was loaded; null = not yet. Since v5. */
+    @ColumnInfo(name = "back_catalog_at") val backCatalogAt: Long? = null
 )
 
 /** Row in `persona_channel`: a persona follows a channel. A channel can have several. */
@@ -72,4 +74,15 @@ data class ChannelSearchEntity(
 data class ChannelRow(
     @Embedded val channel: ChannelEntity,
     @ColumnInfo(name = "latest_upload_at") val latestUploadAt: Long?
+)
+
+/**
+ * A feed candidate: an upload of one of the persona's channels with that persona's relevance
+ * score, if scored (null columns otherwise).
+ */
+data class FeedCandidateRow(
+    @Embedded val video: VideoEntity,
+    val score: Int?,
+    val level: String?,
+    @ColumnInfo(name = "goal_hash") val goalHash: String?
 )

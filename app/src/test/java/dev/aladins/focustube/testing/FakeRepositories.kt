@@ -1,6 +1,9 @@
 package dev.aladins.focustube.testing
 
+import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.data.local.entity.VideoEntity
+import dev.aladins.focustube.domain.model.FeedSection
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
@@ -18,15 +21,41 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** Settings with default regions in memory. */
+/** Settings in memory: default regions, the OpenAI key, collapsed feed sections per persona. */
 class FakeSettingsRepository(initial: List<Region> = Region.Defaults) : SettingsRepository {
     private val regions = MutableStateFlow(initial)
+    val collapsed = MutableStateFlow<Map<Long, Set<FeedSection>>>(emptyMap())
 
     override fun observeDefaultRegions(): Flow<List<Region>> = regions
 
     override suspend fun setDefaultRegions(regions: List<Region>) {
         this.regions.value = regions
     }
+
+    val openAiKey = MutableStateFlow<String?>(null)
+    var keyTestResult: AppResult<Unit> = AppResult.Success(Unit)
+
+    override fun observeHasOpenAiKey(): Flow<Boolean> = openAiKey.map { it != null }
+
+    override suspend fun setOpenAiKey(key: String) {
+        openAiKey.value = key.trim()
+    }
+
+    override suspend fun clearOpenAiKey() {
+        openAiKey.value = null
+    }
+
+    override suspend fun testOpenAiKey(): AppResult<Unit> =
+        if (openAiKey.value == null) AppResult.Failure(AppError.NoOpenAiKey) else keyTestResult
+
+    override fun observeCollapsedSections(personaId: Long): Flow<Set<FeedSection>> =
+        collapsed.map { it[personaId].orEmpty() }
+
+    override suspend fun setSectionCollapsed(personaId: Long, section: FeedSection, collapsed: Boolean) =
+        this.collapsed.update { m ->
+            val now = m[personaId].orEmpty()
+            m + (personaId to if (collapsed) now + section else now - section)
+        }
 }
 
 /** Quota status the test sets directly. */
@@ -122,3 +151,19 @@ fun video(id: String, isShort: Boolean = false) = Video(
     description = "About $id",
     thumbnailUrl = null
 )
+
+/** A test video row as Room stores it. */
+fun videoEntity(id: String, channelId: String = "channel-1", publishedAt: Long = 0, durationSec: Long = 664) =
+    VideoEntity(
+        id,
+        "Video $id",
+        channelId,
+        "Fingerstyle Fred",
+        durationSec,
+        publishedAt,
+        84_000,
+        false,
+        "About $id",
+        null,
+        1_000
+    )

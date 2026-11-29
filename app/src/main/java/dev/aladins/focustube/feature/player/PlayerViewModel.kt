@@ -11,7 +11,9 @@ import dev.aladins.focustube.domain.repository.HistoryRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.VideoRepository
 import dev.aladins.focustube.domain.repository.WatchLaterRepository
+import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.MarkWatchedUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
 import javax.inject.Inject
 import kotlin.math.abs
@@ -47,6 +49,8 @@ class PlayerViewModel @Inject constructor(
     private val watchLater: WatchLaterRepository,
     private val history: HistoryRepository,
     private val markWatched: MarkWatchedUseCase,
+    private val markComplete: MarkCompleteUseCase,
+    private val undoComplete: UndoCompleteUseCase,
     @ApplicationScope private val appScope: CoroutineScope
 ) : ViewModel() {
     private val videoId: String = checkNotNull(savedStateHandle.get<String>(Route.Player.VIDEO_ID_KEY))
@@ -59,23 +63,25 @@ class PlayerViewModel @Inject constructor(
     private var lastSavedAt = -SAVE_EVERY_SECONDS
     private var savedAsWatched = false
 
-    private val savedIds =
-        personas.observeCurrent().filterNotNull().flatMapLatest { watchLater.observeIds(it.id) }
+    /** Watch later ids and completed ids of the current persona. */
+    private val marks =
+        personas.observeCurrent().filterNotNull().flatMapLatest {
+            combine(watchLater.observeIds(it.id), history.observeCompletedIds(it.id), ::Pair)
+        }
 
     val uiState: StateFlow<PlayerUiState> =
         combine(
             playback,
             videos.observe(videoId),
             personas.observeCurrent(),
-            savedIds.onStart {
-                emit(emptySet())
-            }
-        ) { state, video, persona, saved ->
+            marks.onStart { emit(emptySet<String>() to emptySet()) }
+        ) { state, video, persona, (saved, completed) ->
             state.copy(
                 video = video,
                 personaName = persona?.name,
                 isLoading = state.isLoading,
-                isInWatchLater = videoId in saved
+                isInWatchLater = videoId in saved,
+                isCompleted = videoId in completed
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PlayerUiState(videoId))
 
@@ -145,6 +151,14 @@ class PlayerViewModel @Inject constructor(
         val id = personaId ?: return
         val saved = uiState.value.isInWatchLater
         viewModelScope.launch { if (saved) watchLater.remove(id, videoId) else watchLater.add(id, videoId) }
+    }
+
+    /** Marks the video complete for this persona, or undoes that (watched stays watched). */
+    fun onToggleComplete() {
+        val id = personaId ?: return
+        val video = currentVideo() ?: return
+        val completed = uiState.value.isCompleted
+        appScope.launch { if (completed) undoComplete(id, videoId) else markComplete(id, video) }
     }
 
     /** In History once it has played ~10 s, or if it was already there. */

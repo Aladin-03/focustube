@@ -42,7 +42,6 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.feature.channels.components.ChannelRow
-import dev.aladins.focustube.feature.channels.components.PersonaChecklistSheet
 import kotlin.time.Clock
 
 /** Entry point for Add channel (09). */
@@ -61,15 +60,13 @@ fun AddChannelRoute(
         onSearch = viewModel::onSearch,
         onAdd = viewModel::onAdd,
         onOpenChannel = onOpenChannel,
-        onSave = viewModel::onSave,
-        onDismissSheet = viewModel::onDismissSheet,
         modifier = modifier
     )
 }
 
 /**
- * Add channel (09): search field (name, @handle or link), channel rows with Add / Added, and the
- * "Add [channel] to…" persona sheet. Stateless.
+ * Add channel (09): search field (name, @handle or link) and channel rows with Add / Added for the
+ * current persona. Stateless.
  */
 @Composable
 fun AddChannelScreen(
@@ -79,8 +76,6 @@ fun AddChannelScreen(
     onSearch: () -> Unit,
     onAdd: (Channel) -> Unit,
     onOpenChannel: (String) -> Unit,
-    onSave: (Set<Long>) -> Unit,
-    onDismissSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val spacing = FocusTubeTheme.spacing
@@ -148,7 +143,8 @@ fun AddChannelScreen(
                                 if (state.isAdded(channel)) {
                                     Tag(text = stringResource(R.string.add_channel_added), style = TagStyle.Watched)
                                 } else {
-                                    val description = stringResource(R.string.add_channel_add_named, channel.title)
+                                    val description =
+                                        stringResource(R.string.add_channel_add_named, channel.title, state.personaName)
                                     SecondaryButton(
                                         text = stringResource(R.string.action_add),
                                         onClick = { onAdd(channel) },
@@ -160,14 +156,5 @@ fun AddChannelScreen(
                     }
             }
         }
-    }
-    state.sheetChannel?.let { channel ->
-        PersonaChecklistSheet(
-            title = stringResource(R.string.add_channel_sheet_title, channel.title),
-            personas = state.personas,
-            initiallyTicked = state.sheetTicks(channel),
-            onSave = onSave,
-            onDismiss = onDismissSheet
-        )
     }
 }

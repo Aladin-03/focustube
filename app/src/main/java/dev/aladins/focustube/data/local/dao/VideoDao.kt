@@ -33,13 +33,16 @@ interface VideoDao {
     suspend fun deleteUnusedOlderThan(cutoff: Long): Int
 
     /**
-     * Ids of kept videos (Watch later, History, uploads of followed channels) whose details were
-     * fetched before [cutoff]: these are refreshed instead of dropped.
+     * Ids of kept videos whose details were fetched before [cutoff] and are worth refreshing:
+     * Watch later, History, and uploads of followed channels published since [uploadsSince]. The
+     * older back catalog is kept but not refreshed (titles and lengths don't change; only view
+     * counts drift).
      */
     @Query(
         "SELECT youtube_id FROM video WHERE fetched_at < :cutoff AND (" +
             "youtube_id IN (SELECT video_id FROM watch_later) OR youtube_id IN (SELECT video_id FROM history) " +
-            "OR youtube_id IN (SELECT cu.video_id FROM channel_upload cu JOIN persona_channel pc ON pc.channel_id = cu.channel_id))"
+            "OR youtube_id IN (SELECT cu.video_id FROM channel_upload cu " +
+            "JOIN persona_channel pc ON pc.channel_id = cu.channel_id WHERE cu.published_at >= :uploadsSince))"
     )
-    suspend fun keptIdsFetchedBefore(cutoff: Long): List<String>
+    suspend fun keptIdsFetchedBefore(cutoff: Long, uploadsSince: Long): List<String>
 }

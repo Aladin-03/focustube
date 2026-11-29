@@ -7,6 +7,7 @@ import dev.aladins.focustube.domain.usecase.CreatePersonaUseCase
 import dev.aladins.focustube.domain.usecase.UpdatePersonaUseCase
 import dev.aladins.focustube.domain.usecase.ValidatePersonaInputUseCase
 import dev.aladins.focustube.navigation.Route
+import dev.aladins.focustube.testing.ChannelTestRig
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeSettingsRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
@@ -35,7 +36,7 @@ class EditPersonaViewModelTest {
         repository = repo,
         validate = validate,
         createPersona = CreatePersonaUseCase(repo, validate, FakeSettingsRepository()),
-        updatePersona = UpdatePersonaUseCase(repo, validate),
+        updatePersona = UpdatePersonaUseCase(repo, validate, ChannelTestRig().sync(repo, FakeSettingsRepository())),
         archivePersona = ArchivePersonaUseCase(repo)
     )
 

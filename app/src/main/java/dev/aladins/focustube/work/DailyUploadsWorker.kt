@@ -14,13 +14,17 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.VideoRepository
 import dev.aladins.focustube.domain.usecase.CheckUploadsUseCase
+import dev.aladins.focustube.domain.usecase.SyncChannelFeedUseCase
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 /**
  * Once a day: checks channels followed by active personas for new uploads (skipping any checked
- * in the last 20 hours) and refreshes kept video details older than 30 days. Needs a network
+ * in the last 20 hours), scores the new uploads for personas with a goal and an OpenAI key, and
+ * refreshes kept video details older than 30 days. Needs a network
  * connection and a battery that isn't low. Stops quietly at the daily limit (tomorrow's run
  * continues) and retries later after a network error.
  */
@@ -29,12 +33,17 @@ class DailyUploadsWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val checkUploads: CheckUploadsUseCase,
-    private val videos: VideoRepository
+    private val videos: VideoRepository,
+    private val personas: PersonaRepository,
+    private val syncFeed: SyncChannelFeedUseCase
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val force = inputData.getBoolean(KEY_FORCE, false)
         return when (val result = checkUploads(personaId = null, force = force)) {
             is AppResult.Success -> {
+                // Score the new uploads for goal personas with a key (and load any missing back
+                // catalog). Failures here wait for the next run or the next time the feed opens.
+                personas.observeActive().first().forEach { syncFeed(it.id) }
                 videos.refreshStaleSavedVideos()
                 Result.success()
             }

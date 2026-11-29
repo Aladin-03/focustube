@@ -1,15 +1,25 @@
 package dev.aladins.focustube.testing
 
 import dev.aladins.focustube.data.local.dao.ChannelDao
+import dev.aladins.focustube.data.local.dao.RelevanceDao
 import dev.aladins.focustube.data.local.entity.ChannelEntity
 import dev.aladins.focustube.data.local.entity.ChannelRow
 import dev.aladins.focustube.data.local.entity.ChannelSearchEntity
 import dev.aladins.focustube.data.local.entity.ChannelUploadEntity
+import dev.aladins.focustube.data.local.entity.FeedCandidateRow
 import dev.aladins.focustube.data.local.entity.PersonaChannelEntity
 import dev.aladins.focustube.data.local.entity.VideoEntity
+import dev.aladins.focustube.data.local.entity.VideoRelevanceEntity
+import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
 import dev.aladins.focustube.data.repository.DefaultChannelRepository
+import dev.aladins.focustube.data.repository.DefaultRelevanceRepository
+import dev.aladins.focustube.domain.repository.PersonaRepository
+import dev.aladins.focustube.domain.repository.SettingsRepository
+import dev.aladins.focustube.domain.usecase.SyncChannelFeedUseCase
 import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -47,29 +57,53 @@ class FakeChannelDao(
         }.mapNotNull { c[it.channelId] }.sortedBy { it.title.lowercase() }.map { ChannelRow(it, latest(it.youtubeId)) }
     }
 
-    override fun observeFollowers(channelId: String): Flow<List<Long>> = follows.map { f ->
-        f.filter {
-            it.channelId ==
-                channelId
-        }.map { it.personaId }
+    override fun observeFollowedIds(personaId: Long): Flow<List<String>> = follows.map { f ->
+        f.filter { it.personaId == personaId }.map { it.channelId }
     }
 
-    override fun observeAllFollows(): Flow<List<PersonaChannelEntity>> = follows
+    override fun observeIsFollowed(personaId: Long, channelId: String): Flow<Boolean> = follows.map { f ->
+        f.any { it.personaId == personaId && it.channelId == channelId }
+    }
 
     override suspend fun getFollow(personaId: Long, channelId: String) =
         follows.value.firstOrNull { it.personaId == personaId && it.channelId == channelId }
 
-    override suspend fun followers(channelId: String) = follows.value.filter {
+    /** Test helper: ids of personas that have [channelId]. */
+    fun followers(channelId: String) = follows.value.filter {
         it.channelId == channelId
     }.map { it.personaId }
 
-    override fun observeFeed(personaId: Long, since: Long): Flow<List<VideoEntity>> =
-        combine(follows, uploads, videos.rows) { f, u, v ->
-            val mine = f.filter { it.personaId == personaId }.map { it.channelId }.toSet()
-            u.filter {
-                it.channelId in mine && it.publishedAt >= since
-            }.sortedByDescending { it.publishedAt }.mapNotNull { v[it.videoId] }
+    /** Relevance rows by (persona, video), shared with [FakeRelevanceDao]. */
+    val relevance = MutableStateFlow<Map<Pair<Long, String>, VideoRelevanceEntity>>(emptyMap())
+
+    /** Uploads of the persona's channels, newest first, with their video rows. */
+    fun personaUploads(personaId: Long): List<Pair<ChannelUploadEntity, VideoEntity>> {
+        val mine = follows.value.filter { it.personaId == personaId }.map { it.channelId }.toSet()
+        return uploads.value.filter { it.channelId in mine }.sortedByDescending { it.publishedAt }
+            .mapNotNull { u -> videos.rows.value[u.videoId]?.let { u to it } }
+    }
+
+    override fun observeFeedCandidates(personaId: Long, since: Long, minScore: Int): Flow<List<FeedCandidateRow>> =
+        combine(follows, uploads, videos.rows, relevance) { _, _, _, r ->
+            personaUploads(personaId).mapNotNull { (u, v) ->
+                val score = r[personaId to v.youtubeId]
+                if (u.publishedAt >= since || (score != null && score.score >= minScore)) {
+                    FeedCandidateRow(v, score?.score, score?.level, score?.goalHash)
+                } else {
+                    null
+                }
+            }
         }
+
+    override suspend fun withoutBackCatalog(personaId: Long): List<String> = follows.value
+        .filter { it.personaId == personaId }
+        .mapNotNull { channels.value[it.channelId] }
+        .filter { it.backCatalogAt == null }
+        .map { it.youtubeId }
+
+    override suspend fun setBackCatalogAt(id: String, at: Long) = channels.update { m ->
+        m[id]?.let { m + (id to it.copy(backCatalogAt = at)) } ?: m
+    }
 
     override fun observeUploads(channelId: String): Flow<List<VideoEntity>> = combine(uploads, videos.rows) { u, v ->
         u.filter { it.channelId == channelId }.sortedByDescending { it.publishedAt }.mapNotNull { v[it.videoId] }
@@ -187,23 +221,58 @@ class FakeChannelDao(
     }
 }
 
-/** The real channel repository on in-memory DAOs and [api]. */
+/**
+ * The real channel and relevance repositories on in-memory DAOs, [api] for YouTube and [openAi]
+ * for OpenAI (with a saved key unless [openAiKey] is null).
+ */
 class ChannelTestRig(
     val api: FakeYouTubeApi = FakeYouTubeApi(),
     clock: Clock = Clock.System,
-    activePersonas: () -> Set<Long> = { setOf(1L, 2L) }
+    activePersonas: () -> Set<Long> = { setOf(1L, 2L) },
+    val openAi: FakeOpenAiApi = FakeOpenAiApi(FakeOpenAiApi.scoreByKeywords()),
+    openAiKey: String? = "test-openai-key"
 ) {
+    private val json = Json { ignoreUnknownKeys = true }
     val videoDao = FakeVideoDao()
     val dao = FakeChannelDao(videoDao, activePersonas)
+    val relevanceDao = FakeRelevanceDao(dao)
+    val store = FakeSettingsStore(openAiKey)
     val repository =
         DefaultChannelRepository(
             dao = dao,
             videoDao = videoDao,
-            youTube = YouTubeDataSource(api, Json { ignoreUnknownKeys = true }),
+            youTube = YouTubeDataSource(api, json),
             transaction = DirectTransactionRunner,
             clock = clock
         )
+    val relevance = DefaultRelevanceRepository(relevanceDao, OpenAiDataSource(openAi, store, json), clock)
+
+    /** The feed sync over this rig's repositories; background runs go to [scope]. */
+    fun sync(
+        personas: PersonaRepository,
+        settings: SettingsRepository,
+        scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined)
+    ) = SyncChannelFeedUseCase(repository, relevance, personas, settings, scope)
 }
 
 /** A ChannelRepository for tests that don't care about channels. */
 fun fakeChannelRepository() = ChannelTestRig().repository
+
+/** In-memory RelevanceDao over [channels] (follows, uploads, videos and the relevance rows). */
+class FakeRelevanceDao(private val channels: FakeChannelDao) : RelevanceDao {
+    override fun observe(personaId: Long): Flow<List<VideoRelevanceEntity>> =
+        channels.relevance.map { m -> m.values.filter { it.personaId == personaId } }
+
+    private fun pending(personaId: Long, goalHash: String) = channels.personaUploads(personaId).map { it.second }
+        .filter { channels.relevance.value[personaId to it.youtubeId]?.goalHash != goalHash }
+
+    override suspend fun unscored(personaId: Long, goalHash: String, limit: Int): List<VideoEntity> =
+        pending(personaId, goalHash).take(limit)
+
+    override suspend fun countUnscored(personaId: Long, goalHash: String): Int = pending(personaId, goalHash).size
+
+    override suspend fun upsert(rows: List<VideoRelevanceEntity>) =
+        channels.relevance.update { m -> m + rows.associateBy { it.personaId to it.videoId } }
+
+    override suspend fun deleteOrphans(): Int = 0
+}

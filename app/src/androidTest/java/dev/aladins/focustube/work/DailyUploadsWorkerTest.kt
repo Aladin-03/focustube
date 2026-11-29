@@ -18,6 +18,8 @@ import dev.aladins.focustube.domain.model.ChannelQuery
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.ChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
+import dev.aladins.focustube.testing.FakeOpenAiApi
+import dev.aladins.focustube.testing.FakeSettingsStore
 import dev.aladins.focustube.testing.FakeYouTubeApi
 import java.io.IOException
 import javax.inject.Inject
@@ -43,6 +45,10 @@ class DailyUploadsWorkerTest {
 
     @Inject lateinit var channels: ChannelRepository
 
+    @Inject lateinit var openAi: FakeOpenAiApi
+
+    @Inject lateinit var store: FakeSettingsStore
+
     @Inject lateinit var api: FakeYouTubeApi
 
     @Inject lateinit var quota: QuotaTracker
@@ -56,7 +62,8 @@ class DailyUploadsWorkerTest {
             hiltRule.inject()
             personaId = personas.create("Guitar", "Learn", listOf(Region("US")))
             channels.find(ChannelQuery.Handle("fred"))
-            channels.setFollowers("UC_fred", setOf(personaId))
+            channels.follow(personaId, "UC_fred")
+            channels.loadBackCatalog("UC_fred")
         }
     }
 
@@ -74,7 +81,10 @@ class DailyUploadsWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), worker(force = true).doWork())
         assertEquals(calls + 1, api.playlistCalls)
-        assertEquals("fred-new-1", channels.observeFeed(personaId, Clock.System.now() - 30.days).first().first().id)
+        assertEquals(
+            "fred-new-1",
+            channels.observeFeedCandidates(personaId, null, Clock.System.now() - 30.days, 101).first().first().video.id
+        )
     }
 
     @Test
@@ -104,5 +114,19 @@ class DailyUploadsWorkerTest {
         assertEquals(NetworkType.CONNECTED, infos.single().constraints.requiredNetworkType)
         assertTrue(infos.single().constraints.requiresBatteryNotLow())
         assertTrue(infos.single().periodicityInfo!!.repeatIntervalMillis >= 24 * 60 * 60 * 1000L)
+    }
+
+    @Test
+    fun scoresNewUploadsForAGoalPersonaWithAKey_onlyTheNewOnes() = runBlocking {
+        personas.update(personaId, "Guitar", "Learn with Fred")
+        store.setOpenAiKey("test-openai-key")
+        assertEquals(ListenableWorker.Result.success(), worker(force = true).doWork())
+        assertEquals(1, openAi.scoringCalls) // the 12 saved uploads, one batch
+
+        api.addUpload("fred", "fred-new-2")
+        assertEquals(ListenableWorker.Result.success(), worker(force = true).doWork())
+        assertEquals(2, openAi.scoringCalls)
+        assertEquals(1, openAi.chatRequests.last().messages.last().content.lines().count { it.startsWith("1. ") })
+        assertEquals(false, openAi.chatRequests.last().messages.last().content.contains("2. "))
     }
 }

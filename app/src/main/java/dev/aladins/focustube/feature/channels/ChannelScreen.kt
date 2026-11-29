@@ -15,8 +15,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,8 +47,9 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.META_SEPARATOR
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.errorText
-import dev.aladins.focustube.feature.channels.components.PersonaChecklistSheet
+import dev.aladins.focustube.domain.model.Video
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Entry point for a channel page (10). */
 @Composable
@@ -56,40 +62,65 @@ fun ChannelRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ChannelScreen(
         state = state,
-        onBack = onBack,
-        onOpenVideo = onOpenVideo,
-        onSort = viewModel::onSort,
-        onLoadMore = viewModel::onLoadMore,
-        onEdit = viewModel::onEdit,
-        onDismissEdit = viewModel::onDismissEdit,
-        onSaveFollowers = viewModel::onSaveFollowers,
-        onToggleWatchLater = viewModel::onToggleWatchLater,
+        actions =
+            ChannelActions(
+                onBack = onBack,
+                onOpenVideo = onOpenVideo,
+                onSort = viewModel::onSort,
+                onLoadMore = viewModel::onLoadMore,
+                onFollow = viewModel::onFollow,
+                onUnfollow = viewModel::onUnfollow,
+                onUndo = viewModel::onUndo,
+                onUndoDismissed = viewModel::onUndoDismissed,
+                onToggleWatchLater = viewModel::onToggleWatchLater,
+                onToggleComplete = viewModel::onToggleComplete
+            ),
         modifier = modifier
     )
 }
 
+/** Everything the channel page can ask for. */
+data class ChannelActions(
+    val onBack: () -> Unit,
+    val onOpenVideo: (String) -> Unit,
+    val onSort: (UploadSort) -> Unit,
+    val onLoadMore: () -> Unit,
+    val onFollow: () -> Unit,
+    val onUnfollow: () -> Unit,
+    val onUndo: () -> Unit,
+    val onUndoDismissed: () -> Unit,
+    val onToggleWatchLater: (String) -> Unit,
+    val onToggleComplete: (Video) -> Unit
+)
+
 /**
- * Channel page (10): avatar, name, subscribers and videos, "In: Guitar, General · Edit", sort
- * chips Newest / Popular (room left for "Best for your goal" later), uploads, More uploads.
+ * Channel page (10): avatar, name, subscribers and videos, "Remove from [persona]" (with Undo) or
+ * "Add to [persona]", sort chips Newest / Popular / Best for your goal (goal persona with a key
+ * that follows the channel; rows then show levels), uploads, More uploads.
  */
 @Composable
-fun ChannelScreen(
-    state: ChannelUiState,
-    onBack: () -> Unit,
-    onOpenVideo: (String) -> Unit,
-    onSort: (UploadSort) -> Unit,
-    onLoadMore: () -> Unit,
-    onEdit: () -> Unit,
-    onDismissEdit: () -> Unit,
-    onSaveFollowers: (Set<Long>) -> Unit,
-    onToggleWatchLater: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun ChannelScreen(state: ChannelUiState, actions: ChannelActions, modifier: Modifier = Modifier) {
+    val now = remember(state.uploads) { Clock.System.now() }
+    val snackbar = remember { SnackbarHostState() }
+    val undoLabel = stringResource(R.string.action_undo)
+    val removedText = stringResource(R.string.channels_removed, state.personaName)
+    LaunchedEffect(state.undo) {
+        state.undo ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(removedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) actions.onUndo() else actions.onUndoDismissed()
+    }
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        ChannelContent(state, actions, now)
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: Instant) {
     val spacing = FocusTubeTheme.spacing
     val channel = state.channel
-    val now = remember(state.uploads) { Clock.System.now() }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        FtTopBar(title = channel?.title.orEmpty(), onBack = onBack)
+    Column(Modifier.fillMaxSize()) {
+        FtTopBar(title = channel?.title.orEmpty(), onBack = actions.onBack)
         val error = state.error
         when {
             channel == null && state.isLoading ->
@@ -123,27 +154,18 @@ fun ChannelScreen(
                                     )
                                 }
                             }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(top = spacing.sm)
-                            ) {
-                                Text(
-                                    text =
-                                        if (state.followers.isEmpty()) {
-                                            stringResource(R.string.channel_in_none)
-                                        } else {
-                                            stringResource(
-                                                R.string.channel_in,
-                                                state.followers.joinToString(", ") {
-                                                    it.name
-                                                }
-                                            )
-                                        },
-                                    style = FocusTubeTheme.typography.body,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                FtTextButton(text = stringResource(R.string.action_edit), onClick = onEdit)
+                            Box(Modifier.padding(top = spacing.sm)) {
+                                if (state.isFollowed) {
+                                    FtTextButton(
+                                        text = stringResource(R.string.channel_remove_from, state.personaName),
+                                        onClick = actions.onUnfollow
+                                    )
+                                } else {
+                                    SecondaryButton(
+                                        text = stringResource(R.string.channel_add_to, state.personaName),
+                                        onClick = actions.onFollow
+                                    )
+                                }
                             }
                             if (state.isLimitReached) {
                                 LimitBanner(
@@ -157,11 +179,18 @@ fun ChannelScreen(
                                 modifier = Modifier.padding(vertical = spacing.sm)
                             ) {
                                 FtFilterChip(stringResource(R.string.sort_newest), state.sort == UploadSort.Newest, {
-                                    onSort(UploadSort.Newest)
+                                    actions.onSort(UploadSort.Newest)
                                 })
                                 FtFilterChip(stringResource(R.string.sort_popular), state.sort == UploadSort.Popular, {
-                                    onSort(UploadSort.Popular)
+                                    actions.onSort(UploadSort.Popular)
                                 })
+                                if (state.canSortByGoal) {
+                                    FtFilterChip(
+                                        stringResource(R.string.sort_best),
+                                        state.sort == UploadSort.BestForGoal,
+                                        { actions.onSort(UploadSort.BestForGoal) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -170,8 +199,10 @@ fun ChannelScreen(
                             video = video,
                             marks = state.marks,
                             now = now,
-                            onOpen = { onOpenVideo(video.id) },
-                            onToggleWatchLater = { onToggleWatchLater(video.id) }
+                            onOpen = { actions.onOpenVideo(video.id) },
+                            onToggleWatchLater = { actions.onToggleWatchLater(video.id) },
+                            onToggleComplete = { actions.onToggleComplete(video) },
+                            level = state.relevance[video.id]?.level?.takeIf { state.sort == UploadSort.BestForGoal }
                         )
                     }
                     if (channel.hasMoreUploads) {
@@ -182,7 +213,7 @@ fun ChannelScreen(
                                 } else {
                                     SecondaryButton(
                                         text = stringResource(R.string.action_more_uploads),
-                                        onClick = onLoadMore,
+                                        onClick = actions.onLoadMore,
                                         enabled = state.canLoadMore
                                     )
                                 }
@@ -191,15 +222,6 @@ fun ChannelScreen(
                     }
                 }
         }
-    }
-    if (state.isEditing && channel != null) {
-        PersonaChecklistSheet(
-            title = stringResource(R.string.channel_sheet_title, channel.title),
-            personas = state.personas,
-            initiallyTicked = state.followerIds,
-            onSave = onSaveFollowers,
-            onDismiss = onDismissEdit
-        )
     }
 }
 

@@ -17,9 +17,15 @@ fun SettingsRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsScreen(
         state = state,
-        onBack = onBack,
-        onDefaultRegionsApply = viewModel::onDefaultRegionsApply,
-        onOpenArchived = onOpenArchived,
+        actions =
+            SettingsActions(
+                onBack = onBack,
+                onDefaultRegionsApply = viewModel::onDefaultRegionsApply,
+                onOpenArchived = onOpenArchived,
+                onSaveOpenAiKey = viewModel::onSaveOpenAiKey,
+                onTestOpenAiKey = viewModel::onTestOpenAiKey,
+                onRemoveOpenAiKey = viewModel::onRemoveOpenAiKey
+            ),
         modifier = modifier
     )
 }

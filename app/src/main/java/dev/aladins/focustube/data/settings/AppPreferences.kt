@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -37,7 +38,20 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         dataStore.edit { it[LIBRARY_REFRESHED_AT] = epochMillis }
     }
 
+    /** Keys of the Channels feed sections the persona collapsed. */
+    fun collapsedSections(personaId: Long): Flow<Set<String>> =
+        dataStore.data.map { it[collapsedKey(personaId)].orEmpty() }
+
+    suspend fun setSectionCollapsed(personaId: Long, key: String, collapsed: Boolean) {
+        dataStore.edit { prefs ->
+            val now = prefs[collapsedKey(personaId)].orEmpty()
+            prefs[collapsedKey(personaId)] = if (collapsed) now + key else now - key
+        }
+    }
+
     private companion object {
+        fun collapsedKey(personaId: Long) = stringSetPreferencesKey("collapsed_sections_$personaId")
+
         val CURRENT_PERSONA_ID = longPreferencesKey("current_persona_id")
         val DEFAULT_REGIONS = stringPreferencesKey("default_regions")
         val LIBRARY_REFRESHED_AT = longPreferencesKey("library_refreshed_at")

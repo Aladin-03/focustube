@@ -5,7 +5,9 @@ import app.cash.turbine.test
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.WatchProgress
+import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.MarkWatchedUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
 import dev.aladins.focustube.testing.FakeHistoryRepository
 import dev.aladins.focustube.testing.FakePersonaRepository
@@ -47,6 +49,8 @@ class PlayerViewModelTest {
         watchLater,
         history,
         MarkWatchedUseCase(history, clock),
+        MarkCompleteUseCase(history, clock),
+        UndoCompleteUseCase(history),
         CoroutineScope(UnconfinedTestDispatcher())
     )
 
@@ -179,5 +183,27 @@ class PlayerViewModelTest {
             assertFalse(expectMostRecentItem().isInWatchLater)
         }
         assertTrue(watchLater.observeIds(1).first().isEmpty())
+    }
+
+    @Test
+    fun completeToggleMarksAndUndoes_withoutTouchingWatched() = runTest {
+        val vm = viewModel(FakeVideoRepository(mapOf("v1" to longVideo)), "v1")
+        vm.uiState.test {
+            awaitItem()
+            vm.onToggleComplete()
+            assertTrue(expectMostRecentItem().isCompleted)
+            assertEquals(0L, history.getProgress(1, "v1")?.positionSeconds) // in History at 0:00
+            vm.onToggleComplete()
+            assertFalse(expectMostRecentItem().isCompleted)
+            assertNull(history.getProgress(1, "v1")) // never played: gone from History
+
+            vm.play(0f, 340f) // past half: watched
+            vm.onToggleComplete()
+            assertTrue(expectMostRecentItem().isCompleted)
+            vm.onToggleComplete()
+            assertFalse(expectMostRecentItem().isCompleted)
+            assertTrue(history.getProgress(1, "v1")!!.isWatched)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

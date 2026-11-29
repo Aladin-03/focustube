@@ -58,6 +58,7 @@ data class LibraryActions(
     val onOpenVideo: (String) -> Unit,
     val onRemoveFromWatchLater: (WatchLaterItem) -> Unit,
     val onRemoveFromHistory: (HistoryEntry) -> Unit,
+    val onUndoComplete: (HistoryEntry) -> Unit,
     val onUndo: () -> Unit,
     val onUndoDismissed: () -> Unit,
     val onClearHistory: () -> Unit
@@ -206,16 +207,33 @@ private fun HistoryList(state: LibraryUiState, actions: LibraryActions, onClear:
                     onRemove = { actions.onRemoveFromHistory(entry) },
                     modifier = Modifier.animateItem()
                 ) {
-                    LibraryRow(entry.video, entry.progress, now, onClick = { actions.onOpenVideo(entry.video.id) })
+                    LibraryRow(
+                        entry.video,
+                        entry.progress,
+                        now,
+                        onClick = { actions.onOpenVideo(entry.video.id) },
+                        isCompleted = entry.isCompleted,
+                        onUndoComplete = { actions.onUndoComplete(entry) }
+                    )
                 }
             }
         }
     }
 }
 
-/** A library video: progress bar, and a "Watched" tag or a "Stopped at 6:50" note. */
+/**
+ * A library video: progress bar, and a "Watched" tag or a "Stopped at 6:50" note. In History a
+ * completed video also gets a "Completed" tag and an "Undo complete" action.
+ */
 @Composable
-private fun LibraryRow(video: Video, progress: WatchProgress?, now: Instant, onClick: () -> Unit) {
+private fun LibraryRow(
+    video: Video,
+    progress: WatchProgress?,
+    now: Instant,
+    onClick: () -> Unit,
+    isCompleted: Boolean = false,
+    onUndoComplete: () -> Unit = {}
+) {
     VideoRow(
         title = video.title,
         meta = videoMetaText(video, now),
@@ -224,6 +242,7 @@ private fun LibraryRow(video: Video, progress: WatchProgress?, now: Instant, onC
         progress = progress?.fraction,
         onClick = onClick,
         tags = {
+            if (isCompleted) Tag(text = stringResource(R.string.tag_completed), style = TagStyle.Completed)
             when {
                 progress == null -> Unit
 
@@ -235,6 +254,12 @@ private fun LibraryRow(video: Video, progress: WatchProgress?, now: Instant, onC
                         style = FocusTubeTheme.typography.meta,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+            }
+            if (isCompleted) {
+                FtTextButton(
+                    text = stringResource(R.string.action_undo_complete),
+                    onClick = onUndoComplete
+                )
             }
         }
     )

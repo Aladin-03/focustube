@@ -161,4 +161,75 @@ class MigrationTest {
             context.deleteDatabase(dbName)
         }
     }
+
+    /**
+     * The M5 -> M5.1 upgrade: two personas sharing a channel, their uploads, Watch later and
+     * History all survive; the new columns start empty and nothing is scored yet.
+     */
+    @Test
+    fun version4To5KeepsEverything_andAddsCompletedBackCatalogAndRelevance() = runTest {
+        helper.createDatabase(dbName, 4).apply {
+            execSQL(
+                "INSERT INTO persona (id, name, goal, regions, created_at, archived_at) VALUES " +
+                    "(1, 'Guitar', 'Learn', 'US', 100, NULL), (2, 'General', NULL, 'US', 200, NULL)"
+            )
+            execSQL(
+                "INSERT INTO video (youtube_id, title, channel_id, channel_title, duration_sec, published_at, " +
+                    "view_count, is_short, description, thumbnail_url, fetched_at) VALUES " +
+                    "('v1', 'Video', 'c1', 'Fred', 664, 0, 10, 0, '', NULL, 5), " +
+                    "('v2', 'Other', 'c2', 'Ana', 300, 0, 10, 0, '', NULL, 5)"
+            )
+            execSQL(
+                "INSERT INTO channel (youtube_id, title, handle, avatar_url, subscriber_count, video_count, " +
+                    "uploads_playlist_id, uploads_next_token, last_checked_at, fetched_at) VALUES " +
+                    "('c1', 'Fred', '@fred', NULL, 1000, 2, 'UU1', 'tok', 9, 5), " +
+                    "('c2', 'Ana', NULL, NULL, NULL, NULL, 'UU2', NULL, NULL, 5)"
+            )
+            execSQL(
+                "INSERT INTO persona_channel (persona_id, channel_id, added_at) VALUES (1, 'c1', 6), (2, 'c1', 7), (2, 'c2', 8)"
+            )
+            execSQL(
+                "INSERT INTO channel_upload (channel_id, video_id, published_at) VALUES ('c1', 'v1', 0), ('c2', 'v2', 0)"
+            )
+            execSQL("INSERT INTO channel_search (query_normalized, channel_ids, created_at) VALUES ('fred', 'c1', 5)")
+            execSQL("INSERT INTO watch_later (persona_id, video_id, added_at) VALUES (1, 'v1', 7), (2, 'v2', 8)")
+            execSQL(
+                "INSERT INTO history (persona_id, video_id, last_watched_at, position_sec, duration_sec, is_watched, " +
+                    "watched_at) VALUES (1, 'v1', 8, 400, 664, 1, 8), (2, 'v2', 9, 20, 300, 0, NULL)"
+            )
+            execSQL("INSERT INTO quota_log (pacific_date, units_used) VALUES ('2026-11-28', 13)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 5, true).apply {
+            query("SELECT COUNT(*) FROM video_relevance").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
+            }
+            close()
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.databaseBuilder(context, FocusTubeDatabase::class.java, dbName).build()
+        try {
+            val personas = database.personaDao().observeActive().first()
+            assertEquals(listOf("Guitar", "General"), personas.map { it.name })
+            val channels = database.channelDao()
+            assertEquals(listOf("c1"), channels.followedIds(1))
+            assertEquals(setOf("c1", "c2"), channels.followedIds(2).toSet())
+            assertEquals(setOf("v1"), channels.uploadIds("c1").toSet())
+            val fred = channels.get("c1")
+            assertEquals("tok", fred?.uploadsNextToken)
+            assertEquals(9L, fred?.lastCheckedAt)
+            assertEquals(null, fred?.backCatalogAt)
+            assertEquals(listOf("v1"), database.watchLaterDao().observeIds(1).first())
+            assertEquals(listOf("v2"), database.watchLaterDao().observeIds(2).first())
+            val watched = database.historyDao().get(1, "v1")
+            assertEquals(true, watched?.isWatched)
+            assertEquals(null, watched?.completedAt)
+            assertEquals(20L, database.historyDao().get(2, "v2")?.positionSec)
+            assertEquals(13L, database.quotaDao().unitsBlocking("2026-11-28"))
+        } finally {
+            database.close()
+            context.deleteDatabase(dbName)
+        }
+    }
 }

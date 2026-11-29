@@ -8,16 +8,21 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.domain.model.ChannelQuery
-import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.repository.ChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.QuotaRepository
+import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -26,36 +31,31 @@ import kotlinx.coroutines.launch
 /** Everything Add channel (09) shows. */
 data class AddChannelUiState(
     val results: List<Channel> = emptyList(),
-    /** Channel id -> ids of personas following it. */
-    val followers: Map<String, Set<Long>> = emptyMap(),
-    val currentPersonaId: Long? = null,
-    val personas: List<Persona> = emptyList(),
+    /** Ids of channels the current persona already has. */
+    val followedIds: Set<String> = emptySet(),
+    val personaName: String = "",
     val isSearching: Boolean = false,
     val hasSearched: Boolean = false,
     val error: AppError? = null,
-    val quota: QuotaStatus? = null,
-    /** The channel whose "Add to…" sheet is open. */
-    val sheetChannel: Channel? = null
+    val quota: QuotaStatus? = null
 ) {
-    /** "Added": the current persona already follows it. */
-    fun isAdded(channel: Channel): Boolean =
-        currentPersonaId != null && currentPersonaId in followers[channel.id].orEmpty()
-
-    /** The sheet starts with the channel's followers plus the current persona ticked. */
-    fun sheetTicks(channel: Channel): Set<Long> = followers[channel.id].orEmpty() + listOfNotNull(currentPersonaId)
+    /** "Added": the current persona already has it. */
+    fun isAdded(channel: Channel): Boolean = channel.id in followedIds
 
     val isLimitReached: Boolean get() = quota?.isExhausted == true || error == AppError.QuotaExceeded
 }
 
 /**
  * Add channel (09): a link or @handle is looked up for 1 unit; words are searched (101 units,
- * remembered for 30 days). "Add" opens a persona checklist; saving sets who follows the channel
- * and, the first time, saves its first uploads (2 units).
+ * remembered for 30 days). "Add" adds the channel to the current persona only and, if nobody had
+ * it yet, saves its first uploads (2 units).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AddChannelViewModel @Inject constructor(
     private val channels: ChannelRepository,
-    personas: PersonaRepository,
+    private val personas: PersonaRepository,
+    private val followChannel: FollowChannelUseCase,
     quota: QuotaRepository
 ) : ViewModel() {
     /** The search field's text. */
@@ -63,15 +63,15 @@ class AddChannelViewModel @Inject constructor(
 
     private val local = MutableStateFlow(AddChannelUiState())
 
+    private val current = personas.observeCurrent().filterNotNull()
+
     val uiState: StateFlow<AddChannelUiState> =
         combine(
             local,
-            channels.observeAllFollowers(),
-            personas.observeActive(),
-            personas.observeCurrent(),
+            current.flatMapLatest { persona -> channels.observeFollowedIds(persona.id).map { persona.name to it } },
             quota.observeToday().onStart<QuotaStatus?> { emit(null) }
-        ) { l, followers, active, current, q ->
-            l.copy(followers = followers, personas = active, currentPersonaId = current?.id, quota = q)
+        ) { l, (name, followed), q ->
+            l.copy(followedIds = followed, personaName = name, quota = q)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AddChannelUiState())
 
     fun onSearch() {
@@ -90,16 +90,11 @@ class AddChannelViewModel @Inject constructor(
         }
     }
 
-    fun onAdd(channel: Channel) = local.update { it.copy(sheetChannel = channel) }
-
-    fun onDismissSheet() = local.update { it.copy(sheetChannel = null) }
-
-    /** Makes exactly [personaIds] follow the sheet's channel. */
-    fun onSave(personaIds: Set<Long>) {
-        val channel = local.value.sheetChannel ?: return
-        local.update { it.copy(sheetChannel = null) }
+    /** Adds [channel] to the current persona. */
+    fun onAdd(channel: Channel) {
         viewModelScope.launch {
-            val result = channels.setFollowers(channel.id, personaIds)
+            val persona = current.first()
+            val result = followChannel(persona.id, channel.id)
             local.update { it.copy(error = (result as? AppResult.Failure)?.error) }
         }
     }

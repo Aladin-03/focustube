@@ -7,6 +7,7 @@ import dev.aladins.focustube.data.local.dao.ChannelDao
 import dev.aladins.focustube.data.local.dao.HistoryDao
 import dev.aladins.focustube.data.local.dao.PersonaDao
 import dev.aladins.focustube.data.local.dao.QuotaDao
+import dev.aladins.focustube.data.local.dao.RelevanceDao
 import dev.aladins.focustube.data.local.dao.SearchDao
 import dev.aladins.focustube.data.local.dao.VideoDao
 import dev.aladins.focustube.data.local.dao.WatchLaterDao
@@ -20,6 +21,7 @@ import dev.aladins.focustube.data.local.entity.QuotaLogEntity
 import dev.aladins.focustube.data.local.entity.SearchCacheEntity
 import dev.aladins.focustube.data.local.entity.SearchResultEntity
 import dev.aladins.focustube.data.local.entity.VideoEntity
+import dev.aladins.focustube.data.local.entity.VideoRelevanceEntity
 import dev.aladins.focustube.data.local.entity.WatchLaterEntity
 
 /**
@@ -41,9 +43,10 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         ChannelEntity::class,
         PersonaChannelEntity::class,
         ChannelUploadEntity::class,
-        ChannelSearchEntity::class
+        ChannelSearchEntity::class,
+        VideoRelevanceEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         // v2 (Milestone 3): video, search_cache, search_result, quota_log.
@@ -51,7 +54,9 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         // v3 (Milestone 4): watch_later, history.
         AutoMigration(from = 2, to = 3),
         // v4 (Milestone 5): channel, persona_channel, channel_upload, channel_search.
-        AutoMigration(from = 3, to = 4)
+        AutoMigration(from = 3, to = 4),
+        // v5 (Milestone 5.1): history.completed_at, channel.back_catalog_at, video_relevance.
+        AutoMigration(from = 4, to = 5)
     ]
 )
 abstract class FocusTubeDatabase : RoomDatabase() {
@@ -68,6 +73,8 @@ abstract class FocusTubeDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
 
     abstract fun channelDao(): ChannelDao
+
+    abstract fun relevanceDao(): RelevanceDao
 
     companion object {
         const val NAME = "focustube.db"

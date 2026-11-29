@@ -39,6 +39,34 @@ fun errorText(error: AppError): ErrorText = when (error) {
             FocusTubeIcons.Info
         )
 
+    AppError.NoOpenAiKey ->
+        ErrorText(
+            stringResource(R.string.error_no_openai_key_title),
+            stringResource(R.string.error_no_openai_key_message),
+            FocusTubeIcons.Info
+        )
+
+    AppError.OpenAiKeyRejected ->
+        ErrorText(
+            stringResource(R.string.error_openai_key_rejected_title),
+            stringResource(R.string.error_openai_key_rejected_message),
+            FocusTubeIcons.Info
+        )
+
+    AppError.OpenAiBusy ->
+        ErrorText(
+            stringResource(R.string.error_openai_busy_title),
+            stringResource(R.string.error_openai_busy_message),
+            FocusTubeIcons.Clock
+        )
+
+    AppError.OpenAiBadResponse ->
+        ErrorText(
+            stringResource(R.string.error_openai_bad_response_title),
+            stringResource(R.string.error_openai_bad_response_message),
+            FocusTubeIcons.Info
+        )
+
     AppError.NotFound -> ErrorText(
         stringResource(R.string.error_not_found_title),
         stringResource(R.string.error_not_found_message),

@@ -1,5 +1,6 @@
 package dev.aladins.focustube.navigation
 
+import dev.aladins.focustube.testing.ChannelTestRig
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeSearchRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
@@ -18,14 +19,19 @@ class AppViewModelTest {
     fun noPersonaNeedsWelcome() {
         assertEquals(
             AppUiState.NeedsWelcome,
-            AppViewModel(FakePersonaRepository(), FakeSearchRepository(), fakeChannelRepository()).uiState.value
+            AppViewModel(
+                FakePersonaRepository(),
+                FakeSearchRepository(),
+                fakeChannelRepository(),
+                ChannelTestRig().relevance
+            ).uiState.value
         )
     }
 
     @Test
     fun readyWithCurrentPersona_andFollowsSwitches() = runTest {
         val repo = FakePersonaRepository(listOf(persona(1, "Guitar"), persona(2, "General")), currentId = 2)
-        val vm = AppViewModel(repo, FakeSearchRepository(), fakeChannelRepository())
+        val vm = AppViewModel(repo, FakeSearchRepository(), fakeChannelRepository(), ChannelTestRig().relevance)
         assertEquals("General", (vm.uiState.value as AppUiState.Ready).persona.name)
         repo.setCurrent(1)
         assertEquals("Guitar", (vm.uiState.value as AppUiState.Ready).persona.name)

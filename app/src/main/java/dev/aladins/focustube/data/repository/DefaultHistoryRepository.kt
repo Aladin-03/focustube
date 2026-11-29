@@ -1,6 +1,7 @@
 package dev.aladins.focustube.data.repository
 
 import dev.aladins.focustube.data.local.dao.HistoryDao
+import dev.aladins.focustube.data.local.database.TransactionRunner
 import dev.aladins.focustube.data.local.entity.HistoryEntity
 import dev.aladins.focustube.data.mapper.toDomain
 import dev.aladins.focustube.data.mapper.toProgress
@@ -13,9 +14,12 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** [HistoryRepository] on Room. Watched is sticky; the first watched time is kept. */
+/** [HistoryRepository] on Room. Watched is sticky; the first watched time and the completed mark are kept. */
 @Singleton
-class DefaultHistoryRepository @Inject constructor(private val dao: HistoryDao) : HistoryRepository {
+class DefaultHistoryRepository @Inject constructor(
+    private val dao: HistoryDao,
+    private val transaction: TransactionRunner
+) : HistoryRepository {
     override fun observe(personaId: Long): Flow<List<HistoryEntry>> =
         dao.observe(personaId).map { rows -> rows.map { it.toDomain() } }
 
@@ -28,6 +32,13 @@ class DefaultHistoryRepository @Inject constructor(private val dao: HistoryDao) 
         }
 
     override fun observeWatchedIds(personaId: Long): Flow<Set<String>> = dao.observeWatchedIds(personaId).map {
+        it.toSet()
+    }
+
+    override fun observeCompletedIds(personaId: Long): Flow<Set<String>> =
+        dao.observeCompletedIds(personaId).map { it.toSet() }
+
+    override fun observeHiddenIds(personaId: Long): Flow<Set<String>> = dao.observeHiddenIds(personaId).map {
         it.toSet()
     }
 
@@ -45,9 +56,41 @@ class DefaultHistoryRepository @Inject constructor(private val dao: HistoryDao) 
                 positionSec = progress.positionSeconds,
                 durationSec = progress.durationSeconds,
                 isWatched = watched,
-                watchedAt = before?.watchedAt ?: if (watched) at.toEpochMilliseconds() else null
+                watchedAt = before?.watchedAt ?: if (watched) at.toEpochMilliseconds() else null,
+                completedAt = before?.completedAt
             )
         )
+    }
+
+    override suspend fun markComplete(personaId: Long, videoId: String, durationSeconds: Long, at: Instant) {
+        val millis = at.toEpochMilliseconds()
+        transaction {
+            if (dao.get(personaId, videoId) == null) {
+                dao.upsert(
+                    HistoryEntity(
+                        personaId = personaId,
+                        videoId = videoId,
+                        lastWatchedAt = millis,
+                        positionSec = 0,
+                        durationSec = durationSeconds,
+                        isWatched = false,
+                        watchedAt = null,
+                        completedAt = millis
+                    )
+                )
+            } else {
+                dao.setCompletedAt(personaId, videoId, millis)
+            }
+        }
+    }
+
+    override suspend fun undoComplete(personaId: Long, videoId: String) = transaction {
+        val entry = dao.get(personaId, videoId) ?: return@transaction
+        if (!entry.isWatched && entry.positionSec == 0L) {
+            dao.delete(personaId, videoId)
+        } else {
+            dao.setCompletedAt(personaId, videoId, null)
+        }
     }
 
     override suspend fun remove(personaId: Long, videoId: String) = dao.delete(personaId, videoId)
@@ -60,7 +103,9 @@ class DefaultHistoryRepository @Inject constructor(private val dao: HistoryDao) 
             positionSec = entry.progress.positionSeconds,
             durationSec = entry.progress.durationSeconds,
             isWatched = entry.progress.isWatched,
-            watchedAt = if (entry.progress.isWatched) entry.lastWatchedAt.toEpochMilliseconds() else null
+            watchedAt = entry.watchedAt?.toEpochMilliseconds()
+                ?: if (entry.progress.isWatched) entry.lastWatchedAt.toEpochMilliseconds() else null,
+            completedAt = entry.completedAt?.toEpochMilliseconds()
         )
     )
 

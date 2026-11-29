@@ -32,12 +32,17 @@ import kotlin.time.Instant
  * of 3 are vertical 45 s Shorts. Two pages per region (page 1 has a next token, page 2 doesn't).
  *
  * Channels: any handle or name works. "@fred" (or a search for "fred") gives channel "UC_fred"
- * with uploads playlist "UU_fred": two pages of 6 uploads "fred-u0".."fred-u11", upload uN
- * published N days and 1 hour before [clock]'s now. [addUpload] puts a new one (published now) on top.
+ * with uploads playlist "UU_fred": [uploadPages] pages of [uploadsPerPage] uploads (by default two
+ * pages of 6: "fred-u0".."fred-u11"), upload uN published N days and 1 hour before [clock]'s now.
+ * [addUpload] puts a new one (published now) on top.
  */
 class FakeYouTubeApi(private val pageSize: Int = 6, private val clock: Clock = Clock.System) : YouTubeApi {
     var searchCalls = 0
         private set
+
+    /** Uploads per playlist page, and how many pages each channel has. */
+    var uploadsPerPage = 6
+    var uploadPages = 2
     var videosCalls = 0
         private set
     var channelSearchCalls = 0
@@ -148,12 +153,13 @@ class FakeYouTubeApi(private val pageSize: Int = 6, private val clock: Clock = C
         playlistCalls++
         val slug = playlistId.removePrefix("UU_")
         val now = clock.now()
-        val page = if (pageToken == null) 0..5 else 6..11
-        val base = page.map { n -> "$slug-u$n" to (now - n.days - 1.hours) }
+        val pageNumber = pageToken?.substringAfterLast("-page-")?.toInt() ?: 1
+        val first = (pageNumber - 1) * uploadsPerPage
+        val base = (first until first + uploadsPerPage).map { n -> "$slug-u$n" to (now - n.days - 1.hours) }
         val extra = if (pageToken == null) extraUploads[slug].orEmpty().map { it to now } else emptyList()
         return PlaylistItemListResponse(
             items = (extra + base).map { (id, at) -> PlaylistItem(PlaylistItemDetails(id, at.toString())) },
-            nextPageToken = if (pageToken == null) "$slug-page-2" else null
+            nextPageToken = if (pageNumber < uploadPages) "$slug-page-${pageNumber + 1}" else null
         )
     }
 

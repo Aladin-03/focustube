@@ -52,7 +52,8 @@ class DefaultVideoRepository @Inject constructor(
             return AppResult.Success(Unit)
         }
 
-        val ids = dao.keptIdsFetchedBefore((now - 30.days).toEpochMilliseconds())
+        val monthAgo = (now - 30.days).toEpochMilliseconds()
+        val ids = dao.keptIdsFetchedBefore(cutoff = monthAgo, uploadsSince = monthAgo)
         if (ids.isNotEmpty()) {
             when (val result = youTube.videos(ids)) {
                 is AppResult.Failure -> return result
