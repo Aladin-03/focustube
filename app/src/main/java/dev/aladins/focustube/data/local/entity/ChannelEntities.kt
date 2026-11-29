@@ -75,3 +75,14 @@ data class ChannelRow(
     @Embedded val channel: ChannelEntity,
     @ColumnInfo(name = "latest_upload_at") val latestUploadAt: Long?
 )
+
+/**
+ * A feed candidate: an upload of one of the persona's channels with that persona's relevance
+ * score, if scored (null columns otherwise).
+ */
+data class FeedCandidateRow(
+    @Embedded val video: VideoEntity,
+    val score: Int?,
+    val level: String?,
+    @ColumnInfo(name = "goal_hash") val goalHash: String?
+)

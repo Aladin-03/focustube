@@ -7,6 +7,7 @@ import dev.aladins.focustube.data.local.dao.ChannelDao
 import dev.aladins.focustube.data.local.dao.HistoryDao
 import dev.aladins.focustube.data.local.dao.PersonaDao
 import dev.aladins.focustube.data.local.dao.QuotaDao
+import dev.aladins.focustube.data.local.dao.RelevanceDao
 import dev.aladins.focustube.data.local.dao.SearchDao
 import dev.aladins.focustube.data.local.dao.VideoDao
 import dev.aladins.focustube.data.local.dao.WatchLaterDao
@@ -72,6 +73,8 @@ abstract class FocusTubeDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
 
     abstract fun channelDao(): ChannelDao
+
+    abstract fun relevanceDao(): RelevanceDao
 
     companion object {
         const val NAME = "focustube.db"

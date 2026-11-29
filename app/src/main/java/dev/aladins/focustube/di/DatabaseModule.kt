@@ -11,6 +11,7 @@ import dev.aladins.focustube.data.local.dao.ChannelDao
 import dev.aladins.focustube.data.local.dao.HistoryDao
 import dev.aladins.focustube.data.local.dao.PersonaDao
 import dev.aladins.focustube.data.local.dao.QuotaDao
+import dev.aladins.focustube.data.local.dao.RelevanceDao
 import dev.aladins.focustube.data.local.dao.SearchDao
 import dev.aladins.focustube.data.local.dao.VideoDao
 import dev.aladins.focustube.data.local.dao.WatchLaterDao
@@ -46,4 +47,7 @@ object DatabaseModule {
 
     @Provides
     fun provideChannelDao(database: FocusTubeDatabase): ChannelDao = database.channelDao()
+
+    @Provides
+    fun provideRelevanceDao(database: FocusTubeDatabase): RelevanceDao = database.relevanceDao()
 }

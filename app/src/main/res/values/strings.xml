@@ -225,6 +225,15 @@
     <string name="settings_openai_key_save">Save and test</string>
     <string name="settings_openai_key_remove">Remove key</string>
     <string name="action_test">Test</string>
+    <string name="level_beginner">Beginner</string>
+    <string name="level_intermediate">Intermediate</string>
+    <string name="level_advanced">Advanced</string>
+    <string name="feed_loading_uploads">Loading older uploads…</string>
+    <string name="feed_sorting">Sorting by your goal…</string>
+    <string name="feed_no_key_note">Add your OpenAI key to sort these by your goal.</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="feed_goal_empty_message">Nothing from your channels fits your goal well yet. Check back after the next check, or change the goal.</string>
+    <string name="sort_best">Best for your goal</string>
     <string name="tag_completed">Completed</string>
     <string name="action_mark_complete">Mark complete</string>
     <string name="action_undo_complete">Undo complete</string>

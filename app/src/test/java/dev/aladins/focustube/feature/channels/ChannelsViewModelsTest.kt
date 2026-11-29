@@ -5,7 +5,9 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.aladins.focustube.domain.model.ChannelFeed
 import dev.aladins.focustube.domain.model.ChannelQuery
+import dev.aladins.focustube.domain.model.FeedMode
 import dev.aladins.focustube.domain.model.FeedSection
+import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.domain.model.WatchProgress
 import dev.aladins.focustube.domain.usecase.BuildChannelFeedUseCase
 import dev.aladins.focustube.domain.usecase.CheckUploadsUseCase
@@ -60,8 +62,27 @@ class ChannelsViewModelsTest {
     private fun myChannels() = ChannelsViewModel(
         personas, rig.repository, quota, marks, ToggleWatchLaterUseCase(watchLater),
         history, MarkCompleteUseCase(history, clock), UndoCompleteUseCase(history),
-        CheckUploadsUseCase(rig.repository, clock), settings, BuildChannelFeedUseCase(GroupByAgeUseCase()),
+        CheckUploadsUseCase(rig.repository, clock), settings, sync, BuildChannelFeedUseCase(GroupByAgeUseCase()),
         clock, ZoneId.of("UTC")
+    )
+
+    private val sync get() = rig.sync(personas, settings)
+
+    private fun follow() = FollowChannelUseCase(rig.repository, sync)
+
+    private fun channelPage(id: String = "UC_fred") = ChannelViewModel(
+        SavedStateHandle(mapOf(Route.Channel.CHANNEL_ID_KEY to id)),
+        rig.repository,
+        personas,
+        follow(),
+        quota,
+        marks,
+        ToggleWatchLaterUseCase(watchLater),
+        MarkCompleteUseCase(history, clock),
+        UndoCompleteUseCase(history),
+        rig.relevance,
+        settings,
+        sync
     )
 
     private suspend fun follow(slug: String, vararg personaIds: Long) {
@@ -107,17 +128,7 @@ class ChannelsViewModelsTest {
     fun channelPageKeepsCompletedVideosWithTheTag() = runTest {
         follow("fred", 1)
         val vm =
-            ChannelViewModel(
-                SavedStateHandle(mapOf(Route.Channel.CHANNEL_ID_KEY to "UC_fred")),
-                rig.repository,
-                personas,
-                FollowChannelUseCase(rig.repository),
-                quota,
-                marks,
-                ToggleWatchLaterUseCase(watchLater),
-                MarkCompleteUseCase(history, clock),
-                UndoCompleteUseCase(history)
-            )
+            channelPage()
         vm.uiState.test {
             val video = expectMostRecentItem().uploads.first()
             vm.onToggleComplete(video)
@@ -146,6 +157,57 @@ class ChannelsViewModelsTest {
     }
 
     private fun ChannelFeed.ids() = sections.flatMap { s -> s.videos.map { it.video.id } }
+
+    @Test
+    fun goalPersonaWithAKeySeesNewWithLevels_andReopeningSpendsNothing() = runTest {
+        settings.openAiKey.value = "test-openai-key"
+        personas.update(1, "Guitar", "Learn with Fred")
+        follow("fred", 1)
+        follow("ana", 1)
+        val vm = myChannels()
+        vm.uiState.test {
+            vm.onFeedShown()
+            val feed = expectMostRecentItem().feed
+            assertEquals(FeedMode.Goal, feed.mode)
+            val new = feed.sections.single { it.section == FeedSection.New }
+            assertEquals((0..11).map { "fred-u$it" }, new.videos.map { it.video.id }) // Ana's don't fit
+            assertEquals(Level.Beginner, new.videos.first().relevance?.level)
+
+            val units = api.unitsSpent
+            val calls = rig.openAi.scoringCalls
+            vm.onFeedHidden()
+            vm.onFeedShown()
+            assertEquals(units, api.unitsSpent)
+            assertEquals(calls, rig.openAi.scoringCalls)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun goalPersonaWithoutAKeySeesDateSectionsAndTheNote() = runTest {
+        personas.update(1, "Guitar", "Learn with Fred")
+        follow("fred", 1)
+        myChannels().uiState.test {
+            assertEquals(FeedMode.DatedNoKey, expectMostRecentItem().feed.mode)
+        }
+        assertEquals(0, rig.openAi.scoringCalls)
+    }
+
+    @Test
+    fun channelPageSortsBestForGoal_whenTheGoalPersonaFollowsItAndHasAKey() = runTest {
+        settings.openAiKey.value = "test-openai-key"
+        personas.update(1, "Guitar", "Learn with Fred u3")
+        follow("fred", 1)
+        sync(1)
+        val vm = channelPage()
+        vm.uiState.test {
+            assertTrue(expectMostRecentItem().canSortByGoal)
+            vm.onSort(UploadSort.BestForGoal)
+            val best = expectMostRecentItem()
+            assertEquals(UploadSort.BestForGoal, best.sort)
+            assertEquals(Level.Beginner, best.relevance[best.uploads.first().id]?.level)
+        }
+    }
 
     @Test
     fun checkNowFindsNewUploads_andIsOffAtTheDailyLimit() = runTest {
@@ -177,7 +239,7 @@ class ChannelsViewModelsTest {
 
     @Test
     fun addChannelAddsToTheCurrentPersonaOnly_andShowsAdded() = runTest {
-        val vm = AddChannelViewModel(rig.repository, personas, FollowChannelUseCase(rig.repository), quota)
+        val vm = AddChannelViewModel(rig.repository, personas, follow(), quota)
         vm.uiState.test {
             vm.query.setTextAndPlaceCursorAtEnd("@fred")
             vm.onSearch()
@@ -190,24 +252,14 @@ class ChannelsViewModelsTest {
             assertTrue(expectMostRecentItem().isAdded(fred))
         }
         assertEquals(setOf(1L), rig.dao.followers("UC_fred").toSet())
-        assertEquals(3L, api.unitsSpent)
+        assertEquals(5L, api.unitsSpent) // lookup 1 + first page 2 + the rest of the back catalog (1 page) 2
     }
 
     @Test
     fun channelPageSortsByViewsAndLoadsMore() = runTest {
         follow("fred", 1)
         val vm =
-            ChannelViewModel(
-                SavedStateHandle(mapOf(Route.Channel.CHANNEL_ID_KEY to "UC_fred")),
-                rig.repository,
-                personas,
-                FollowChannelUseCase(rig.repository),
-                quota,
-                marks,
-                ToggleWatchLaterUseCase(watchLater),
-                MarkCompleteUseCase(history, clock),
-                UndoCompleteUseCase(history)
-            )
+            channelPage()
         vm.uiState.test {
             val first = expectMostRecentItem()
             assertTrue(first.isFollowed)
@@ -228,17 +280,7 @@ class ChannelsViewModelsTest {
     fun channelPageRemovesFromTheCurrentPersonaOnly_withUndo_andAddsBack() = runTest {
         follow("fred", 1, 2)
         val vm =
-            ChannelViewModel(
-                SavedStateHandle(mapOf(Route.Channel.CHANNEL_ID_KEY to "UC_fred")),
-                rig.repository,
-                personas,
-                FollowChannelUseCase(rig.repository),
-                quota,
-                marks,
-                ToggleWatchLaterUseCase(watchLater),
-                MarkCompleteUseCase(history, clock),
-                UndoCompleteUseCase(history)
-            )
+            channelPage()
         vm.uiState.test {
             assertTrue(expectMostRecentItem().isFollowed)
             vm.onUnfollow()

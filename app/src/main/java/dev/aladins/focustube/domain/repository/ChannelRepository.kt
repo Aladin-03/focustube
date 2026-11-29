@@ -3,6 +3,7 @@ package dev.aladins.focustube.domain.repository
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.domain.model.ChannelQuery
+import dev.aladins.focustube.domain.model.FeedVideo
 import dev.aladins.focustube.domain.model.Video
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -30,8 +31,12 @@ interface ChannelRepository {
     /** Whether [personaId] follows [channelId]. */
     fun observeIsFollowed(personaId: Long, channelId: String): Flow<Boolean>
 
-    /** Uploads of the persona's channels published since [since], newest first. */
-    fun observeFeed(personaId: Long, since: Instant): Flow<List<Video>>
+    /**
+     * Feed candidates: uploads of the persona's channels published since [since], or scored at
+     * least [minScore] for the persona (any age), newest first, each with its score if any. A
+     * score counts as current when it was made for [goal].
+     */
+    fun observeFeedCandidates(personaId: Long, goal: String?, since: Instant, minScore: Int): Flow<List<FeedVideo>>
 
     /** Saved uploads of a channel, newest first. */
     fun observeUploads(channelId: String): Flow<List<Video>>
@@ -56,6 +61,17 @@ interface ChannelRepository {
     /** Makes sure a channel's details and first uploads are saved (3 units if not). */
     suspend fun ensureChannel(channelId: String): AppResult<Unit>
 
+    /**
+     * Loads the channel's newest uploads up to [BACK_CATALOG_MAX] (2 units per 50, so at most 12),
+     * once per channel and shared by every persona. Runs once at a time per channel: a second
+     * call waits and then finds it done. Stops at an error (e.g. the daily limit) with what it has
+     * saved; the next call carries on from there.
+     */
+    suspend fun loadBackCatalog(channelId: String): AppResult<Unit>
+
+    /** The persona's channels whose back catalog isn't loaded yet. */
+    suspend fun withoutBackCatalog(personaId: Long): List<String>
+
     /** Loads the channel's next page of uploads (2 units per 50). */
     suspend fun loadMoreUploads(channelId: String): AppResult<Unit>
 
@@ -73,4 +89,9 @@ interface ChannelRepository {
 
     /** Drops channels nobody follows and channel searches, when older than 30 days. */
     suspend fun removeStale()
+
+    companion object {
+        /** Most uploads saved per channel by the back catalog (the channel page can load more). */
+        const val BACK_CATALOG_MAX = 300
+    }
 }

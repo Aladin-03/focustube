@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +16,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -30,6 +32,7 @@ import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.FtSwipeToDismiss
 import dev.aladins.focustube.core.designsystem.components.InfoBox
 import dev.aladins.focustube.core.designsystem.components.LimitBanner
+import dev.aladins.focustube.core.designsystem.components.SecondaryButton
 import dev.aladins.focustube.core.designsystem.components.SegmentedTabs
 import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
@@ -38,9 +41,11 @@ import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.dayHeaderText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.Channel
+import dev.aladins.focustube.domain.model.FeedMode
 import dev.aladins.focustube.domain.model.FeedSection
 import dev.aladins.focustube.domain.model.FeedSectionContent
 import dev.aladins.focustube.domain.model.Video
+import dev.aladins.focustube.domain.usecase.FeedSyncStep
 import dev.aladins.focustube.feature.channels.components.ChannelRow
 import java.time.LocalDate
 import java.time.ZoneId
@@ -54,6 +59,10 @@ import kotlin.time.toJavaInstant
 data class ChannelsActions(
     val onTabChange: (ChannelsTab) -> Unit,
     val onToggleSection: (FeedSectionContent) -> Unit,
+    val onShowMoreBest: () -> Unit,
+    val onFeedShown: () -> Unit,
+    val onFeedHidden: () -> Unit,
+    val onOpenSettings: () -> Unit,
     val onCheckNow: () -> Unit,
     val onOpenVideo: (String) -> Unit,
     val onOpenChannel: (String) -> Unit,
@@ -68,8 +77,10 @@ data class ChannelsActions(
 )
 
 /**
- * My channels (08): Feed / Channels (n). Feed: "CHECKED TODAY 08:10" with Check now, then
- * collapsible sections (This week / This month / Last 6 months) of videos with Mark complete. Channels: rows with "Latest upload"; swipe left removes one from
+ * My channels (08): Feed / Channels (n). Feed: "CHECKED TODAY 08:10" with Check now (or what is
+ * being loaded or sorted), then collapsible sections: This week / This month / Last 6 months, or
+ * for a goal persona New and Best for your goal (with levels and Show more). Without an OpenAI key
+ * a goal persona sees the date sections and a note linking to Settings. Channels: rows with "Latest upload"; swipe left removes one from
  * this persona (Undo). The + in the top bar opens Add channel.
  */
 @Composable
@@ -133,10 +144,20 @@ fun ChannelsScreen(state: ChannelsUiState, actions: ChannelsActions, modifier: M
 private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
     val spacing = FocusTubeTheme.spacing
     val now = remember(state.feed) { Clock.System.now() }
+    // Opening the feed fills in what's missing (once); leaving it resets "Show more".
+    DisposableEffect(Unit) {
+        actions.onFeedShown()
+        onDispose { actions.onFeedHidden() }
+    }
     LazyColumn(contentPadding = PaddingValues(bottom = spacing.xxl)) {
         item {
             StatusLine(
-                text = checkedText(state.lastCheckedAt, state.today),
+                text =
+                    when (state.syncStep) {
+                        FeedSyncStep.LoadingUploads -> stringResource(R.string.feed_loading_uploads)
+                        FeedSyncStep.Sorting -> stringResource(R.string.feed_sorting)
+                        null -> checkedText(state.lastCheckedAt, state.today)
+                    },
                 onRefresh = actions.onCheckNow,
                 refreshEnabled = state.canCheck,
                 refreshDescription = stringResource(R.string.action_check_now),
@@ -154,11 +175,30 @@ private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
                 )
             }
         }
-        if (state.feed.isEmpty) {
+        if (state.feed.mode == FeedMode.DatedNoKey) {
+            item {
+                InfoBox(
+                    text = stringResource(R.string.feed_no_key_note),
+                    actionLabel = stringResource(R.string.action_open_settings),
+                    onAction = actions.onOpenSettings,
+                    modifier = Modifier.padding(horizontal = spacing.screenHorizontal, vertical = spacing.xs)
+                )
+            }
+        }
+        if (state.feed.isEmpty && state.syncStep == null) {
             item {
                 EmptyState(
                     title = stringResource(R.string.feed_empty_title),
-                    message = stringResource(R.string.feed_empty_message),
+                    message =
+                        stringResource(
+                            if (state.feed.mode ==
+                                FeedMode.Goal
+                            ) {
+                                R.string.feed_goal_empty_message
+                            } else {
+                                R.string.feed_empty_message
+                            }
+                        ),
                     icon = FocusTubeIcons.Channels,
                     modifier = Modifier.padding(top = spacing.xxxl)
                 )
@@ -185,8 +225,19 @@ private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
                         onOpen = { actions.onOpenVideo(item.video.id) },
                         onToggleWatchLater = { actions.onToggleWatchLater(item.video.id) },
                         onToggleComplete = { actions.onMarkComplete(item.video) },
+                        level = item.relevance?.level,
                         modifier = Modifier.animateItem()
                     )
+                }
+                if (section.hasMore) {
+                    item(key = "more-${section.section.key}") {
+                        Box(Modifier.fillMaxWidth().padding(spacing.lg), contentAlignment = Alignment.Center) {
+                            SecondaryButton(
+                                text = stringResource(R.string.action_show_more),
+                                onClick = actions.onShowMoreBest
+                            )
+                        }
+                    }
                 }
             }
         }

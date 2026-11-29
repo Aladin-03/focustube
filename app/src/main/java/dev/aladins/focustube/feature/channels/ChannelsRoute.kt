@@ -12,6 +12,7 @@ fun ChannelsRoute(
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
     onAddChannel: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChannelsViewModel = hiltViewModel()
 ) {
@@ -22,6 +23,10 @@ fun ChannelsRoute(
             ChannelsActions(
                 onTabChange = viewModel::onTabChange,
                 onToggleSection = viewModel::onToggleSection,
+                onShowMoreBest = viewModel::onShowMoreBest,
+                onFeedShown = viewModel::onFeedShown,
+                onFeedHidden = viewModel::onFeedHidden,
+                onOpenSettings = onOpenSettings,
                 onCheckNow = viewModel::onCheckNow,
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,

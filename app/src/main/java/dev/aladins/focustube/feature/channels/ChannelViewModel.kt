@@ -8,14 +8,18 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.domain.model.QuotaStatus
+import dev.aladins.focustube.domain.model.Relevance
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.repository.ChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.QuotaRepository
+import dev.aladins.focustube.domain.repository.RelevanceRepository
+import dev.aladins.focustube.domain.repository.SettingsRepository
 import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
 import dev.aladins.focustube.domain.usecase.LibraryMarks
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
+import dev.aladins.focustube.domain.usecase.SyncChannelFeedUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
@@ -28,13 +32,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** How the channel page orders its uploads. ("Best for your goal" comes in v1.1.) */
-enum class UploadSort { Newest, Popular }
+/** How the channel page orders its uploads. */
+enum class UploadSort { Newest, Popular, BestForGoal }
 
 /** Everything the channel page (10) shows. */
 data class ChannelUiState(
@@ -45,6 +50,10 @@ data class ChannelUiState(
     val personaName: String = "",
     /** Whether the current persona has this channel. */
     val isFollowed: Boolean = false,
+    /** "Best for your goal" is offered: the persona has a goal and an OpenAI key and follows the channel. */
+    val canSortByGoal: Boolean = false,
+    /** The persona's relevance scores for these uploads (shown as levels in Best for your goal). */
+    val relevance: Map<String, Relevance> = emptyMap(),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
     val error: AppError? = null,
@@ -60,7 +69,8 @@ data class ChannelUiState(
 
 /**
  * Channel page (10): header, "Remove from / Add to [persona]" (the current persona only), uploads
- * with Mark complete (completed ones stay, tagged)
+ * with Mark complete (completed ones stay, tagged), sorted Newest, Popular, or Best for your goal
+ * (a goal persona with an OpenAI key that follows the channel; levels shown)
  * (Newest, or Popular = loaded uploads by views, 0 units), "More uploads" (2 units per 50).
  * Opening a channel nobody follows saves its details and first uploads (3 units).
  */
@@ -75,21 +85,36 @@ class ChannelViewModel @Inject constructor(
     observeMarks: ObserveLibraryMarksUseCase,
     private val toggleWatchLater: ToggleWatchLaterUseCase,
     private val markComplete: MarkCompleteUseCase,
-    private val undoComplete: UndoCompleteUseCase
+    private val undoComplete: UndoCompleteUseCase,
+    relevanceRepository: RelevanceRepository,
+    settings: SettingsRepository,
+    private val syncFeed: SyncChannelFeedUseCase
 ) : ViewModel() {
     private val channelId: String = checkNotNull(savedStateHandle.get<String>(Route.Channel.CHANNEL_ID_KEY))
     private val local = MutableStateFlow(ChannelUiState())
 
     private val current = personas.observeCurrent().filterNotNull()
 
-    /** The current persona with whether it follows this channel, and its Library marks. */
+    /** What the current persona adds to the page: follows it?, Library marks, goal sorting. */
+    private data class PersonaView(
+        val name: String = "",
+        val isFollowed: Boolean = false,
+        val marks: LibraryMarks = LibraryMarks(),
+        val canSortByGoal: Boolean = false,
+        val relevance: Map<String, Relevance> = emptyMap()
+    )
+
     private val personaState =
-        current.flatMapLatest { persona ->
+        combine(current, settings.observeHasOpenAiKey(), ::Pair).flatMapLatest { (persona, hasKey) ->
+            val goal = persona.goal?.takeIf { hasKey && it.isNotBlank() }
             combine(
                 channels.observeIsFollowed(persona.id, channelId),
-                observeMarks(persona.id).onStart { emit(LibraryMarks()) }
-            ) { followed, marks -> Triple(persona.name, followed, marks) }
-        }.onStart { emit(Triple("", false, LibraryMarks())) }
+                observeMarks(persona.id).onStart { emit(LibraryMarks()) },
+                if (goal == null) flowOf(emptyMap()) else relevanceRepository.observeScores(persona.id, goal)
+            ) { followed, marks, scores ->
+                PersonaView(persona.name, followed, marks, canSortByGoal = goal != null && followed, relevance = scores)
+            }
+        }.onStart { emit(PersonaView()) }
 
     val uiState: StateFlow<ChannelUiState> =
         combine(
@@ -97,20 +122,26 @@ class ChannelViewModel @Inject constructor(
             personaState,
             quota.observeToday().onStart<QuotaStatus?> { emit(null) },
             local
-        ) { (channel, uploads), (name, followed, m), q, l ->
+        ) { (channel, uploads), p, q, l ->
+            val sort = if (l.sort == UploadSort.BestForGoal && !p.canSortByGoal) UploadSort.Newest else l.sort
             l.copy(
                 channel = channel,
-                uploads = if (l.sort ==
-                    UploadSort.Popular
-                ) {
-                    uploads.sortedByDescending { it.viewCount ?: -1 }
-                } else {
-                    uploads
-                },
-                personaName = name,
-                isFollowed = followed,
+                uploads =
+                    when (sort) {
+                        UploadSort.Newest -> uploads
+
+                        UploadSort.Popular -> uploads.sortedByDescending { it.viewCount ?: -1 }
+
+                        // Best first; unscored ones last (stable sort keeps them newest first).
+                        UploadSort.BestForGoal -> uploads.sortedByDescending { p.relevance[it.id]?.score ?: -1 }
+                    },
+                sort = sort,
+                personaName = p.name,
+                isFollowed = p.isFollowed,
+                canSortByGoal = p.canSortByGoal,
+                relevance = p.relevance,
                 isLoading = l.isLoading && channel == null,
-                marks = m,
+                marks = p.marks,
                 quota = q
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChannelUiState())
@@ -130,6 +161,8 @@ class ChannelViewModel @Inject constructor(
         viewModelScope.launch {
             val result = channels.loadMoreUploads(channelId)
             local.update { it.copy(isLoadingMore = false, error = (result as? AppResult.Failure)?.error) }
+            // A goal persona's new uploads get scored (only those; the rest already are).
+            if (result is AppResult.Success && uiState.value.canSortByGoal) syncFeed.launch(current.first().id)
         }
     }
 

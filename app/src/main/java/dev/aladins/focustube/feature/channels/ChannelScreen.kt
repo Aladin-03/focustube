@@ -95,7 +95,8 @@ data class ChannelActions(
 
 /**
  * Channel page (10): avatar, name, subscribers and videos, "Remove from [persona]" (with Undo) or
- * "Add to [persona]", sort chips Newest / Popular, uploads, More uploads.
+ * "Add to [persona]", sort chips Newest / Popular / Best for your goal (goal persona with a key
+ * that follows the channel; rows then show levels), uploads, More uploads.
  */
 @Composable
 fun ChannelScreen(state: ChannelUiState, actions: ChannelActions, modifier: Modifier = Modifier) {
@@ -183,6 +184,13 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                                 FtFilterChip(stringResource(R.string.sort_popular), state.sort == UploadSort.Popular, {
                                     actions.onSort(UploadSort.Popular)
                                 })
+                                if (state.canSortByGoal) {
+                                    FtFilterChip(
+                                        stringResource(R.string.sort_best),
+                                        state.sort == UploadSort.BestForGoal,
+                                        { actions.onSort(UploadSort.BestForGoal) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -193,7 +201,8 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                             now = now,
                             onOpen = { actions.onOpenVideo(video.id) },
                             onToggleWatchLater = { actions.onToggleWatchLater(video.id) },
-                            onToggleComplete = { actions.onToggleComplete(video) }
+                            onToggleComplete = { actions.onToggleComplete(video) },
+                            level = state.relevance[video.id]?.level?.takeIf { state.sort == UploadSort.BestForGoal }
                         )
                     }
                     if (channel.hasMoreUploads) {

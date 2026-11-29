@@ -16,9 +16,11 @@ import dev.aladins.focustube.data.remote.youtube.dto.ChannelDto
 import dev.aladins.focustube.data.remote.youtube.dto.PlaylistItem
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.domain.model.ChannelQuery
+import dev.aladins.focustube.domain.model.FeedVideo
 import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.repository.ChannelRepository
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
@@ -26,6 +28,8 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * [ChannelRepository] on Room and the YouTube API. Uploads come from each channel's uploads
@@ -113,10 +117,17 @@ class DefaultChannelRepository @Inject constructor(
     override fun observeIsFollowed(personaId: Long, channelId: String): Flow<Boolean> =
         dao.observeIsFollowed(personaId, channelId)
 
-    override fun observeFeed(personaId: Long, since: Instant): Flow<List<Video>> =
-        dao.observeFeed(personaId, since.toEpochMilliseconds()).map { rows ->
-            rows.map { it.toDomain() }
+    override fun observeFeedCandidates(
+        personaId: Long,
+        goal: String?,
+        since: Instant,
+        minScore: Int
+    ): Flow<List<FeedVideo>> {
+        val hash = goal?.takeIf { it.isNotBlank() }?.let(GoalHash::of)
+        return dao.observeFeedCandidates(personaId, since.toEpochMilliseconds(), minScore).map { rows ->
+            rows.map { it.toDomain(hash) }
         }
+    }
 
     override fun observeUploads(channelId: String): Flow<List<Video>> = dao.observeUploads(channelId).map { rows ->
         rows.map { it.toDomain() }
@@ -170,6 +181,26 @@ class DefaultChannelRepository @Inject constructor(
             }
         }
     }
+
+    override suspend fun loadBackCatalog(channelId: String): AppResult<Unit> =
+        catalogLocks.getOrPut(channelId) { Mutex() }.withLock {
+            val channel = dao.get(channelId) ?: return@withLock AppResult.Failure(AppError.NotFound)
+            if (channel.backCatalogAt != null) return@withLock AppResult.Success(Unit)
+            if (dao.uploadIds(channelId).isEmpty()) {
+                val first = firstUploads(channelId)
+                if (first is AppResult.Failure) return@withLock first
+            }
+            while (dao.uploadIds(channelId).size < ChannelRepository.BACK_CATALOG_MAX &&
+                dao.get(channelId)?.uploadsNextToken != null
+            ) {
+                val page = loadMoreUploads(channelId)
+                if (page is AppResult.Failure) return@withLock page
+            }
+            dao.setBackCatalogAt(channelId, clock.now().toEpochMilliseconds())
+            AppResult.Success(Unit)
+        }
+
+    override suspend fun withoutBackCatalog(personaId: Long): List<String> = dao.withoutBackCatalog(personaId)
 
     override suspend fun loadMoreUploads(channelId: String): AppResult<Unit> {
         val channel = dao.get(channelId) ?: return AppResult.Failure(AppError.NotFound)
@@ -262,6 +293,9 @@ class DefaultChannelRepository @Inject constructor(
             dao.deleteSearchesOlderThan(cutoff)
         }
     }
+
+    /** One back-catalog load at a time per channel (two personas adding it at once load it once). */
+    private val catalogLocks = ConcurrentHashMap<String, Mutex>()
 
     private companion object {
         val MAX_AGE = 30.days

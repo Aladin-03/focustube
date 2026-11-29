@@ -48,7 +48,8 @@ fun AppNavHost(navController: NavHostController, startDestination: Route, modifi
             ChannelsRoute(
                 onOpenVideo = { id -> navController.navigate(Route.Player(id)) { launchSingleTop = true } },
                 onOpenChannel = { id -> navController.navigate(Route.Channel(id)) { launchSingleTop = true } },
-                onAddChannel = dropUnlessResumed { navController.navigate(Route.AddChannel) }
+                onAddChannel = dropUnlessResumed { navController.navigate(Route.AddChannel) },
+                onOpenSettings = dropUnlessResumed { navController.navigate(Route.Settings) { launchSingleTop = true } }
             )
         }
         composable<Route.Search> {

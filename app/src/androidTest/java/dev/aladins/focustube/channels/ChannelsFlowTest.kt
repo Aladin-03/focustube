@@ -23,11 +23,15 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.debug.HiltTestActivity
+import dev.aladins.focustube.domain.model.ChannelQuery
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.ChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.navigation.AppScaffold
 import dev.aladins.focustube.navigation.AppUiState
+import dev.aladins.focustube.testing.FakeOpenAiApi
+import dev.aladins.focustube.testing.FakeSettingsStore
+import dev.aladins.focustube.testing.FakeYouTubeApi
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -48,6 +52,12 @@ class ChannelsFlowTest {
     @Inject lateinit var personas: PersonaRepository
 
     @Inject lateinit var channels: ChannelRepository
+
+    @Inject lateinit var openAi: FakeOpenAiApi
+
+    @Inject lateinit var youTube: FakeYouTubeApi
+
+    @Inject lateinit var store: FakeSettingsStore
 
     private var general = 0L
     private var guitar = 0L
@@ -106,6 +116,9 @@ class ChannelsFlowTest {
 
     @Test
     fun channelPageRemovesFromThisPersonaOnly_sortsAndLoadsMore() {
+        // A busy channel: the back catalog stops at 300, so More uploads has a 4th page.
+        youTube.uploadsPerPage = 100
+        youTube.uploadPages = 4
         addFred()
         runBlocking { channels.follow(guitar, "UC_fred") }
         composeRule.onNodeWithText(text(R.string.channels_tab_channels, 1)).performClick()
@@ -120,8 +133,8 @@ class ChannelsFlowTest {
         composeRule.onNodeWithText(text(R.string.sort_popular)).performClick()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(text(R.string.action_more_uploads)))
         composeRule.onNodeWithText(text(R.string.action_more_uploads)).performClick()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Video fred-u11"))
-        composeRule.onNodeWithText("Video fred-u11").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Video fred-u399"))
+        composeRule.onNodeWithText("Video fred-u399").assertIsDisplayed()
     }
 
     @Test
@@ -139,6 +152,36 @@ class ChannelsFlowTest {
         composeRule.onNodeWithText("Video fred-u0").assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.action_undo)).performClick()
         waitFor(hasText("Video fred-u0"))
+    }
+
+    @Test
+    fun goalPersonaWithoutKeySeesTheNote_withKeyNewWithLevels_andReopeningCallsNothing() {
+        runBlocking {
+            // The current persona gets a goal; the fake scores Fred's videos 90 for it.
+            personas.update(general, "General", "Learn with Fred")
+            channels.find(ChannelQuery.Handle("fred"))
+            channels.follow(general, "UC_fred")
+        }
+        composeRule.onNodeWithText(text(R.string.tab_library)).performClick()
+        composeRule.onNodeWithText(text(R.string.tab_channels)).performClick()
+        waitFor(hasText(text(R.string.feed_no_key_note)))
+        composeRule.onNodeWithText(text(R.string.action_open_settings)).assertIsDisplayed()
+        assertEquals(0, openAi.scoringCalls)
+
+        // The key is saved (in Settings), then the feed opens again: it sorts once.
+        runBlocking { store.setOpenAiKey("test-openai-key") }
+        composeRule.onNodeWithText(text(R.string.tab_library)).performClick()
+        composeRule.onNodeWithText(text(R.string.tab_channels)).performClick()
+        waitFor(hasText(text(R.string.feed_section_new)))
+        waitFor(hasContentDescription(text(R.string.level_beginner)))
+        assertEquals(1, openAi.scoringCalls) // 12 uploads: one batch
+        val calls = openAi.scoringCalls
+        val units = youTube.unitsSpent
+        composeRule.onNodeWithText(text(R.string.tab_library)).performClick()
+        composeRule.onNodeWithText(text(R.string.tab_channels)).performClick()
+        waitFor(hasText(text(R.string.feed_section_new)))
+        assertEquals(calls, openAi.scoringCalls)
+        assertEquals(units, youTube.unitsSpent)
     }
 
     @Test

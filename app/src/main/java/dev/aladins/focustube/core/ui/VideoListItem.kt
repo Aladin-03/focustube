@@ -12,6 +12,7 @@ import dev.aladins.focustube.core.designsystem.components.Tag
 import dev.aladins.focustube.core.designsystem.components.TagStyle
 import dev.aladins.focustube.core.designsystem.components.VideoRow
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.usecase.LibraryMarks
 import kotlin.time.Instant
@@ -20,7 +21,7 @@ import kotlin.time.Instant
  * A video in a list (search results, the Channels feed, a channel's uploads): meta line, "Short"
  * and "Completed" tags, a thin progress bar if started, and the Watch later bookmark. With
  * [onToggleComplete] the Mark complete check sits under the bookmark (both 44 dp, so the row keeps
- * its height).
+ * its height). A scored video shows its [level] with a LevelMeter.
  */
 @Composable
 fun VideoListItem(
@@ -31,7 +32,8 @@ fun VideoListItem(
     onToggleWatchLater: () -> Unit,
     modifier: Modifier = Modifier,
     showShortTag: Boolean = true,
-    onToggleComplete: (() -> Unit)? = null
+    onToggleComplete: (() -> Unit)? = null,
+    level: Level? = null
 ) {
     val isCompleted = video.id in marks.completedIds
     VideoRow(
@@ -43,6 +45,7 @@ fun VideoListItem(
         progress = marks.progress[video.id]?.fraction?.takeIf { it > 0f },
         modifier = modifier,
         tags = {
+            if (level != null) VideoLevelMeter(level)
             if (showShortTag && video.isShort) Tag(text = stringResource(R.string.tag_short), style = TagStyle.Short)
             if (isCompleted) Tag(text = stringResource(R.string.tag_completed), style = TagStyle.Completed)
         },

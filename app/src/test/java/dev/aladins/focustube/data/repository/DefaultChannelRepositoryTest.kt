@@ -59,7 +59,7 @@ class DefaultChannelRepositoryTest {
         repo.follow(2L, "UC_fred")
         assertEquals(3L, api.unitsSpent)
         assertEquals(setOf("UC_fred"), repo.observeFollowedIds(2L).first())
-        assertEquals(6, repo.observeFeed(2L, now - 30.days).first().size)
+        assertEquals(6, repo.feed(2L, now - 30.days).size)
     }
 
     @Test
@@ -91,7 +91,7 @@ class DefaultChannelRepositoryTest {
         api.addUpload("ana", "ana-new-1")
         assertEquals(AppResult.Success(2), repo.checkUploads(listOf("UC_fred", "UC_ana")))
         assertEquals(before + 2 + 3, api.unitsSpent) // 2 playlists + 1 batched videos.list
-        val newest = repo.observeFeed(1L, now - 30.days).first().take(2).map { it.id }.toSet()
+        val newest = repo.feed(1L, now - 30.days).take(2).map { it.id }.toSet()
         assertEquals(setOf("fred-new-1", "ana-new-1"), newest)
         assertNotNull(repo.observe("UC_fred").first()!!.lastCheckedAt)
     }
@@ -122,7 +122,7 @@ class DefaultChannelRepositoryTest {
         repo.find(ChannelQuery.Handle("fred"))
         repo.follow(1L, "UC_fred")
         repo.loadMoreUploads("UC_fred")
-        val feed = repo.observeFeed(1L, now - 8.days).first()
+        val feed = repo.feed(1L, now - 8.days)
         assertEquals((0..7).map { "fred-u$it" }, feed.map { it.id }) // u8 is 8 days 1 hour old
     }
 
@@ -142,4 +142,8 @@ class DefaultChannelRepositoryTest {
         assertNotNull(repo.observe("UC_fred").first())
         assertNull(repo.observe("UC_ana").first()) // nobody follows it
     }
+
+    /** The date feed's candidates (no scores) since [since], as videos. */
+    private suspend fun DefaultChannelRepository.feed(personaId: Long, since: Instant) =
+        observeFeedCandidates(personaId, null, since, minScore = 101).first().map { it.video }
 }
