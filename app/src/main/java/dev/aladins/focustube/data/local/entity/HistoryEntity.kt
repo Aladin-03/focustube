@@ -20,5 +20,10 @@ data class HistoryEntity(
     @ColumnInfo(name = "duration_sec") val durationSec: Long,
     @ColumnInfo(name = "is_watched") val isWatched: Boolean,
     /** When it first counted as watched; null until then. */
-    @ColumnInfo(name = "watched_at") val watchedAt: Long?
+    @ColumnInfo(name = "watched_at") val watchedAt: Long?,
+    /**
+     * When the persona marked it complete (hidden from its feeds); null if not. Since v5. A row
+     * created only by Mark complete has position 0 and is not watched.
+     */
+    @ColumnInfo(name = "completed_at") val completedAt: Long? = null
 )

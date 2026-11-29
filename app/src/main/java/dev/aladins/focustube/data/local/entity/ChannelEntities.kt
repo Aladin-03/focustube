@@ -20,7 +20,9 @@ data class ChannelEntity(
     /** Next page of the uploads playlist after what is saved; null = no more (or not loaded). */
     @ColumnInfo(name = "uploads_next_token") val uploadsNextToken: String? = null,
     @ColumnInfo(name = "last_checked_at") val lastCheckedAt: Long? = null,
-    @ColumnInfo(name = "fetched_at") val fetchedAt: Long
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long,
+    /** When its back catalog (newest uploads up to 300) was loaded; null = not yet. Since v5. */
+    @ColumnInfo(name = "back_catalog_at") val backCatalogAt: Long? = null
 )
 
 /** Row in `persona_channel`: a persona follows a channel. A channel can have several. */
