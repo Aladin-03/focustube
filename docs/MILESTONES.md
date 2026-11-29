@@ -12,6 +12,7 @@ Status: update this table as milestones finish.
 | 3 | Classic search and player | Done |
 | 4 | Library | Done |
 | 5 | My channels | Done |
+| 5.1 | Channel feed fix-up | Not started |
 | 6 | AI picks | Not started |
 | 7 | AI search | Not started |
 | 8 | Polish and release | Not started |
@@ -52,13 +53,43 @@ actions from player and lists.
 Watch later; per-persona separation verified.
 
 ## 5. My channels
-**Scope:** Add channel (09) with persona checklist, My channels feed and list (08), channel page
+**Scope:** Add channel (09) with persona checklist (replaced in 5.1), My channels feed and list (08), channel page
 (10), `DailyUploadsWorker`, Check now.
 **Acceptance:** follow channels in two personas; feed groups by day; daily worker runs (trigger it
 manually with adb for the test); channel page sorts work.
 
+## 5.1 Channel feed fix-up
+Added 29 Nov 2026 after Aladin used Milestone 5. Branch `m5.1-channel-feed`.
+**Scope:**
+- Channel lists separate per persona: Add channel (09) adds to the current persona only (remove
+  `PersonaChecklistSheet` and `setFollowers`); channel page (10) shows "Remove from / Add to
+  [persona]" instead of "In: Guitar, General · Edit". The shared YouTube cache (`channel`,
+  `channel_upload`, `video`) stays shared.
+- Mark complete: `history.completed_at`, `MarkCompleteUseCase` / undo, button on Channels feed rows,
+  channel page rows and in the player, "Completed" tag and "Undo complete" in History.
+- Channel feed by section (08): goal-less = This week / This month / Last 6 months; goal = New +
+  Best for your goal. Collapsible sections, collapsed state saved per persona.
+- OpenAI groundwork pulled forward from Milestone 6: encrypted OpenAI key in Settings with Test,
+  `OpenAiDataSource`, `AppError.NoOpenAiKey`.
+- Relevance: back catalog loading (up to 300 newest uploads per channel), `video_relevance` table,
+  `ScoreChannelVideosUseCase` (scores per persona and goal, cached; re-scored when the goal
+  changes), scoring of new uploads after each check, "Best for your goal" sort on the channel page.
+- Room v5 with an auto-migration that keeps all data, plus a MigrationTest case for 4 -> 5.
+**Acceptance:**
+- Install the M5 build with channels in two personas, then this build over it: every persona's
+  channels, Watch later and History are still there.
+- Add a channel in persona A: persona B is unchanged. Add it to B too, remove it from A: B keeps it.
+- Goal-less persona: three date sections, nothing older than 6 months, collapse one, force-stop,
+  reopen: still collapsed.
+- Goal persona with a key: New and Best for your goal fill, with levels; change the goal and the
+  ranking updates; no key: date sections plus the note.
+- Mark complete on a feed row and in the player: gone from the feed at once, Undo works, shows in
+  History as Completed, Undo complete brings it back. A video watched past half is not in the feed.
+- YouTube units spent and OpenAI calls are reported (back catalog once per channel; no re-scoring
+  on reopen).
+
 ## 6. AI picks
-**Scope:** Settings OpenAI key (encrypted, Test), `RefreshPicksUseCase` pipeline, screens 05-07,
+**Scope:** `RefreshPicksUseCase` pipeline (OpenAI key and data source exist since 5.1), screens 05-07,
 feedback (thumbs, never show channel), New voice quota (500-100,000 subscribers), no-key screen
 (19), goal-less behaviour.
 **Acceptance:** with a key and a goal, Refresh gives 12 picks with reasons and levels and about 3
