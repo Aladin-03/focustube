@@ -13,7 +13,7 @@ Status: update this table as milestones finish.
 | 4 | Library | Done |
 | 5 | My channels | Done |
 | 5.1 | Channel feed fix-up | Done |
-| 6 | AI picks: For you | Not started |
+| 6 | AI picks: For you | Done |
 | 6.1 | AI picks: Roadmap | Not started |
 | 7 | AI search | Not started |
 | 8 | Polish and release | Not started |
