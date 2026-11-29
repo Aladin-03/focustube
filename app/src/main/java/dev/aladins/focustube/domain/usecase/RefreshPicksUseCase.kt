@@ -151,7 +151,7 @@ class RefreshPicksUseCase @Inject constructor(
                 is AppResult.Success -> result.value
             }
         val found =
-            when (val result = candidates.search(phrases, regions)) {
+            when (val result = candidates.search(phrases, picks.searchOrder(personaId, regions, phrases.size))) {
                 is AppResult.Failure -> return result
                 is AppResult.Success -> result.value
             }

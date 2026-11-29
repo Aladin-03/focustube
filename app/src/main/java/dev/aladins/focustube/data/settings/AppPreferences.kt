@@ -3,12 +3,14 @@ package dev.aladins.focustube.data.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -55,6 +57,13 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         dataStore.edit { it[picksPagesKey(personaId)] = "$batchId:$pages" }
     }
 
+    /** Where the next For you Refresh starts in the persona's region list (regions take turns). */
+    suspend fun picksRegionStart(personaId: Long): Int = dataStore.data.first()[picksRegionStartKey(personaId)] ?: 0
+
+    suspend fun setPicksRegionStart(personaId: Long, start: Int) {
+        dataStore.edit { it[picksRegionStartKey(personaId)] = start }
+    }
+
     suspend fun setSectionCollapsed(personaId: Long, key: String, collapsed: Boolean) {
         dataStore.edit { prefs ->
             val now = prefs[collapsedKey(personaId)].orEmpty()
@@ -66,6 +75,8 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         fun collapsedKey(personaId: Long) = stringSetPreferencesKey("collapsed_sections_$personaId")
 
         fun picksPagesKey(personaId: Long) = stringPreferencesKey("picks_pages_$personaId")
+
+        fun picksRegionStartKey(personaId: Long) = intPreferencesKey("picks_region_start_$personaId")
 
         val CURRENT_PERSONA_ID = longPreferencesKey("current_persona_id")
         val DEFAULT_REGIONS = stringPreferencesKey("default_regions")

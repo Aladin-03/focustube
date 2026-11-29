@@ -6,11 +6,11 @@ import javax.inject.Inject
 
 /**
  * Step 5 of a Refresh: cuts OpenAI's ranked list into pages of [PICKS_PER_PAGE] so each page has at
- * least [MIN_NEW_VOICE] small creators and at most [MAX_SHORTS] Shorts when the batch allows.
+ * least [MIN_NEW_VOICE] small creators when the batch allows, and never more than [MAX_SHORTS] Shorts.
  *
  * A page short of small creators swaps its lowest-ranked other picks for the best-ranked small
  * creators on later pages; a page with too many Shorts swaps its lowest-ranked Shorts for the
- * best-ranked videos on later pages. Within a page, picks stay in OpenAI's order. Every small
+ * best-ranked videos on later pages, and drops the Shorts nothing is left to swap with. Within a page, picks stay in OpenAI's order. Every small
  * creator is tagged "New voice".
  */
 class ApplyNewVoiceQuotaUseCase @Inject constructor() {
@@ -34,14 +34,19 @@ class ApplyNewVoiceQuotaUseCase @Inject constructor() {
         return placed
     }
 
+    /** Swaps extra Shorts for later videos; Shorts with nothing left to swap with are dropped. */
     private fun capShorts(page: MutableList<RankedPick>, later: MutableList<RankedPick>) {
         while (page.count { it.isShort } > MAX_SHORTS) {
             // Keep the page's small-creator count when possible.
             val victim = page.last { it.isShort }
             val replacement =
                 later.firstOrNull { !it.isShort && it.isSmall == victim.isSmall } ?: later.firstOrNull { !it.isShort }
-                    ?: return
-            swap(page, victim, later, replacement)
+            if (replacement == null) {
+                page.remove(victim)
+                later.remove(victim)
+            } else {
+                swap(page, victim, later, replacement)
+            }
         }
     }
 

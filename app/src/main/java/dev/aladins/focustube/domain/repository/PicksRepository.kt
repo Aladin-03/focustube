@@ -5,6 +5,7 @@ import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.PickBatch
 import dev.aladins.focustube.domain.model.RankedPick
+import dev.aladins.focustube.domain.model.Region
 import kotlinx.coroutines.flow.Flow
 
 /** For you: saved batches, the pages reached, and the two OpenAI steps of a Refresh. */
@@ -19,6 +20,13 @@ interface PicksRepository {
 
     /** The hash a batch made for [goal] carries; a batch with another hash is out of date. */
     fun goalHash(goal: String): String
+
+    /**
+     * The order the next Refresh searches [regions] in: regions the newest batch didn't have come
+     * first, then the rest take turns from where the last Refresh stopped, so with more regions
+     * than searches every region gets used over a few Refreshes. [searches] is how many it will run.
+     */
+    suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region>
 
     /** The newest batch's search phrases (the next Refresh writes different ones). */
     suspend fun latestPhrases(personaId: Long): List<String>

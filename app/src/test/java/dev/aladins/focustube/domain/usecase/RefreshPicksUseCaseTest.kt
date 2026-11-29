@@ -186,6 +186,20 @@ class RefreshPicksUseCaseTest {
     }
 
     @Test
+    fun withMoreRegionsThanSearches_regionsTakeTurns_andANewRegionGoesFirst() = runTest {
+        val rig = rig()
+        val six = listOf("US", "GB", "DE", "FR", "ES", "IT").map(::Region)
+        rig.personas.setRegions(1, six)
+        rig.refresh(1)
+        assertEquals(listOf("US", "GB", "DE", "FR"), rig.api.searchedRegions)
+        rig.refresh(1)
+        assertEquals(listOf("ES", "IT", "US", "GB"), rig.api.searchedRegions.drop(4))
+        rig.personas.setRegions(1, six + Region("IN"))
+        rig.refresh(1)
+        assertEquals(listOf("IN", "DE", "FR", "ES"), rig.api.searchedRegions.drop(8))
+    }
+
+    @Test
     fun aNetworkErrorMidwaySavesNothing() = runTest {
         val rig = rig()
         rig.refresh(1)

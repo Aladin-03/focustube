@@ -55,6 +55,16 @@ class ApplyNewVoiceQuotaUseCaseTest {
     }
 
     @Test
+    fun shortsWithNothingLeftToSwapWithAreDropped_soNoPageHasMoreThanTwo() {
+        // The last page: 7 videos, 5 of them Shorts.
+        val placed = apply(ranked(*Array(12) { "s" }, "b", "b", "bS", "bS", "bS", "bS", "bS"))
+        val last = page(placed, 1)
+        assertEquals(2, last.count { it.pick.candidate.video.isShort })
+        assertEquals(4, last.size)
+        assertEquals(16, placed.size)
+    }
+
+    @Test
     fun notEnoughSmallCreators_pageKeepsWhatThereIs_andAShortSmallCreatorRespectsTheCap() {
         val noSmall = apply(ranked(*Array(12) { "b" }))
         assertEquals(0, noSmall.count { it.isNewVoice })

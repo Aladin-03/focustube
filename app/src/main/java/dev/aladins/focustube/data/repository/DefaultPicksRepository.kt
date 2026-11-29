@@ -7,6 +7,7 @@ import dev.aladins.focustube.data.local.entity.PickBatchEntity
 import dev.aladins.focustube.data.local.entity.PickEntity
 import dev.aladins.focustube.data.mapper.toDomain
 import dev.aladins.focustube.data.mapper.toLevel
+import dev.aladins.focustube.data.mapper.toRegions
 import dev.aladins.focustube.data.mapper.toStored
 import dev.aladins.focustube.data.mapper.toStoredRegions
 import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
@@ -21,6 +22,7 @@ import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.PICKS_PER_PAGE
 import dev.aladins.focustube.domain.model.PickBatch
 import dev.aladins.focustube.domain.model.RankedPick
+import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.PicksRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,6 +67,16 @@ class DefaultPicksRepository @Inject constructor(
         preferences.setPicksPagesShown(personaId, batchId, pages)
 
     override fun goalHash(goal: String): String = GoalHash.forGoal(goal)
+
+    override suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region> {
+        if (regions.isEmpty()) return regions
+        val before = dao.latest(personaId)?.regions?.toRegions().orEmpty()
+        val start = preferences.picksRegionStart(personaId)
+        val turn = regions.indices.map { regions[(start + it) % regions.size] }
+        val order = (regions.filter { it !in before } + turn).distinct()
+        preferences.setPicksRegionStart(personaId, (start + searches) % regions.size)
+        return order
+    }
 
     override suspend fun latestPhrases(personaId: Long): List<String> =
         dao.latest(personaId)?.let { decodePhrases(it.phrases) }.orEmpty()
