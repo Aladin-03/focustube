@@ -121,6 +121,13 @@ class FakeChannelDao(
         it.personaId in activePersonas()
     }.map { it.channelId }.distinct()
 
+    override suspend fun uploadsMatching(personaId: Long, pattern: String, limit: Int): List<VideoEntity> {
+        val word = pattern.trim('%').lowercase()
+        return personaUploads(personaId).map { it.second }
+            .filter { word in it.title.lowercase() || word in it.description.lowercase() }
+            .take(limit)
+    }
+
     override suspend fun uploadIds(channelId: String) = uploads.value.filter {
         it.channelId == channelId
     }.map { it.videoId }

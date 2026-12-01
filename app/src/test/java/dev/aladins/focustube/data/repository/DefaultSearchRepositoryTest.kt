@@ -1,15 +1,21 @@
 package dev.aladins.focustube.data.repository
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
+import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.SearchMode
 import dev.aladins.focustube.testing.DirectTransactionRunner
+import dev.aladins.focustube.testing.FakeOpenAiApi
 import dev.aladins.focustube.testing.FakeSearchDao
+import dev.aladins.focustube.testing.FakeSettingsStore
 import dev.aladins.focustube.testing.FakeVideoDao
 import dev.aladins.focustube.testing.FakeYouTubeApi
+import java.io.File
 import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -21,7 +27,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** Cache-first search: the YouTube calls (and units) each action really makes. */
 class DefaultSearchRepositoryTest {
@@ -30,7 +38,12 @@ class DefaultSearchRepositoryTest {
     private val searchDao = FakeSearchDao(videoDao)
     private var now = Instant.parse("2026-11-27T12:00:00Z")
     private val json = Json { ignoreUnknownKeys = true }
-    private val repository =
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    // Lazy: the preferences file lives in the temporary folder, which exists once the rule has run.
+    private val repository by lazy {
         DefaultSearchRepository(
             transaction = DirectTransactionRunner,
             searchDao = searchDao,
@@ -39,8 +52,15 @@ class DefaultSearchRepositoryTest {
             json = json,
             clock = object : Clock {
                 override fun now() = this@DefaultSearchRepositoryTest.now
-            }
+            },
+            preferences = AppPreferences(
+                PreferenceDataStoreFactory.create {
+                    File(folder.root, "prefs.preferences_pb")
+                }
+            ),
+            openAi = OpenAiDataSource(FakeOpenAiApi(), FakeSettingsStore(null), json)
         )
+    }
 
     private val usGbDe = listOf("US", "GB", "DE").map(::Region)
 

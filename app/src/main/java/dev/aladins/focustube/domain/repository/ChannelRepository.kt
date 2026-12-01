@@ -90,6 +90,12 @@ interface ChannelRepository {
     /** Drops channels nobody follows and channel searches, when older than 30 days. */
     suspend fun removeStale()
 
+    /**
+     * Saved uploads of the persona's channels mentioning [word] in the title or description (case
+     * ignored), newest first, at most [limit]. Callers narrow further (AI search: every word).
+     */
+    suspend fun uploadsMentioning(personaId: Long, word: String, limit: Int): List<Video>
+
     companion object {
         /** Most uploads saved per channel by the back catalog (the channel page can load more). */
         const val BACK_CATALOG_MAX = 300

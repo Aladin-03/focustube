@@ -10,6 +10,7 @@ import dev.aladins.focustube.data.repository.DefaultFeedbackRepository
 import dev.aladins.focustube.data.repository.DefaultHiddenChannelRepository
 import dev.aladins.focustube.data.repository.DefaultPicksRepository
 import dev.aladins.focustube.data.repository.DefaultRoadmapRepository
+import dev.aladins.focustube.data.repository.DefaultSearchRepository
 import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.usecase.ApplyNewVoiceQuotaUseCase
@@ -20,7 +21,9 @@ import dev.aladins.focustube.domain.usecase.DeleteRoadmapUseCase
 import dev.aladins.focustube.domain.usecase.FilterCandidatesUseCase
 import dev.aladins.focustube.domain.usecase.ObserveHiddenForPersonaUseCase
 import dev.aladins.focustube.domain.usecase.OwnChannelCandidatesUseCase
+import dev.aladins.focustube.domain.usecase.OwnChannelMatchesUseCase
 import dev.aladins.focustube.domain.usecase.RefreshPicksUseCase
+import dev.aladins.focustube.domain.usecase.SearchAiUseCase
 import dev.aladins.focustube.domain.usecase.SetThumbUseCase
 import java.io.File
 import kotlin.time.Clock
@@ -105,6 +108,26 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
         roadmaps, feedback, observeHidden, FilterCandidatesUseCase(), clock, scope
     )
     val deleteRoadmap = DeleteRoadmapUseCase(roadmaps, scope)
+
+    val searchDao = FakeSearchDao(channelRig.videoDao)
+    val searches = DefaultSearchRepository(
+        DirectTransactionRunner,
+        searchDao,
+        channelRig.videoDao,
+        YouTubeDataSource(api, json),
+        json,
+        clock,
+        preferences,
+        openAiSource
+    )
+    val ownMatches = OwnChannelMatchesUseCase(channelRig.repository)
+    val searchAi = SearchAiUseCase(
+        personas, settings, CheckBuildQuotaUseCase(quota), candidates, searches, channelRig.repository, ownMatches,
+        feedback, observeHidden, FilterCandidatesUseCase(), clock, scope
+    )
+
+    /** OpenAI calls of the AI search prompt so far. */
+    val searchRankCalls: Int get() = openAi.chatRequests.count { FakeOpenAiApi.isSearchRank(it) }
 
     /** OpenAI calls of the roadmap prompts so far. */
     val planCalls: Int get() = openAi.chatRequests.count { FakeOpenAiApi.isPlan(it) }

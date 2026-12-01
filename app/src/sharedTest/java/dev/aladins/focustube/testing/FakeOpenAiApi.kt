@@ -83,6 +83,8 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
                         """{"phrases":[$list]}"""
                     }
 
+                    system.startsWith("You rank YouTube search results") -> searchRank(request)
+
                     system.startsWith("You plan a learning roadmap") -> plan(request)
 
                     system.startsWith("You choose YouTube videos for each stage") -> assign(request)
@@ -106,6 +108,18 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
 
         fun isRank(request: ChatRequest) =
             request.messages.first().content.startsWith("You choose YouTube videos for one learner")
+
+        fun isSearchRank(request: ChatRequest) =
+            request.messages.first().content.startsWith("You rank YouTube search results")
+
+        /** AI search: the candidates in order, at most 15, each "Matches n" and "intermediate". */
+        fun searchRank(request: ChatRequest): String {
+            val count = request.messages.last().content.lineSequence().count { CANDIDATE_LINE.matches(it) }
+            val items = (1..minOf(count, 15)).joinToString(",") { n ->
+                """{"n":$n,"reason":"Matches $n","level":"intermediate"}"""
+            }
+            return """{"items":[$items]}"""
+        }
 
         fun isPlan(request: ChatRequest) = request.messages.first().content.startsWith("You plan a learning roadmap")
 

@@ -300,4 +300,7 @@ class DefaultChannelRepository @Inject constructor(
     private companion object {
         val MAX_AGE = 30.days
     }
+
+    override suspend fun uploadsMentioning(personaId: Long, word: String, limit: Int): List<Video> =
+        dao.uploadsMatching(personaId, "%" + word.replace("%", "").replace("_", "") + "%", limit).map { it.toDomain() }
 }

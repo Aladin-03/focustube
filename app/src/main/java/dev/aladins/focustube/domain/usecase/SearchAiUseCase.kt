@@ -1,0 +1,204 @@
+package dev.aladins.focustube.domain.usecase
+
+import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.HideRule
+import dev.aladins.focustube.domain.model.Region
+import dev.aladins.focustube.domain.model.SearchKey
+import dev.aladins.focustube.domain.model.SearchMode
+import dev.aladins.focustube.domain.repository.CandidateRepository
+import dev.aladins.focustube.domain.repository.ChannelRepository
+import dev.aladins.focustube.domain.repository.FeedbackRepository
+import dev.aladins.focustube.domain.repository.PersonaRepository
+import dev.aladins.focustube.domain.repository.SearchRepository
+import dev.aladins.focustube.domain.repository.SettingsRepository
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+
+/** What the AI search status line says while it runs. */
+enum class AiSearchStep { Searching, Ranking }
+
+/** A persona's AI search: the step running now (null when idle), which search, and the last run's error. */
+data class AiSearchState(val step: AiSearchStep? = null, val key: SearchKey? = null, val error: AppError? = null)
+
+/**
+ * AI search (ARCHITECTURE "AI search"): the query as typed in up to [REGIONS] regions in turn, the
+ * persona's own uploads that mention every word, [FilterCandidatesUseCase] (hide all, keep
+ * [KEEP] in YouTube's order, at least [SMALL_FLOOR] small creators), OpenAI ranks up to [RESULTS],
+ * then one save. About 105 to 210 units and 1 OpenAI call; a saved copy reopens for free.
+ *
+ * Nothing is saved unless every step works, and zero matches are not saved (the old results stay).
+ * When ranking fails after gathering, the candidates are kept per persona, query, regions and goal
+ * so Try again costs 0 units. One search at a time per persona (a second one is ignored), in the
+ * app scope, so leaving the tab doesn't lose it.
+ */
+@Singleton
+class SearchAiUseCase @Inject constructor(
+    private val personas: PersonaRepository,
+    private val settings: SettingsRepository,
+    private val checkQuota: CheckBuildQuotaUseCase,
+    private val candidates: CandidateRepository,
+    private val searches: SearchRepository,
+    private val channels: ChannelRepository,
+    private val ownMatches: OwnChannelMatchesUseCase,
+    private val feedback: FeedbackRepository,
+    private val observeHidden: ObserveHiddenForPersonaUseCase,
+    private val filter: FilterCandidatesUseCase,
+    private val clock: Clock,
+    @ApplicationScope private val appScope: CoroutineScope
+) {
+    private val states = MutableStateFlow<Map<Long, AiSearchState>>(emptyMap())
+    private val locks = ConcurrentHashMap<Long, Mutex>()
+
+    /** Candidates gathered by a search whose ranking failed: what to rank and the regions searched. */
+    private data class Gathered(val candidates: List<Candidate>, val searched: List<Region>)
+
+    private val waitingForRank = CandidateCache<Triple<String, String, String?>, Gathered>()
+
+    fun observe(personaId: Long): Flow<AiSearchState> = states.map { it[personaId] ?: AiSearchState() }
+
+    /** Runs [invoke] in the app scope. */
+    fun launch(key: SearchKey, refresh: Boolean) {
+        appScope.launch { invoke(key, refresh) }
+    }
+
+    /**
+     * Makes sure [key] (an AI search) has saved results: a saved copy is only marked used (0 cost)
+     * unless [refresh]. A search already running for the persona makes this one a no-op.
+     */
+    suspend operator fun invoke(key: SearchKey, refresh: Boolean): AppResult<Unit> {
+        require(key.mode == SearchMode.Ai)
+        if (!refresh && searches.observe(key).first() != null) {
+            searches.touch(key)
+            return AppResult.Success(Unit)
+        }
+        val lock = locks.getOrPut(key.personaId) { Mutex() }
+        if (!lock.tryLock()) return AppResult.Success(Unit)
+        return try {
+            set(key, AiSearchState(step = AiSearchStep.Searching, key = key))
+            val result = search(key)
+            set(key, AiSearchState(key = key, error = (result as? AppResult.Failure)?.error))
+            result
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    @Suppress("ReturnCount")
+    private suspend fun search(key: SearchKey): AppResult<Unit> {
+        val persona = personas.observe(key.personaId).first() ?: return AppResult.Failure(AppError.NotFound)
+        if (!settings.observeHasOpenAiKey().first()) return AppResult.Failure(AppError.NoOpenAiKey)
+        if (key.query.isBlank()) return AppResult.Success(Unit)
+        val goal = persona.goal?.takeIf { it.isNotBlank() }
+        val cacheKey = Triple(key.normalizedQuery, key.regionsKey, goal?.let(searches::goalHash))
+        val gathered =
+            waitingForRank.get(key.personaId, cacheKey)
+                ?: when (val result = gather(key)) {
+                    is AppResult.Failure -> return result
+                    is AppResult.Success -> result.value
+                }
+        if (gathered.candidates.isEmpty()) return AppResult.Failure(AppError.NoResults)
+
+        set(key, AiSearchState(step = AiSearchStep.Ranking, key = key))
+        val yours = channels.observeFollowedIds(key.personaId).first()
+        val summary = if (goal != null) feedback.summary(key.personaId) else FeedbackSummary()
+        val ranked =
+            when (val result = searches.rankAi(key.query, goal, summary, gathered.candidates, yours, RESULTS)) {
+                is AppResult.Failure -> {
+                    waitingForRank.put(key.personaId, cacheKey, gathered)
+                    return result
+                }
+
+                is AppResult.Success -> result.value
+            }
+        waitingForRank.clear(key.personaId)
+        // No usable match: nothing saved, the old results (if any) stay.
+        if (ranked.isEmpty()) return AppResult.Failure(AppError.NoResults)
+        searches.saveAi(key, gathered.searched, goal, ranked)
+        return AppResult.Success(Unit)
+    }
+
+    /** Pre-check, the searches (interleaved by region), own-channel matches, details and the filter. */
+    @Suppress("ReturnCount")
+    private suspend fun gather(key: SearchKey): AppResult<Gathered> {
+        checkQuota(MIN_UNITS)?.let { return AppResult.Failure(it) }
+        val searched = searches.searchOrder(key.personaId, key.regions, REGIONS).take(REGIONS)
+        val perRegion = mutableListOf<List<String>>()
+        for (region in searched) {
+            when (val result = candidates.search(listOf(key.query), listOf(region))) {
+                is AppResult.Failure -> return result
+                is AppResult.Success -> perRegion += result.value
+            }
+        }
+        // First of each region, then the second..., keeping YouTube's relevance order.
+        val found = (
+            0 until (
+                perRegion.maxOfOrNull {
+                    it.size
+                } ?: 0
+                )
+            ).flatMap { i -> perRegion.mapNotNull { it.getOrNull(i) } }
+        val own = ownMatches(key.personaId, key.query)
+        val hidden = observeHidden(key.personaId).first()
+        val details =
+            when (
+                val result = candidates.details(
+                    filter.byId(
+                        found,
+                        hidden,
+                        HideRule.HideAll,
+                        own.map {
+                            it.video.id
+                        }.toSet()
+                    )
+                )
+            ) {
+                is AppResult.Failure -> return result
+                is AppResult.Success -> result.value
+            }
+        val now = clock.now()
+        val fromSearch = filter(details, hidden, rules(key.regions, KEEP, SMALL_FLOOR, now))
+        val fromOwn = filter(own, hidden, rules(key.regions, OwnChannelMatchesUseCase.MAX, 0, now))
+        return AppResult.Success(Gathered(fromSearch + fromOwn, searched))
+    }
+
+    private fun rules(regions: List<Region>, keep: Int, floor: Int, now: kotlin.time.Instant) =
+        FilterCandidatesUseCase.Rules(
+            hideRule = HideRule.HideAll,
+            regions = regions,
+            keep = keep,
+            smallCreatorFloor = floor,
+            now = now,
+            order = FilterCandidatesUseCase.CandidateOrder.AsGathered
+        )
+
+    private fun set(key: SearchKey, state: AiSearchState) = states.update { it + (key.personaId to state) }
+
+    companion object {
+        /** Regions searched per AI search (one `search.list` each). */
+        const val REGIONS = 2
+
+        /** Search results kept for ranking, and small creators among them when there are that many. */
+        const val KEEP = 40
+        const val SMALL_FLOOR = 8
+
+        /** Results OpenAI returns at most. */
+        const val RESULTS = 15
+
+        /** An AI search doesn't start with less than this left today (it spends 105 to 210). */
+        const val MIN_UNITS = 220L
+    }
+}

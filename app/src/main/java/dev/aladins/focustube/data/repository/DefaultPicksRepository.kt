@@ -16,6 +16,7 @@ import dev.aladins.focustube.data.remote.openai.prompts.PickPhrasesPrompt
 import dev.aladins.focustube.data.remote.openai.prompts.PromptText
 import dev.aladins.focustube.data.remote.openai.prompts.RankAnswer
 import dev.aladins.focustube.data.remote.openai.prompts.RankPicksPrompt
+import dev.aladins.focustube.data.remote.openai.prompts.toRanked
 import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
@@ -138,11 +139,11 @@ class DefaultPicksRepository @Inject constructor(
             system = RankPicksPrompt.system(limit),
             user = RankPicksPrompt.user(goal, feedback, candidates),
             deserializer = RankAnswer.serializer(),
-            isUsable = { ranked(it, candidates, limit).size >= enough }
+            isUsable = { it.toRanked(candidates, limit).size >= enough }
         )
         return when (answer) {
             is AppResult.Failure -> answer
-            is AppResult.Success -> AppResult.Success(ranked(answer.value, candidates, limit))
+            is AppResult.Success -> AppResult.Success(answer.value.toRanked(candidates, limit))
         }
     }
 
@@ -174,12 +175,6 @@ class DefaultPicksRepository @Inject constructor(
         answer.phrases.map { PromptText.clean(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(count)
 
     /** OpenAI's items in its order, each number used once and inside the list, with a reason; at most [limit]. */
-    private fun ranked(answer: RankAnswer, candidates: List<Candidate>, limit: Int): List<RankedPick> = answer.items
-        .filter { it.n in 1..candidates.size && it.reason.isNotBlank() }
-        .distinctBy { it.n }
-        .take(limit)
-        .map { RankedPick(candidates[it.n - 1], PromptText.oneLine(it.reason), it.level.toLevel()) }
-
     private fun decodePhrases(stored: String): List<String> = try {
         json.decodeFromString(PHRASES, stored)
     } catch (_: SerializationException) {

@@ -1,6 +1,5 @@
 package dev.aladins.focustube.data.remote.openai.prompts
 
-import dev.aladins.focustube.core.common.format.compactCount
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.PlannedStage
 import kotlinx.serialization.Serializable
@@ -12,9 +11,6 @@ import kotlinx.serialization.Serializable
  */
 object AssignRoadmapPrompt {
     const val VERSION = 1
-
-    /** Description characters sent per candidate. */
-    private const val DESCRIPTION_CHARS = 200
 
     val SYSTEM: String =
         """
@@ -43,14 +39,7 @@ object AssignRoadmapPrompt {
         append('\n')
         append("Candidates (n. title | channel | length | subscribers | found for stage | description start):\n")
         candidates.forEachIndexed { i, c ->
-            val v = c.video
-            append(i + 1).append(". ")
-            append(PromptText.clean(v.title)).append(" | ")
-            append(PromptText.clean(v.channelTitle)).append(" | ")
-            append(PromptText.length(v.durationSeconds)).append(if (v.isShort) " Short" else "").append(" | ")
-            append(c.subscriberCount?.let(::compactCount) ?: "hidden").append(" | ")
-            append(foundFor[v.id]?.toString() ?: "yours").append(" | ")
-            append(PromptText.clean(v.description).take(DESCRIPTION_CHARS)).append('\n')
+            append(PromptText.candidateLine(i + 1, c, foundFor[c.video.id]?.toString() ?: "yours")).append('\n')
         }
     }
 }

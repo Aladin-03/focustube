@@ -8,13 +8,27 @@ import dev.aladins.focustube.data.local.entity.SearchCacheEntity
 import dev.aladins.focustube.data.local.entity.SearchResultEntity
 import dev.aladins.focustube.data.mapper.toDomain
 import dev.aladins.focustube.data.mapper.toEntity
+import dev.aladins.focustube.data.mapper.toLevel
 import dev.aladins.focustube.data.mapper.toRegions
+import dev.aladins.focustube.data.mapper.toStored
+import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
+import dev.aladins.focustube.data.remote.openai.prompts.RankAnswer
+import dev.aladins.focustube.data.remote.openai.prompts.RankSearchPrompt
+import dev.aladins.focustube.data.remote.openai.prompts.toRanked
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
+import dev.aladins.focustube.data.settings.AppPreferences
+import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.RecentSearch
+import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SavedSearch
 import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.SearchMode
+import dev.aladins.focustube.domain.model.SearchResult
 import dev.aladins.focustube.domain.repository.SearchRepository
+import dev.aladins.focustube.domain.usecase.nextStart
+import dev.aladins.focustube.domain.usecase.orderRegions
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
@@ -22,16 +36,18 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
 /**
- * Classic search, cache first. Page 1 is fetched only when nothing usable is saved for the key, or
+ * Saved searches. Classic search, cache first. Page 1 is fetched only when nothing usable is saved for the key, or
  * on Refresh. Each page is one search.list call (100 units) for one region, plus one videos.list
  * call (1 unit) for the details. Page 1 uses the persona's first region; "More results" takes the
  * other regions in turn, then their next pages. Saves older than 30 days count as missing.
+ * AI searches are gathered and ranked by `SearchAiUseCase` and stored here with [saveAi].
  */
 @Singleton
 class DefaultSearchRepository @Inject constructor(
@@ -40,7 +56,9 @@ class DefaultSearchRepository @Inject constructor(
     private val videoDao: VideoDao,
     private val youTube: YouTubeDataSource,
     private val json: Json,
-    private val clock: Clock
+    private val clock: Clock,
+    private val preferences: AppPreferences,
+    private val openAi: OpenAiDataSource
 ) : SearchRepository {
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observe(key: SearchKey): Flow<SavedSearch?> =
@@ -49,18 +67,22 @@ class DefaultSearchRepository @Inject constructor(
                 if (cache == null || cache.isStale()) {
                     flowOf(null)
                 } else {
-                    searchDao.observeResultVideos(cache.id).map { rows ->
+                    searchDao.observeResults(cache.id).map { rows ->
                         SavedSearch(
                             query = cache.query,
-                            videos = rows.map { it.toDomain() },
+                            results = rows.map {
+                                SearchResult(it.video.toDomain(), it.reason, it.level.toLevel(), it.isNewVoice)
+                            },
                             savedAt = Instant.fromEpochMilliseconds(cache.createdAt),
-                            hasMore = nextPage(cache) != null
+                            hasMore = nextPage(cache) != null,
+                            goalHash = cache.goalHash
                         )
                     }
                 }
             }
 
     override suspend fun search(key: SearchKey, refresh: Boolean): AppResult<Unit> {
+        require(key.mode == SearchMode.Classic) { "AI searches go through SearchAiUseCase" }
         val existing = searchDao.getCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey)
         val now = clock.now().toEpochMilliseconds()
         if (!refresh && existing != null && !existing.isStale()) {
@@ -104,6 +126,89 @@ class DefaultSearchRepository @Inject constructor(
         }
         return AppResult.Success(Unit)
     }
+
+    override suspend fun touch(key: SearchKey) {
+        val cache = searchDao.getCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey) ?: return
+        searchDao.touch(cache.id, clock.now().toEpochMilliseconds())
+    }
+
+    override suspend fun saveAi(key: SearchKey, searched: List<Region>, goal: String?, results: List<RankedPick>) {
+        val now = clock.now().toEpochMilliseconds()
+        transaction {
+            val existing = searchDao.getCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey)
+            val cache = SearchCacheEntity(
+                id = existing?.id ?: 0,
+                personaId = key.personaId,
+                query = key.query.trim(),
+                queryNormalized = key.normalizedQuery,
+                mode = key.mode.stored,
+                regions = key.regionsKey,
+                regionOrder = searched.joinToString(",") { it.code },
+                pagesLoaded = 1,
+                pageTokens = encodeTokens(emptyMap()),
+                createdAt = now,
+                lastUsedAt = now,
+                goalHash = goal?.takeIf { it.isNotBlank() }?.let(GoalHash::forGoal)
+            )
+            val cacheId = if (existing ==
+                null
+            ) {
+                searchDao.insertCache(cache)
+            } else {
+                cache.id.also { searchDao.updateCache(cache) }
+            }
+            searchDao.replaceResults(
+                cacheId,
+                results.mapIndexed { i, r ->
+                    SearchResultEntity(
+                        cacheId,
+                        r.candidate.video.id,
+                        i,
+                        r.reason,
+                        r.level?.toStored(),
+                        r.candidate.isSmallCreator
+                    )
+                }
+            )
+        }
+    }
+
+    override fun goalHash(goal: String): String = GoalHash.forGoal(goal)
+
+    override suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region> {
+        if (regions.isEmpty()) return regions
+        val before = searchDao.observeRecent(
+            personaId,
+            SearchMode.Ai.stored,
+            1
+        ).first().firstOrNull()?.regions?.toRegions().orEmpty()
+        val start = preferences.searchRegionStart(personaId)
+        preferences.setSearchRegionStart(personaId, nextStart(start, searches, regions.size))
+        return orderRegions(regions, before, start)
+    }
+
+    override suspend fun rankAi(
+        query: String,
+        goal: String?,
+        feedback: FeedbackSummary,
+        candidates: List<Candidate>,
+        yours: Set<String>,
+        limit: Int
+    ): AppResult<List<RankedPick>> = when (
+        val answer = openAi.chatJson(
+            system = RankSearchPrompt.system(limit),
+            user = RankSearchPrompt.user(query, goal, feedback, candidates, yours),
+            deserializer = RankAnswer.serializer()
+        )
+    ) {
+        is AppResult.Failure -> answer
+        is AppResult.Success -> AppResult.Success(answer.value.toRanked(candidates, limit))
+    }
+
+    override fun observeMode(personaId: Long): Flow<SearchMode?> =
+        preferences.searchMode(personaId).map { stored -> SearchMode.entries.firstOrNull { it.name == stored } }
+
+    override suspend fun setMode(personaId: Long, mode: SearchMode) = preferences.setSearchMode(personaId, mode.name)
 
     override suspend fun loadMore(key: SearchKey): AppResult<Unit> {
         val cache =

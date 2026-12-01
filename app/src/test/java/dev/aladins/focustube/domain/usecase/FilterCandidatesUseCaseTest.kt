@@ -115,4 +115,13 @@ class FilterCandidatesUseCaseTest {
         assertEquals(2, few.count { it.isSmallCreator })
         assertEquals(8, few.size)
     }
+
+    @Test
+    fun asGatheredKeepsTheGatheredOrder_viewsPerDayStaysTheDefault() {
+        val list = listOf(c("slow", views = 10), c("fast", views = 9_000), c("mid", views = 500))
+        assertEquals(listOf("fast", "mid", "slow"), ids(filter(list, HiddenSet(), rules())))
+        val gathered = rules().copy(order = FilterCandidatesUseCase.CandidateOrder.AsGathered)
+        assertEquals(listOf("slow", "fast", "mid"), ids(filter(list, HiddenSet(), gathered)))
+        assertEquals(listOf("slow", "fast"), ids(filter(list, HiddenSet(), gathered.copy(keep = 2))))
+    }
 }

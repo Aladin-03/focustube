@@ -64,6 +64,20 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         dataStore.edit { it[picksRegionStartKey(personaId)] = start }
     }
 
+    /** The Search mode (AI / Classic) the persona used last; null at first. */
+    fun searchMode(personaId: Long): Flow<String?> = dataStore.data.map { it[searchModeKey(personaId)] }
+
+    suspend fun setSearchMode(personaId: Long, mode: String) {
+        dataStore.edit { it[searchModeKey(personaId)] = mode }
+    }
+
+    /** Where the persona's next AI search starts in its regions (regions take turns). */
+    suspend fun searchRegionStart(personaId: Long): Int = dataStore.data.first()[searchRegionStartKey(personaId)] ?: 0
+
+    suspend fun setSearchRegionStart(personaId: Long, start: Int) {
+        dataStore.edit { it[searchRegionStartKey(personaId)] = start }
+    }
+
     /** The Picks view (For you / Roadmap) the persona had open last; null at first. */
     fun picksView(personaId: Long): Flow<String?> = dataStore.data.map { it[picksViewKey(personaId)] }
 
@@ -112,6 +126,10 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         fun picksRegionStartKey(personaId: Long) = intPreferencesKey("picks_region_start_$personaId")
 
         fun picksViewKey(personaId: Long) = stringPreferencesKey("picks_view_$personaId")
+
+        fun searchModeKey(personaId: Long) = stringPreferencesKey("search_mode_$personaId")
+
+        fun searchRegionStartKey(personaId: Long) = intPreferencesKey("search_region_start_$personaId")
 
         fun roadmapCollapsedKey(roadmapId: Long) = stringSetPreferencesKey("roadmap_collapsed_$roadmapId")
 
