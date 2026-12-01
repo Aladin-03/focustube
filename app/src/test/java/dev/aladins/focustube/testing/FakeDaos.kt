@@ -6,6 +6,7 @@ import dev.aladins.focustube.data.local.dao.VideoDao
 import dev.aladins.focustube.data.local.database.TransactionRunner
 import dev.aladins.focustube.data.local.entity.SearchCacheEntity
 import dev.aladins.focustube.data.local.entity.SearchResultEntity
+import dev.aladins.focustube.data.local.entity.SearchResultRow
 import dev.aladins.focustube.data.local.entity.VideoEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,6 +97,12 @@ class FakeSearchDao(private val videos: FakeVideoDao) : SearchDao {
 
     override fun observeResultVideos(cacheId: Long): Flow<List<VideoEntity>> = combine(results, videos.rows) { r, v ->
         r.filter { it.cacheId == cacheId }.sortedBy { it.rank }.mapNotNull { v[it.videoId] }
+    }
+
+    override fun observeResults(cacheId: Long): Flow<List<SearchResultRow>> = combine(results, videos.rows) { r, v ->
+        r.filter { it.cacheId == cacheId }.sortedBy { it.rank }.mapNotNull { res ->
+            v[res.videoId]?.let { SearchResultRow(it, res.rank, res.reason, res.level, res.isNewVoice) }
+        }
     }
 
     override suspend fun resultVideoIds(cacheId: Long): List<String> = results.value.filter {

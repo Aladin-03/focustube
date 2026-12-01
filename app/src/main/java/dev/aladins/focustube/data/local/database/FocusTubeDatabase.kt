@@ -64,7 +64,7 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         RoadmapStageEntity::class,
         RoadmapVideoEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         // v2 (Milestone 3): video, search_cache, search_result, quota_log.
@@ -78,7 +78,9 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         // v6 (Milestone 6): pick_batch, pick, feedback, hidden_channel.
         AutoMigration(from = 5, to = 6),
         // v7 (Milestone 6.1): roadmap, roadmap_stage, roadmap_video.
-        AutoMigration(from = 6, to = 7)
+        AutoMigration(from = 6, to = 7),
+        // v8 (Milestone 7): search_cache.goal_hash, search_result.is_new_voice.
+        AutoMigration(from = 7, to = 8)
     ]
 )
 abstract class FocusTubeDatabase : RoomDatabase() {
