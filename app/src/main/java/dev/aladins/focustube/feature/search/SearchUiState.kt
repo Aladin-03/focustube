@@ -1,18 +1,26 @@
 package dev.aladins.focustube.feature.search
 
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SavedSearch
+import dev.aladins.focustube.domain.model.SearchMode
+import dev.aladins.focustube.domain.model.SearchResult
 import dev.aladins.focustube.domain.model.ShortsFilter
 import dev.aladins.focustube.domain.model.Video
+import dev.aladins.focustube.domain.usecase.AiSearchStep
 import dev.aladins.focustube.domain.usecase.LibraryMarks
 
-/** Everything Classic search (12) shows. */
+/** Everything AI search (11) and Classic search (12) show. */
 data class SearchUiState(
     val persona: Persona? = null,
+    /** AI or Classic (the toggle), remembered per persona. */
+    val mode: SearchMode = SearchMode.Classic,
+    /** A saved OpenAI key: without one AI mode shows "Add your OpenAI key". */
+    val hasKey: Boolean = true,
     /** The persona's regions (the chip and the region sheet). */
     val regions: List<Region> = emptyList(),
     val defaultRegions: List<Region> = Region.Defaults,
@@ -25,18 +33,35 @@ data class SearchUiState(
     /** The last request's error; saved results stay visible alongside it. */
     val error: AppError? = null,
     val quota: QuotaStatus? = null,
-    /** Saved searches with the current regions, most recently used first. */
+    /** Saved searches of this mode with the current regions, most recently used first. */
     val recent: List<RecentSearch> = emptyList(),
     /** Watch later ids and watch progress (bookmarks and progress bars on rows). */
-    val marks: LibraryMarks = LibraryMarks()
+    val marks: LibraryMarks = LibraryMarks(),
+    /** AI search: the step running for this search (status line), or null. */
+    val aiStep: AiSearchStep? = null,
+    /** AI search: saved results minus what the persona hid since (watched, completed, thumbs down, hidden channels). */
+    val aiResults: List<SearchResult> = emptyList(),
+    /** AI search: the persona's channels ("Your channel" tag, "In My channels" in the sheet). */
+    val followedChannelIds: Set<String> = emptySet(),
+    /** AI search: the saved results were ranked for another goal (or none). */
+    val goalChanged: Boolean = false,
+    /** Thumbs down or Never show channel to undo (snackbar). */
+    val undo: PickUndo? = null,
+    /** A Mark complete to undo (snackbar). */
+    val completeUndo: Video? = null
 ) {
+    val isAi: Boolean get() = mode == SearchMode.Ai
+
+    /** "Not for my goal" is offered only in personas with a goal. */
+    val hasGoal: Boolean get() = !persona?.goal.isNullOrBlank()
+
     /** Saved results after the All / Videos / Shorts filter (filtering costs nothing). */
     val visibleVideos: List<Video> get() = saved?.let { filter.apply(it.videos) }.orEmpty()
 
     /** YouTube's daily limit is reached: show the banner, disable Refresh and More results. */
     val isLimitReached: Boolean get() = quota?.isExhausted == true || error == AppError.QuotaExceeded
 
-    val canRefresh: Boolean get() = saved != null && !isLoading && !isLimitReached
+    val canRefresh: Boolean get() = saved != null && !isLoading && !isLimitReached && (!isAi || hasKey)
 
-    val canLoadMore: Boolean get() = saved?.hasMore == true && !isLoadingMore && !isLimitReached
+    val canLoadMore: Boolean get() = !isAi && saved?.hasMore == true && !isLoadingMore && !isLimitReached
 }

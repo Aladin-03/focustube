@@ -32,7 +32,8 @@ import kotlin.time.Instant
  * and "Completed" tags, a thin progress bar if started, and the Watch later bookmark. With
  * [onToggleComplete] the Mark complete check sits under the bookmark (both 44 dp, so the row keeps
  * its height). A scored video shows its [level] with a LevelMeter. Roadmap rows add the "Watched"
- * and "New voice" tags, a [below] slot (the reason box) and ⋯ ([onMore]) beside it.
+ * and "New voice" tags, a [below] slot (the reason box) and ⋯ ([onMore]) beside it; AI search rows
+ * add "Your channel" ([isYourChannel]) and "New voice".
  */
 @Composable
 fun VideoListItem(
@@ -47,6 +48,7 @@ fun VideoListItem(
     level: Level? = null,
     showWatchedTag: Boolean = false,
     isNewVoice: Boolean = false,
+    isYourChannel: Boolean = false,
     below: (@Composable () -> Unit)? = null,
     onMore: (() -> Unit)? = null
 ) {
@@ -62,6 +64,7 @@ fun VideoListItem(
             progress = marks.progress[video.id]?.fraction?.takeIf { it > 0f },
             tags = {
                 if (level != null) VideoLevelMeter(level)
+                if (isYourChannel) VideoTag(R.string.tag_your_channel, TagStyle.YourChannel)
                 if (isNewVoice) VideoTag(R.string.tag_new_voice, TagStyle.NewVoice)
                 if (showWatchedTag && isWatched) VideoTag(R.string.tag_watched, TagStyle.Watched)
                 if (showShortTag && video.isShort) VideoTag(R.string.tag_short, TagStyle.Short)

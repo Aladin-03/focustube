@@ -8,6 +8,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.core.ui.PickUndo
+import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.HiddenSet
+import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RecentSearch
@@ -16,19 +20,33 @@ import dev.aladins.focustube.domain.model.SavedSearch
 import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.SearchMode
 import dev.aladins.focustube.domain.model.ShortsFilter
+import dev.aladins.focustube.domain.model.Thumb
+import dev.aladins.focustube.domain.model.Video
+import dev.aladins.focustube.domain.repository.ChannelRepository
+import dev.aladins.focustube.domain.repository.HiddenChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.QuotaRepository
 import dev.aladins.focustube.domain.repository.SearchRepository
 import dev.aladins.focustube.domain.repository.SettingsRepository
+import dev.aladins.focustube.domain.usecase.AiSearchState
+import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
 import dev.aladins.focustube.domain.usecase.LibraryMarks
+import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
+import dev.aladins.focustube.domain.usecase.ObserveHiddenForPersonaUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
+import dev.aladins.focustube.domain.usecase.SearchAiUseCase
+import dev.aladins.focustube.domain.usecase.SetThumbUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -40,8 +58,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Classic search (12) for the current persona. Saved results first: the same search again costs
- * 0 units; Refresh and "More results" call YouTube. Filtering never calls YouTube.
+ * AI search (11) and Classic search (12) for the current persona, switched by the AI / Classic
+ * toggle (remembered per persona). Saved results first: the same search again costs 0 units.
+ * Classic: Refresh and "More results" call YouTube; filtering never does. AI: [SearchAiUseCase]
+ * runs in the app scope; rows leave at once when hidden (Undo puts them back).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -49,9 +69,18 @@ class SearchViewModel @Inject constructor(
     private val personas: PersonaRepository,
     private val searches: SearchRepository,
     quota: QuotaRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     observeMarks: ObserveLibraryMarksUseCase,
-    private val toggleWatchLater: ToggleWatchLaterUseCase
+    private val toggleWatchLater: ToggleWatchLaterUseCase,
+    private val searchAi: SearchAiUseCase,
+    observeHidden: ObserveHiddenForPersonaUseCase,
+    channels: ChannelRepository,
+    private val hiddenChannels: HiddenChannelRepository,
+    private val setThumb: SetThumbUseCase,
+    private val markComplete: MarkCompleteUseCase,
+    private val undoComplete: UndoCompleteUseCase,
+    private val followChannel: FollowChannelUseCase,
+    @ApplicationScope private val appScope: CoroutineScope
 ) : ViewModel() {
     /** The search field's text. */
     val query = TextFieldState()
@@ -63,18 +92,35 @@ class SearchViewModel @Inject constructor(
     private val submitted = MutableStateFlow<SearchKey?>(null)
     private val filter = MutableStateFlow(ShortsFilter.All)
     private val request = MutableStateFlow(RequestState())
+    private val local = MutableStateFlow(Local())
 
     private val persona = personas.observeCurrent().filterNotNull()
+
+    private val hasKey = settings.observeHasOpenAiKey()
+
+    /** The mode used last, or at first AI for a persona with a goal and a key, otherwise Classic. */
+    private val mode: Flow<SearchMode> =
+        persona.flatMapLatest { p ->
+            combine(searches.observeMode(p.id), hasKey) { stored, key ->
+                stored ?: if (!p.goal.isNullOrBlank() && key) SearchMode.Ai else SearchMode.Classic
+            }
+        }.distinctUntilChanged()
 
     private val saved = submitted.flatMapLatest { key -> if (key == null) flowOf(null) else searches.observe(key) }
 
     private val recent =
-        persona.flatMapLatest { p ->
+        combine(persona, mode, ::Pair).flatMapLatest { (p, m) ->
             val regionsKey = p.regions.map { it.code }.sorted()
-            searches.observeRecent(p.id, SearchMode.Classic).map { list ->
+            searches.observeRecent(p.id, m).map { list ->
                 list.filter { it.regions.map { r -> r.code }.sorted() == regionsKey }
             }
         }
+
+    /** The running AI search, what the persona hides now, and its channels. */
+    private val ai =
+        persona.flatMapLatest { p ->
+            combine(searchAi.observe(p.id), observeHidden(p.id), channels.observeFollowedIds(p.id), ::AiExtras)
+        }.onStart { emit(AiExtras()) }
 
     val uiState: StateFlow<SearchUiState> =
         combine(
@@ -87,19 +133,16 @@ class SearchViewModel @Inject constructor(
                 ::Triple
             ),
             combine(submitted, saved, filter, ::Triple),
-            combine(request, recent.onStart { emit(emptyList()) }, ::Pair),
-            library
-        ) { (p, defaults, q), (key, savedSearch, filterValue), (req, rec), marks ->
-            buildState(
-                p,
-                defaults,
-                q,
-                key,
-                savedSearch,
-                filterValue,
-                req,
-                rec
-            ).copy(marks = marks)
+            combine(request, recent.onStart { emit(emptyList()) }, local, ::Triple),
+            combine(library, mode, hasKey, ::Triple),
+            ai
+        ) { (p, defaults, q), (key, savedSearch, filterValue), (req, rec, l), (marks, m, key2), extras ->
+            val classic = buildState(p, defaults, q, key, savedSearch, filterValue, req, rec).copy(marks = marks)
+            if (m == SearchMode.Classic) {
+                classic.copy(hasKey = key2)
+            } else {
+                aiState(classic, key, savedSearch, extras, l).copy(mode = m, hasKey = key2)
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SearchUiState())
 
     init {
@@ -124,12 +167,37 @@ class SearchViewModel @Inject constructor(
 
     fun onRefresh() {
         val key = submitted.value ?: return
+        if (key.mode == SearchMode.Ai) {
+            if (uiState.value.canRefresh) searchAi.launch(key, refresh = true)
+            return
+        }
         run(isMore = false) { searches.search(key, refresh = true) }
+    }
+
+    /** AI search's Try again: a failed refresh asks again; a failed first search searches again. */
+    fun onTryAgain() {
+        val key = submitted.value ?: return
+        if (key.mode == SearchMode.Ai) {
+            searchAi.launch(key, refresh = uiState.value.saved != null)
+        } else {
+            onSearch()
+        }
     }
 
     fun onLoadMore() {
         val key = submitted.value ?: return
+        if (key.mode == SearchMode.Ai) return
         run(isMore = true) { searches.loadMore(key) }
+    }
+
+    /** Switches AI / Classic (remembered per persona); an open search runs again, cache first. */
+    fun onModeChange(value: SearchMode) {
+        viewModelScope.launch {
+            val p = currentPersona() ?: return@launch
+            searches.setMode(p.id, value)
+            val key = submitted.value ?: return@launch
+            search(p.id, key.regions, refresh = false, mode = value)
+        }
     }
 
     /** Saves or removes a result from the persona's Watch later. */
@@ -156,7 +224,7 @@ class SearchViewModel @Inject constructor(
     fun onRecentRemove(recent: RecentSearch) {
         viewModelScope.launch {
             val p = currentPersona() ?: return@launch
-            searches.remove(SearchKey(p.id, recent.query, SearchMode.Classic, recent.regions))
+            searches.remove(SearchKey(p.id, recent.query, currentMode(), recent.regions))
         }
     }
 
@@ -170,14 +238,77 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    /** AI search: Mark complete (the row leaves, Undo) or undo it. */
+    fun onToggleComplete(video: Video) {
+        val done = video.id in uiState.value.marks.completedIds
+        withPersona { id ->
+            if (done) {
+                undoComplete(id, video.id)
+            } else {
+                appScope.launch { markComplete(id, video) }
+                local.update { it.copy(completeUndo = video) }
+            }
+        }
+    }
+
+    fun onUndoComplete() {
+        val video = local.value.completeUndo ?: return
+        local.update { it.copy(completeUndo = null) }
+        withPersona { id -> undoComplete(id, video.id) }
+    }
+
+    fun onCompleteUndoDismissed() = local.update { it.copy(completeUndo = null) }
+
+    /** "Not for my goal" (a thumbs down): the row leaves at once (Undo). */
+    fun onThumbDown(video: Video) = withPersona { id ->
+        val before = setThumb(id, video, Thumb.Down)
+        if (before != Thumb.Down) local.update { it.copy(undo = PickUndo.ThumbDown(video, before)) }
+    }
+
+    /** "Never show [channel]": its rows leave at once (Undo). */
+    fun onNeverShowChannel(video: Video) = withPersona { id ->
+        hiddenChannels.hide(id, video.channelId)
+        local.update { it.copy(undo = PickUndo.HiddenChannel(video.channelId, video.channelTitle)) }
+    }
+
+    fun onAddChannel(video: Video) = withPersona { id -> followChannel(id, video.channelId) }
+
+    fun onUndo() {
+        val undo = local.value.undo ?: return
+        local.update { it.copy(undo = null) }
+        withPersona { id ->
+            when (undo) {
+                is PickUndo.ThumbDown -> setThumb.undo(id, undo.video, undo.before)
+                is PickUndo.HiddenChannel -> hiddenChannels.unhide(id, undo.channelId)
+            }
+        }
+    }
+
+    fun onUndoDismissed() = local.update { it.copy(undo = null) }
+
     private suspend fun currentPersona(): Persona? = personas.observeCurrent().first()
 
-    private fun search(personaId: Long, regions: List<Region>, refresh: Boolean) {
+    private suspend fun currentMode(): SearchMode = mode.first()
+
+    private fun withPersona(block: suspend (Long) -> Unit) {
+        viewModelScope.launch {
+            val p = currentPersona() ?: return@launch
+            block(p.id)
+        }
+    }
+
+    private suspend fun search(personaId: Long, regions: List<Region>, refresh: Boolean, mode: SearchMode? = null) {
         val text = query.text.toString().trim()
         if (text.isEmpty()) return
-        val key = SearchKey(personaId, text, SearchMode.Classic, regions)
+        val key = SearchKey(personaId, text, mode ?: currentMode(), regions)
         submitted.value = key
-        run(isMore = false) { searches.search(key, refresh) }
+        if (key.mode == SearchMode.Classic) {
+            run(isMore = false) { searches.search(key, refresh) }
+        } else {
+            request.value = RequestState()
+            // Without a key the screen shows "Add your OpenAI key"; nothing runs.
+            if (hasKey.first()) searchAi.launch(key, refresh)
+        }
     }
 
     private fun run(isMore: Boolean, block: suspend () -> AppResult<Unit>) {
@@ -213,10 +344,47 @@ class SearchViewModel @Inject constructor(
         recent = recent
     )
 
+    /** AI mode on top of the shared state: the run's step and error, visible rows, the goal note. */
+    private fun aiState(
+        base: SearchUiState,
+        key: SearchKey?,
+        saved: SavedSearch?,
+        extras: AiExtras,
+        local: Local
+    ): SearchUiState {
+        val run = extras.run.takeIf { key != null && it.key?.sameSearch(key) == true } ?: AiSearchState()
+        val goal = base.persona?.goal?.takeIf { it.isNotBlank() }
+        return base.copy(
+            filter = ShortsFilter.All,
+            isLoading = run.step != null,
+            isLoadingMore = false,
+            error = run.error,
+            aiStep = run.step,
+            aiResults = saved?.results.orEmpty().filterNot { extras.hidden.hides(it.video, HideRule.HideAll) },
+            followedChannelIds = extras.followed,
+            goalChanged = saved != null && saved.goalHash != goal?.let(searches::goalHash),
+            undo = local.undo,
+            completeUndo = local.completeUndo
+        )
+    }
+
+    /** Same persona, mode, words and regions (what the saved copy is keyed by). */
+    private fun SearchKey.sameSearch(other: SearchKey) =
+        personaId == other.personaId && mode == other.mode && normalizedQuery == other.normalizedQuery &&
+            regionsKey == other.regionsKey
+
     private data class RequestState(
         val isLoading: Boolean = false,
         val isLoadingMore: Boolean = false,
         val error: AppError? = null
+    )
+
+    private data class Local(val undo: PickUndo? = null, val completeUndo: Video? = null)
+
+    private data class AiExtras(
+        val run: AiSearchState = AiSearchState(),
+        val hidden: HiddenSet = HiddenSet(),
+        val followed: Set<String> = emptySet()
     )
 
     private companion object {

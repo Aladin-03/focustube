@@ -103,6 +103,18 @@
     <string name="search_limit_unsaved_message">Try again after midnight Pacific, or open a saved search.</string>
     <string name="search_no_shorts">No Shorts in these results.</string>
     <string name="search_no_videos">Only Shorts in these results.</string>
+    <string name="search_mode_ai">AI</string>
+    <string name="search_mode_classic">Classic</string>
+    <string name="search_recent_ai">Recent AI searches</string>
+    <string name="search_ai_idle_title">Search with AI</string>
+    <string name="search_ai_idle_message">The 15 most relevant videos for what you type, each with a reason. Saved on this phone, so the same search again costs nothing.</string>
+    <string name="search_ai_searching">Searching…</string>
+    <string name="search_ai_ranking">Ranking…</string>
+    <string name="search_ai_no_matches_title">No good matches</string>
+    <string name="search_ai_no_matches_message">Try other words.</string>
+    <string name="search_ai_no_key_message">AI search uses OpenAI to rank results. Add your own key in Settings, or use Classic search.</string>
+    <string name="search_goal_changed">Your goal changed. Refresh for new results.</string>
+    <string name="tag_your_channel">Your channel</string>
 
     <!-- 13 Region sheet -->
     <string name="regions_title">Regions</string>

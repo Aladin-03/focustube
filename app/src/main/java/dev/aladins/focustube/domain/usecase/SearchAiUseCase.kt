@@ -81,11 +81,13 @@ class SearchAiUseCase @Inject constructor(
      */
     suspend operator fun invoke(key: SearchKey, refresh: Boolean): AppResult<Unit> {
         require(key.mode == SearchMode.Ai)
+        val lock = locks.getOrPut(key.personaId) { Mutex() }
         if (!refresh && searches.observe(key).first() != null) {
             searches.touch(key)
+            // Reopened for free: an old error for this search no longer applies.
+            if (!lock.isLocked) states.update { it - key.personaId }
             return AppResult.Success(Unit)
         }
-        val lock = locks.getOrPut(key.personaId) { Mutex() }
         if (!lock.tryLock()) return AppResult.Success(Unit)
         return try {
             set(key, AiSearchState(step = AiSearchStep.Searching, key = key))
