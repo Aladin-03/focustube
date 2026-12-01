@@ -88,12 +88,16 @@ screen (06) instead of the tabs.
   the ⋯ options sheet. Small creators carry the "New voice" tag (no quota, but the filter keeps a few
   small creators in each stage's pool).
 - Region chips (US, UK, Germany, Australia and so on, India or any other country addable):
-  a new roadmap starts from the persona's regions. Changing the regions on a saved roadmap
-  rebuilds it with the new regions (like Refresh) and applies to that roadmap only.
+  a new roadmap starts from the persona's regions. The region chip on the Roadmap view changes
+  only the regions for the next build; the persona's regions and For you are untouched. Changing
+  the regions on a saved roadmap rebuilds it with the new regions (like Refresh) and applies to
+  that roadmap only; a newly added region (India) is searched first.
 - **Saved per persona.** A persona can keep several roadmaps, **one per topic**; the Roadmap view
   lists them (topic, stages done "2 of 5", saved date) below the topic box. Opening one costs
   nothing. Building a topic that already has a roadmap (same words, ignoring case and spacing)
-  opens the saved one instead of spending anything. **Refresh** rebuilds it (keeps the Done ticks
+  opens the saved one instead of spending anything; if other regions were chosen for the build, a
+  short note says "You already have this roadmap. Change its regions here." A new build opens by
+  itself when it finishes, if the Roadmap view is still showing. **Refresh** rebuilds it (keeps the Done ticks
   for stages with the same name). Roadmaps can be deleted (with Undo); deleting one never touches
   History or Watch later.
 - The Picks tab remembers, per persona, whether For you or Roadmap was open last.

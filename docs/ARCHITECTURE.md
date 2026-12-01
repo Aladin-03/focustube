@@ -213,7 +213,7 @@ Add each library to the version catalog in the milestone that first uses it.
 | hidden_channel | Never show this channel (v6) | persona_id + channel_id (key), at |
 | roadmap | A saved roadmap (v7, 6.1) | id, persona_id, topic, topic_normalized, regions, created_at, built_at. Unique: persona + topic_normalized |
 | roadmap_stage | A stage (v7) | roadmap_id + position (key, deleted with its roadmap), name (INTRO/BEGINNER/INTERMEDIATE/ADVANCED/PRO), learn_line, done_at? |
-| roadmap_video | A video choice in a stage (v7) | roadmap_id + video_id (key), stage_position, rank, reason |
+| roadmap_video | A video choice in a stage (v7) | roadmap_id + video_id (key), stage_position, rank, reason, is_new_voice (small creator when built) |
 | watch_later | Watch later (since v3) | persona_id + video_id (key), added_at. Saving again keeps the date |
 | history | History (since v3) | persona_id + video_id (key, one row per video), last_watched_at, position_sec, duration_sec, is_watched (never goes back), watched_at?, completed_at? (v5) |
 
@@ -428,8 +428,11 @@ stay, with tags).
    Done before any YouTube unit is spent. Needs a key, a goal and enough units left (about 520,
    `NotEnoughQuota` otherwise).
 2. **Gather:** `CandidateRepository.search` with one phrase per stage (`maxResults=50`), `regionCode`
-   rotated across the roadmap's regions with the same rotation as For you (moved to one shared
-   place, not copied). A video found by two stage searches belongs to the earlier stage's pool.
+   rotated across the roadmap's regions with the same rotation as For you (`orderRegions` /
+   `nextStart`, pure functions in `domain/usecase/RegionRotation.kt`): regions the roadmap wasn't
+   built with go first, the rest take turns from the roadmap's own turn start, kept in
+   `AppPreferences` per roadmap (`roadmap_region_start_<id>`), so successive Refreshes cover all
+   its regions. A video found by two stage searches belongs to the earlier stage's pool.
    Add the persona's own channels' saved uploads with a current goal score >= 60, at most the top
    20 (free, country not checked), as a shared pool any stage may use.
 3. **Filter:** `FilterCandidatesUseCase` (`byId`, then details via `CandidateRepository.details`,
@@ -439,7 +442,8 @@ stay, with tags).
    per stage, `{n, reason}`, best first. Code makes sure a video is in only one stage (first stage
    wins). A stage left with fewer than 3 keeps what it has; with none it shows "No good videos found
    for this stage. Refresh to try again."
-5. **Save** `roadmap`, `roadmap_stage`, `roadmap_video` in one transaction, only when every step
+5. **Save** `roadmap`, `roadmap_stage`, `roadmap_video` (with `is_new_voice` set like
+   `pick.is_new_voice`) in one transaction, only when every step
    worked (a failed build or Refresh keeps the saved roadmap as it was). One roadmap per persona and
    topic: building a topic that already has one (normalised) opens it, spending nothing. Refresh,
    or applying different regions on a roadmap, rebuilds it in place and keeps `done_at` for stages
@@ -450,6 +454,17 @@ stay, with tags).
 - Cost per build: 3 to 5 searches plus details (about 305 to 510 units) and 2 OpenAI calls.
 - Videos in a saved roadmap are kept like Watch later videos (never deleted by `removeStale`, details
   refreshed when older than 30 days).
+- Delete with Undo (`DeleteRoadmapUseCase`): Delete on the roadmap marks it pending and goes back;
+  the list hides it and shows Undo; it is deleted for real when the snackbar goes (with its
+  remembered collapsed stages and turn start). If the app stops first, nothing is deleted.
+- The roadmap screen (`Route.Roadmap`) keeps the tabs (Picks) and draws its own top bar; tapping
+  Picks there returns to the list. The screen 20 region chip changes only the next build's regions.
+
+**Shared by For you and roadmaps** (one place each, no copies): `orderRegions` / `nextStart`
+(region turns), `CheckBuildQuotaUseCase` (pre-check: 420 for For you, 520 for a roadmap),
+`OwnChannelCandidatesUseCase` (top 20 own uploads by current goal score), `CandidateCache` (what a
+build gathered before its last OpenAI step failed, per persona and key, for a 0-unit Try again),
+and `normalizeText` in `core/common/format` (the one rule for "the same" search, goal or topic).
 
 ## AI search (Milestone 7)
 
