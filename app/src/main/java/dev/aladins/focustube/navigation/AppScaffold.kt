@@ -93,7 +93,14 @@ fun AppScaffold(
         currentWindowAdaptiveInfoV2().windowSizeClass
             .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
-    val onTabClick: (TopLevelDestination) -> Unit = { navController.navigateToTab(it, rootTab) }
+    val onTabClick: (TopLevelDestination) -> Unit = { tab ->
+        if (tab == currentTab && currentDestination?.hasRoute(tab.route::class) != true) {
+            // The selected tab again from one of its inner screens (a roadmap): back to its first screen.
+            navController.popBackStack(tab.route, inclusive = false)
+        } else {
+            navController.navigateToTab(tab, rootTab)
+        }
+    }
 
     Row(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (showTabs && useRail) {

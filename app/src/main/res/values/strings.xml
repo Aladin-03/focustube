@@ -207,7 +207,7 @@
     <string name="error_no_results_title">No videos found</string>
     <string name="error_no_results_message">Nothing new turned up this time. Try again later, or add a region.</string>
     <string name="error_not_enough_quota_title">Not enough left today</string>
-    <string name="error_not_enough_quota_message">Not enough of today\'s YouTube limit left for a Refresh. Your saved picks stay. Try again after the reset.</string>
+    <string name="error_not_enough_quota_message">Not enough of today\'s YouTube limit left for a Refresh. What\'s saved stays. Try again after the reset.</string>
     <string name="error_openai_busy_title">OpenAI is busy</string>
     <string name="error_openai_busy_message">OpenAI is busy or your account is out of credit. Try again later.</string>
     <string name="error_openai_bad_response_title">Couldn\'t read OpenAI\'s answer</string>
@@ -297,6 +297,7 @@
     <string name="roadmap_footer">Pick any one video per stage. The others cover the same step.</string>
     <string name="action_delete_roadmap">Delete roadmap</string>
     <string name="roadmap_deleted">Roadmap deleted</string>
+    <string name="roadmap_video_removed">Removed from this roadmap</string>
     <string name="roadmap_same_topic">You already have this roadmap. Change its regions here.</string>
     <string name="roadmap_regions_title">Regions for this roadmap</string>
     <string name="roadmap_next_regions_title">Regions for the next roadmap</string>

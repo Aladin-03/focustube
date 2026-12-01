@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,7 @@ import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import dev.aladins.focustube.feature.picks.roadmap.components.RoadmapStageHeader
 import kotlin.time.Clock
+import kotlinx.coroutines.launch
 
 /** What the roadmap screen can ask for. */
 data class RoadmapActions(
@@ -88,7 +90,7 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
     val now = remember(state.roadmap?.builtAt) { Clock.System.now() }
 
     val undoLabel = stringResource(R.string.action_undo)
-    val removedText = stringResource(R.string.pick_removed)
+    val removedText = stringResource(R.string.roadmap_video_removed)
     val hiddenText = (state.undo as? RoadmapUndo.HiddenChannel)?.let {
         stringResource(R.string.pick_channel_hidden, it.channelTitle)
     }
@@ -99,10 +101,12 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
         if (result == SnackbarResult.ActionPerformed) actions.onUndo() else actions.onUndoDismissed()
     }
     val sameTopicText = stringResource(R.string.roadmap_same_topic)
+    val scope = rememberCoroutineScope()
     LaunchedEffect(state.showSameTopicNote) {
         if (!state.showSameTopicNote) return@LaunchedEffect
+        // In the screen's scope: marking it shown changes the key, which would cancel this effect.
+        scope.launch { snackbar.showSnackbar(sameTopicText, duration = SnackbarDuration.Long) }
         actions.onSameTopicNoteShown()
-        snackbar.showSnackbar(sameTopicText, duration = SnackbarDuration.Long)
     }
 
     Box(modifier.fillMaxSize()) {
