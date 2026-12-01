@@ -22,6 +22,7 @@ import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.SegmentedTabs
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.feature.picks.components.ForYouContent
@@ -58,12 +59,12 @@ fun PicksScreen(state: PicksUiState, actions: PicksActions, modifier: Modifier =
     val snackbar = remember { SnackbarHostState() }
     val undoLabel = stringResource(R.string.action_undo)
     val removedText = stringResource(R.string.pick_removed)
-    val hiddenText = (state.undo as? PicksUndo.HiddenChannel)?.let {
+    val hiddenText = (state.undo as? PickUndo.HiddenChannel)?.let {
         stringResource(R.string.pick_channel_hidden, it.channelTitle)
     }
     LaunchedEffect(state.undo) {
         val undo = state.undo ?: return@LaunchedEffect
-        val text = if (undo is PicksUndo.HiddenChannel) hiddenText.orEmpty() else removedText
+        val text = if (undo is PickUndo.HiddenChannel) hiddenText.orEmpty() else removedText
         val result = snackbar.showSnackbar(text, actionLabel = undoLabel, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) actions.onUndo() else actions.onUndoDismissed()
     }
