@@ -44,7 +44,7 @@ data class RoadmapBuildState(
 /**
  * Builds (or rebuilds) a roadmap (ARCHITECTURE "Picks: Roadmap"): OpenAI plans 3 to 5 stages with
  * one search phrase each, one search per stage (regions in turn), the persona's own best uploads as
- * a shared pool, [FilterCandidatesUseCase] per stage with [HideRule.Roadmap] (keep 16, at least 4
+ * a shared pool, [FilterCandidatesUseCase] per stage with [HideRule.KeepProgress] (keep 16, at least 4
  * small creators), OpenAI assigns 3 to 5 videos per stage, then one save. About 305 to 510 units
  * and 2 OpenAI calls.
  *
@@ -181,7 +181,7 @@ class BuildRoadmapUseCase @Inject constructor(
         }
         val hidden = observeHidden(personaId).first()
         val own = ownChannelCandidates(personaId, goal)
-        val wanted = filter.byId(pools.flatten(), hidden, HideRule.Roadmap, own.map { it.video.id }.toSet())
+        val wanted = filter.byId(pools.flatten(), hidden, HideRule.KeepProgress, own.map { it.video.id }.toSet())
         val details =
             when (val result = candidates.details(wanted)) {
                 is AppResult.Failure -> return result
@@ -198,7 +198,7 @@ class BuildRoadmapUseCase @Inject constructor(
 
     private fun rules(regions: List<Region>, keep: Int, floor: Int, now: kotlin.time.Instant) =
         FilterCandidatesUseCase.Rules(
-            hideRule = HideRule.Roadmap,
+            hideRule = HideRule.KeepProgress,
             regions = regions,
             keep = keep,
             smallCreatorFloor = floor,

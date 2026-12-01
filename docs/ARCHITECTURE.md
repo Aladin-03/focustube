@@ -436,7 +436,7 @@ stay, with tags).
    Add the persona's own channels' saved uploads with a current goal score >= 60, at most the top
    20 (free, country not checked), as a shared pool any stage may use.
 3. **Filter:** `FilterCandidatesUseCase` (`byId`, then details via `CandidateRepository.details`,
-   then `invoke`) with `HideRule.Roadmap` (keep watched and completed; drop thumbs down and hidden
+   then `invoke`) with `HideRule.KeepProgress` (keep watched and completed; drop thumbs down and hidden
    channels; same region and number rules), per stage pool: keep 16, small-creator floor 4.
 4. **Assign:** OpenAI (`AssignRoadmapPrompt`) gets the stages and the candidates and returns 3 to 5
    per stage, `{n, reason}`, best first. Code makes sure a video is in only one stage (first stage

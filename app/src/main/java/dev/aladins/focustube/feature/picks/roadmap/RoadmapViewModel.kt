@@ -137,7 +137,7 @@ class RoadmapViewModel @Inject constructor(
                     isGone = roadmapId in pending,
                     roadmap = r,
                     stages = r.stages.map { s ->
-                        s.copy(videos = s.videos.filterNot { hidden.hides(it.video, HideRule.Roadmap) })
+                        s.copy(videos = s.videos.filterNot { hidden.hides(it.video, HideRule.KeepProgress) })
                     },
                     collapsed = collapsed,
                     marks = marks,
