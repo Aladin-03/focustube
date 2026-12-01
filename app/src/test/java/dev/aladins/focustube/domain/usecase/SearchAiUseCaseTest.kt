@@ -153,4 +153,13 @@ class SearchAiUseCaseTest {
         rig.searchAi(key("c", regions = three + Region("IN")), refresh = false)
         assertEquals("IN", rig.api.searchedRegions[4])
     }
+
+    @Test
+    fun aRecentAiSearchKeepsAllItsRegions_notOnlyTheTwoSearched() = runTest {
+        val rig = rig()
+        val three = listOf(Region("US"), Region("GB"), Region("DE"))
+        rig.searchAi(key("travis picking", regions = three), refresh = false)
+        val recent = rig.searches.observeRecent(1, SearchMode.Ai).first().single()
+        assertEquals(setOf("US", "GB", "DE"), recent.regions.map { it.code }.toSet())
+    }
 }

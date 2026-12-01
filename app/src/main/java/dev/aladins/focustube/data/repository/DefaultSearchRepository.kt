@@ -244,7 +244,9 @@ class DefaultSearchRepository @Inject constructor(
     override fun observeRecent(personaId: Long, mode: SearchMode): Flow<List<RecentSearch>> =
         searchDao.observeRecent(personaId, mode.stored, RECENT_LIMIT).map { rows ->
             rows.filterNot { it.isStale() }.map {
-                RecentSearch(it.query, it.regionOrder.toRegions(), Instant.fromEpochMilliseconds(it.lastUsedAt))
+                // An AI search's region order lists only the regions it searched; its key has them all.
+                val regions = if (mode == SearchMode.Ai) it.regions else it.regionOrder
+                RecentSearch(it.query, regions.toRegions(), Instant.fromEpochMilliseconds(it.lastUsedAt))
             }
         }
 
