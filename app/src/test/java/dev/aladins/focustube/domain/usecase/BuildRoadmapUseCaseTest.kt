@@ -1,0 +1,173 @@
+package dev.aladins.focustube.domain.usecase
+
+import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.Region
+import dev.aladins.focustube.domain.model.StageName
+import dev.aladins.focustube.domain.model.Thumb
+import dev.aladins.focustube.domain.model.WatchProgress
+import dev.aladins.focustube.testing.FakeOpenAiApi
+import dev.aladins.focustube.testing.PicksTestRig
+import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** A whole roadmap build over real repositories with the fake YouTube and OpenAI APIs. */
+class BuildRoadmapUseCaseTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun TestScope.rig() = PicksTestRig(folder.root, backgroundScope)
+
+    private val usGb = listOf(Region("US"), Region("GB"))
+
+    private suspend fun PicksTestRig.build(
+        topic: String = "Learn guitar",
+        regions: List<Region> = usGb,
+        id: Long? = null
+    ) = (buildRoadmap(1, topic, regions, id) as AppResult.Success).value
+
+    @Test
+    fun buildsStagesInOrder_eachWithItsOwnVideos_for306UnitsAndTwoCalls() = runTest {
+        val rig = rig()
+        val id = rig.build()
+        val roadmap = rig.roadmaps.observe(id).first()!!
+        assertEquals(
+            listOf(StageName.Beginner, StageName.Intermediate, StageName.Advanced),
+            roadmap.stages.map {
+                it.name
+            }
+        )
+        assertTrue(roadmap.stages.all { it.videos.size == 4 })
+        val ids = roadmap.stages.flatMap { s -> s.videos.map { it.video.id } }
+        assertEquals(ids.size, ids.toSet().size) // no video in two stages
+        assertTrue(roadmap.stages.first().videos.all { it.video.id.startsWith("learn-guitar-beginner") })
+        assertTrue(roadmap.stages.flatMap { it.videos }.all { it.isNewVoice }) // 50K subscribers each
+        // 3 searches (300) + 150 ids: 3 videos.list + 3 channels.list.
+        assertEquals(306L, rig.api.unitsSpent)
+        assertEquals(1, rig.planCalls)
+        assertEquals(1, rig.assignCalls)
+        assertEquals(listOf("US", "GB", "US"), rig.api.searchedRegions)
+        assertEquals("Covers stage 1", roadmap.stages.first().videos.first().reason)
+    }
+
+    @Test
+    fun theSameTopicOpensTheSavedRoadmap_spendingNothing() = runTest {
+        val rig = rig()
+        val id = rig.build("Learn guitar")
+        val units = rig.api.unitsSpent
+        val calls = rig.openAi.chatRequests.size
+        assertEquals(id, rig.build("  learn   GUITAR ", regions = listOf(Region("IN"))))
+        assertEquals(units, rig.api.unitsSpent)
+        assertEquals(calls, rig.openAi.chatRequests.size)
+        assertEquals(1, rig.roadmaps.observeSummaries(1).first().size)
+    }
+
+    @Test
+    fun aRebuildWithANewRegionSearchesItFirst_thenRegionsTakeTurns() = runTest {
+        val rig = rig()
+        val three = listOf(Region("US"), Region("GB"), Region("DE"), Region("FR"))
+        val id = rig.build(regions = three)
+        assertEquals(listOf("US", "GB", "DE"), rig.api.searchedRegions)
+        rig.build(regions = three + Region("IN"), id = id)
+        assertEquals(listOf("IN", "FR", "US"), rig.api.searchedRegions.drop(3))
+        assertEquals(three + Region("IN"), rig.roadmaps.observe(id).first()!!.regions)
+    }
+
+    @Test
+    fun watchedAndCompletedStay_thumbsDownAndHiddenChannelsGo_onRefresh() = runTest {
+        val rig = rig()
+        // One region, so the rebuild's searches find the same videos again.
+        val us = listOf(Region("US"))
+        val id = rig.build(regions = us)
+        val first = rig.roadmaps.observe(id).first()!!.stages.first().videos.map { it.video }
+        rig.history.save(1, first[0].id, WatchProgress(400, 664, true), Instant.fromEpochMilliseconds(0))
+        rig.history.markComplete(1, first[1].id, 664, Instant.fromEpochMilliseconds(0))
+        rig.setThumb(1, first[2], Thumb.Down)
+        rig.hiddenChannels.hide(1, first[3].channelId)
+        rig.build(regions = us, id = id)
+        val again = rig.roadmaps.observe(id).first()!!.stages.first().videos.map { it.video.id }
+        assertTrue(first[0].id in again)
+        assertTrue(first[1].id in again)
+        assertFalse(first[2].id in again)
+        assertFalse(first[3].id in again)
+    }
+
+    @Test
+    fun refreshKeepsDoneTicksForStagesWithTheSameName_andTheyStayCollapsed() = runTest {
+        val rig = rig()
+        val id = rig.build()
+        rig.roadmaps.setStageDone(id, StageName.Beginner, 0, done = true)
+        assertEquals(setOf(StageName.Beginner), rig.roadmaps.observeCollapsed(id).first())
+        // The new plan drops Beginner's neighbour Intermediate for Intro: Beginner keeps its tick.
+        rig.openAi.answer = { request ->
+            if (FakeOpenAiApi.isPlan(request)) {
+                """{"stages":[{"name":"Intro","learn":"a","search":"intro"},""" +
+                    """{"name":"Beginner","learn":"b","search":"basics"},""" +
+                    """{"name":"Advanced","learn":"c","search":"advanced"}]}"""
+            } else {
+                FakeOpenAiApi.picks()(request)
+            }
+        }
+        rig.build(id = id)
+        val stages = rig.roadmaps.observe(id).first()!!.stages
+        assertEquals(listOf(StageName.Intro, StageName.Beginner, StageName.Advanced), stages.map { it.name })
+        assertEquals(listOf(false, true, false), stages.map { it.isDone })
+        assertEquals(setOf(StageName.Beginner), rig.roadmaps.observeCollapsed(id).first())
+    }
+
+    @Test
+    fun aFailedAssignKeepsTheOldRoadmap_andTryAgainCostsNoUnits() = runTest {
+        val rig = rig()
+        val id = rig.build()
+        val before = rig.roadmaps.observe(id).first()
+        val good = rig.openAi.answer
+        rig.openAi.answer = { request -> if (FakeOpenAiApi.isAssign(request)) "not json" else good(request) }
+        assertEquals(AppResult.Failure(AppError.OpenAiBadResponse), rig.buildRoadmap(1, "Learn guitar", usGb, id))
+        assertEquals(before, rig.roadmaps.observe(id).first())
+        val units = rig.api.unitsSpent
+        val plans = rig.planCalls
+        rig.openAi.answer = good
+        assertEquals(AppResult.Success(id), rig.buildRoadmap(1, "Learn guitar", usGb, id))
+        assertEquals(units, rig.api.unitsSpent)
+        assertEquals(plans, rig.planCalls)
+        assertEquals(null, rig.buildRoadmap.observe(1).first().error)
+    }
+
+    @Test
+    fun tooLittleQuotaOrNoKey_refusesBeforeSpendingAnything() = runTest {
+        val rig = rig()
+        rig.quota.status.value = rig.quota.status.value.copy(usedToday = 9_500)
+        assertEquals(AppResult.Failure(AppError.NotEnoughQuota), rig.buildRoadmap(1, "Learn guitar", usGb))
+        rig.quota.status.value = rig.quota.status.value.copy(usedToday = 0)
+        rig.settings.openAiKey.value = null
+        assertEquals(AppResult.Failure(AppError.NoOpenAiKey), rig.buildRoadmap(1, "Learn guitar", usGb))
+        assertEquals(0L, rig.api.unitsSpent)
+        assertEquals(0, rig.openAi.chatRequests.size)
+        assertEquals(AppError.NoOpenAiKey, rig.buildRoadmap.observe(1).first().error)
+    }
+
+    @Test
+    fun deleteWaitsForUndo_thenDeletesForReal() = runTest {
+        val rig = rig()
+        val id = rig.build()
+        rig.deleteRoadmap.request(id)
+        assertEquals(setOf(id), rig.deleteRoadmap.pending.value)
+        rig.deleteRoadmap.undo(id)
+        rig.deleteRoadmap.confirm(id) // nothing pending: nothing happens
+        assertTrue(rig.roadmaps.observe(id).first() != null)
+        rig.deleteRoadmap.request(id)
+        rig.deleteRoadmap.confirm(id)
+        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
+        assertEquals(null, rig.roadmaps.observe(id).first())
+        assertTrue(rig.deleteRoadmap.pending.value.isEmpty())
+    }
+}

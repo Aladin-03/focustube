@@ -10,17 +10,14 @@ import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.PickBatch
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.CandidateRepository
-import dev.aladins.focustube.domain.repository.ChannelRepository
 import dev.aladins.focustube.domain.repository.FeedbackRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.PicksRepository
-import dev.aladins.focustube.domain.repository.QuotaRepository
 import dev.aladins.focustube.domain.repository.SettingsRepository
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,8 +46,8 @@ data class PicksRefreshState(val isRunning: Boolean = false, val error: AppError
 class RefreshPicksUseCase @Inject constructor(
     private val personas: PersonaRepository,
     private val settings: SettingsRepository,
-    private val quota: QuotaRepository,
-    private val channels: ChannelRepository,
+    private val checkQuota: CheckBuildQuotaUseCase,
+    private val ownChannelCandidates: OwnChannelCandidatesUseCase,
     private val candidates: CandidateRepository,
     private val picks: PicksRepository,
     private val feedback: FeedbackRepository,
@@ -71,7 +68,7 @@ class RefreshPicksUseCase @Inject constructor(
         val candidates: List<Candidate>
     )
 
-    private val waitingForRank = ConcurrentHashMap<Long, Gathered>()
+    private val waitingForRank = CandidateCache<Pair<String, List<Region>>, Gathered>()
 
     fun observe(personaId: Long): Flow<PicksRefreshState> = states.map { it[personaId] ?: PicksRefreshState() }
 
@@ -96,7 +93,7 @@ class RefreshPicksUseCase @Inject constructor(
         val summary = feedback.summary(personaId)
 
         val gathered =
-            waitingForRank[personaId]?.takeIf { it.goalHash == goalHash && it.regions == persona.regions }
+            waitingForRank.get(personaId, goalHash to persona.regions)
                 ?: when (val result = gather(personaId, goal, goalHash, persona.regions, summary)) {
                     is AppResult.Failure -> return result
                     is AppResult.Success -> result.value
@@ -106,13 +103,13 @@ class RefreshPicksUseCase @Inject constructor(
         val ranked =
             when (val result = picks.rank(goal, summary, gathered.candidates, BATCH_SIZE, topUpBelow = TOP_UP_BELOW)) {
                 is AppResult.Failure -> {
-                    waitingForRank[personaId] = gathered
+                    waitingForRank.put(personaId, goalHash to persona.regions, gathered)
                     return result
                 }
 
                 is AppResult.Success -> result.value
             }
-        waitingForRank.remove(personaId)
+        waitingForRank.clear(personaId)
 
         val placed = applyNewVoice(ranked)
         val batch =
@@ -141,9 +138,7 @@ class RefreshPicksUseCase @Inject constructor(
         regions: List<Region>,
         summary: FeedbackSummary
     ): AppResult<Gathered> {
-        val today = quota.observeToday().first()
-        if (today.isExhausted) return AppResult.Failure(AppError.QuotaExceeded)
-        if (today.dailyLimit - today.usedToday < MIN_UNITS) return AppResult.Failure(AppError.NotEnoughQuota)
+        checkQuota(MIN_UNITS)?.let { return AppResult.Failure(it) }
 
         val phrases =
             when (val result = picks.writePhrases(goal, summary, picks.latestPhrases(personaId), PHRASES)) {
@@ -189,17 +184,6 @@ class RefreshPicksUseCase @Inject constructor(
         return AppResult.Success(Gathered(goalHash, regions, phrases, kept))
     }
 
-    /** The persona's own uploads scored at least [OWN_MIN_SCORE] for the current goal, best [OWN_MAX] (free). */
-    private suspend fun ownChannelCandidates(personaId: Long, goal: String): List<Candidate> {
-        val subscribers = channels.observeFollowed(personaId).first().associate { it.id to it.subscriberCount }
-        return channels.observeFeedCandidates(personaId, goal, since = Instant.DISTANT_FUTURE, minScore = OWN_MIN_SCORE)
-            .first()
-            .filter { it.relevance?.isCurrent == true }
-            .sortedByDescending { it.relevance?.score }
-            .take(OWN_MAX)
-            .map { Candidate(it.video, subscribers[it.video.channelId], country = null, isOwnChannel = true) }
-    }
-
     companion object {
         /** Search phrases per Refresh (one `search.list` each). */
         const val PHRASES = 4
@@ -218,10 +202,6 @@ class RefreshPicksUseCase @Inject constructor(
 
         /** Batches kept per persona (their videos go to the back of the next one). */
         const val BATCHES_KEPT = 3
-
-        /** Own-channel uploads added at most, and the score they need for the current goal. */
-        const val OWN_MAX = 20
-        const val OWN_MIN_SCORE = 60
 
         /** A Refresh doesn't start with less than this left today (it spends about 408). */
         const val MIN_UNITS = 420L

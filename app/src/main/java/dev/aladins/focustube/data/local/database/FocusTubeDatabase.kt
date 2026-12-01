@@ -11,6 +11,7 @@ import dev.aladins.focustube.data.local.dao.PersonaDao
 import dev.aladins.focustube.data.local.dao.PicksDao
 import dev.aladins.focustube.data.local.dao.QuotaDao
 import dev.aladins.focustube.data.local.dao.RelevanceDao
+import dev.aladins.focustube.data.local.dao.RoadmapDao
 import dev.aladins.focustube.data.local.dao.SearchDao
 import dev.aladins.focustube.data.local.dao.VideoDao
 import dev.aladins.focustube.data.local.dao.WatchLaterDao
@@ -25,6 +26,9 @@ import dev.aladins.focustube.data.local.entity.PersonaEntity
 import dev.aladins.focustube.data.local.entity.PickBatchEntity
 import dev.aladins.focustube.data.local.entity.PickEntity
 import dev.aladins.focustube.data.local.entity.QuotaLogEntity
+import dev.aladins.focustube.data.local.entity.RoadmapEntity
+import dev.aladins.focustube.data.local.entity.RoadmapStageEntity
+import dev.aladins.focustube.data.local.entity.RoadmapVideoEntity
 import dev.aladins.focustube.data.local.entity.SearchCacheEntity
 import dev.aladins.focustube.data.local.entity.SearchResultEntity
 import dev.aladins.focustube.data.local.entity.VideoEntity
@@ -55,9 +59,12 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         PickBatchEntity::class,
         PickEntity::class,
         FeedbackEntity::class,
-        HiddenChannelEntity::class
+        HiddenChannelEntity::class,
+        RoadmapEntity::class,
+        RoadmapStageEntity::class,
+        RoadmapVideoEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         // v2 (Milestone 3): video, search_cache, search_result, quota_log.
@@ -69,7 +76,9 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         // v5 (Milestone 5.1): history.completed_at, channel.back_catalog_at, video_relevance.
         AutoMigration(from = 4, to = 5),
         // v6 (Milestone 6): pick_batch, pick, feedback, hidden_channel.
-        AutoMigration(from = 5, to = 6)
+        AutoMigration(from = 5, to = 6),
+        // v7 (Milestone 6.1): roadmap, roadmap_stage, roadmap_video.
+        AutoMigration(from = 6, to = 7)
     ]
 )
 abstract class FocusTubeDatabase : RoomDatabase() {
@@ -94,6 +103,8 @@ abstract class FocusTubeDatabase : RoomDatabase() {
     abstract fun feedbackDao(): FeedbackDao
 
     abstract fun hiddenChannelDao(): HiddenChannelDao
+
+    abstract fun roadmapDao(): RoadmapDao
 
     companion object {
         const val NAME = "focustube.db"

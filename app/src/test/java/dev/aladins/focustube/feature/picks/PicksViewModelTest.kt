@@ -74,6 +74,19 @@ class PicksViewModelTest {
     private fun PicksViewModel.state() = uiState.value
 
     @Test
+    fun theOpenViewIsRememberedPerPersona() = runTest {
+        val (rig, vm) = setUp()
+        assertEquals(PicksView.ForYou, vm.state().view)
+        vm.onViewChange(PicksView.Roadmap)
+        settle()
+        assertEquals(PicksView.Roadmap, vm.state().view)
+        assertEquals(PicksView.Roadmap, viewModel(rig).state().view) // reopened
+        rig.personas.setCurrent(2)
+        settle()
+        assertEquals(PicksView.ForYou, vm.state().view)
+    }
+
+    @Test
     fun goalLessAndKeyLessPersonas() = runTest {
         val (rig, vm) = setUp()
         settle()

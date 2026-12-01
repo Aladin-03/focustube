@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.aladins.focustube.feature.picks.roadmap.OpenRoadmap
 
 /** Entry point for the Picks tab (05, 06, 07, 19). */
 @Composable
@@ -13,6 +14,7 @@ fun PicksRoute(
     onEditPersona: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenRoadmap: (OpenRoadmap) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PicksViewModel = hiltViewModel()
 ) {
@@ -35,7 +37,8 @@ fun PicksRoute(
                 onUndoDismissed = viewModel::onUndoDismissed,
                 onAddGoal = { onEditPersona(state.personaId) },
                 onOpenSettings = onOpenSettings,
-                onOpenSearch = onOpenSearch
+                onOpenSearch = onOpenSearch,
+                onOpenRoadmap = onOpenRoadmap
             ),
         modifier = modifier
     )

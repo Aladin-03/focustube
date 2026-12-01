@@ -24,6 +24,8 @@ import dev.aladins.focustube.domain.model.PickBatch
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.PicksRepository
+import dev.aladins.focustube.domain.usecase.nextStart
+import dev.aladins.focustube.domain.usecase.orderRegions
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
@@ -68,14 +70,16 @@ class DefaultPicksRepository @Inject constructor(
 
     override fun goalHash(goal: String): String = GoalHash.forGoal(goal)
 
+    override fun observeView(personaId: Long): Flow<String?> = preferences.picksView(personaId)
+
+    override suspend fun setView(personaId: Long, view: String) = preferences.setPicksView(personaId, view)
+
     override suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region> {
         if (regions.isEmpty()) return regions
         val before = dao.latest(personaId)?.regions?.toRegions().orEmpty()
         val start = preferences.picksRegionStart(personaId)
-        val turn = regions.indices.map { regions[(start + it) % regions.size] }
-        val order = (regions.filter { it !in before } + turn).distinct()
-        preferences.setPicksRegionStart(personaId, (start + searches) % regions.size)
-        return order
+        preferences.setPicksRegionStart(personaId, nextStart(start, searches, regions.size))
+        return orderRegions(regions, before, start)
     }
 
     override suspend fun latestPhrases(personaId: Long): List<String> =

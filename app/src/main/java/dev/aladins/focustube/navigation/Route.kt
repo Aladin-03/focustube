@@ -71,6 +71,19 @@ sealed interface Route {
         }
     }
 
+    /**
+     * 21: a saved roadmap. The tabs stay visible (Picks); Back returns to the list. [sameTopic]: it
+     * was opened because its topic was built again with other regions (a note says so).
+     */
+    @Serializable
+    data class Roadmap(val roadmapId: Long, val sameTopic: Boolean = false) : Route {
+        companion object {
+            /** SavedStateHandle keys of [roadmapId] and [sameTopic]. */
+            const val ROADMAP_ID_KEY = "roadmapId"
+            const val SAME_TOPIC_KEY = "sameTopic"
+        }
+    }
+
     /** 04: archived personas with Restore. */
     @Serializable
     data object ArchivedPersonas : Route

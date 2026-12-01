@@ -15,6 +15,7 @@ import dev.aladins.focustube.data.local.dao.PersonaDao
 import dev.aladins.focustube.data.local.dao.PicksDao
 import dev.aladins.focustube.data.local.dao.QuotaDao
 import dev.aladins.focustube.data.local.dao.RelevanceDao
+import dev.aladins.focustube.data.local.dao.RoadmapDao
 import dev.aladins.focustube.data.local.dao.SearchDao
 import dev.aladins.focustube.data.local.dao.VideoDao
 import dev.aladins.focustube.data.local.dao.WatchLaterDao
@@ -62,4 +63,7 @@ object TestDatabaseModule {
 
     @Provides
     fun provideHiddenChannelDao(database: FocusTubeDatabase): HiddenChannelDao = database.hiddenChannelDao()
+
+    @Provides
+    fun provideRoadmapDao(database: FocusTubeDatabase): RoadmapDao = database.roadmapDao()
 }

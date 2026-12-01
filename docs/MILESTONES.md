@@ -13,8 +13,8 @@ Status: update this table as milestones finish.
 | 4 | Library | Done |
 | 5 | My channels | Done |
 | 5.1 | Channel feed fix-up | Done |
-| 6 | AI picks: For you | Done |
-| 6.1 | AI picks: Roadmap | Not started |
+| 6 | AI picks: For you | Not started |
+| 6.1 | AI picks: Roadmap | Done |
 | 7 | AI search | Not started |
 | 8 | Polish and release | Not started |
 
@@ -136,11 +136,16 @@ Added 29 Nov 2026. Branch `m6.1-roadmap`, after Milestone 6 is merged.
 **Acceptance:**
 - "Learn linear regression" builds 3 to 5 stages in order, each with 3 to 5 different videos and
   reasons; no video in two stages.
-- Add India to the regions: the build uses it. Same topic and regions again opens the saved one,
-  spending nothing.
+- Add India to a roadmap's regions: it rebuilds using India. Building the same topic again opens
+  the saved one, spending nothing.
+- Watch later and Mark complete work on roadmap rows; a completed video stays with its tag.
+- Thumbs down a roadmap video: it leaves its stage at once (Undo) and never comes back on Refresh.
+- Too little quota left: the build doesn't start. A failed build keeps the old roadmap.
+- Upgrade from the M6 build keeps picks, feedback, hidden channels, channels, Watch later and History.
 - Tick a stage Done, force-stop, reopen: still done and collapsed. Watched videos stay with a tag.
 - Refresh keeps Done ticks for stages with the same name. Delete with Undo works.
-- About 505 units and 2 OpenAI calls per build, reported.
+- Units and OpenAI tokens per build reported (target: about 305 to 510 units, 2 OpenAI calls).
+  Opening a saved roadmap and restarting the app spend nothing.
 
 ## 7. AI search
 **Scope:** AI search (11) with reasons, levels, "Your channel" tags, saved results, AI/Classic toggle.

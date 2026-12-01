@@ -85,13 +85,22 @@ fun AppScaffold(
     // Before the first destination is known, follow the start destination so bars don't flicker.
     val showTabs =
         persona != null && (currentTab != null || (currentDestination == null && startDestination != Route.Welcome))
+    // A roadmap keeps the tabs (it belongs to Picks) but draws its own top bar.
+    val ownTopBar = currentDestination?.hasRoute<Route.Roadmap>() == true
     // The player handles its own insets and goes edge to edge (full screen in landscape).
     val edgeToEdge = currentDestination?.hasRoute<Route.Player>() == true
     val useRail =
         currentWindowAdaptiveInfoV2().windowSizeClass
             .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
-    val onTabClick: (TopLevelDestination) -> Unit = { navController.navigateToTab(it, rootTab) }
+    val onTabClick: (TopLevelDestination) -> Unit = { tab ->
+        if (tab == currentTab && currentDestination?.hasRoute(tab.route::class) != true) {
+            // The selected tab again from one of its inner screens (a roadmap): back to its first screen.
+            navController.popBackStack(tab.route, inclusive = false)
+        } else {
+            navController.navigateToTab(tab, rootTab)
+        }
+    }
 
     Row(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (showTabs && useRail) {
@@ -131,7 +140,7 @@ fun AppScaffold(
                         ).fillMaxSize()
                     }
                 ) {
-                    if (showTabs) {
+                    if (showTabs && !ownTopBar) {
                         PersonaTopBar(
                             persona = persona,
                             onPersonaClick = { navController.navigate(Route.Personas) { launchSingleTop = true } },
@@ -216,8 +225,9 @@ private fun PersonaTopBar(
     )
 }
 
-/** The tab this destination belongs to, or null for full-screen routes. */
-private fun NavDestination.topLevelDestination(): TopLevelDestination? =
-    TopLevelDestination.entries.firstOrNull { tab ->
-        hierarchy.any { it.hasRoute(tab.route::class) }
-    }
+/** The tab this destination belongs to (a roadmap belongs to Picks), or null for full-screen routes. */
+private fun NavDestination.topLevelDestination(): TopLevelDestination? = if (hasRoute<Route.Roadmap>()) {
+    TopLevelDestination.PICKS
+} else {
+    TopLevelDestination.entries.firstOrNull { tab -> hierarchy.any { it.hasRoute(tab.route::class) } }
+}

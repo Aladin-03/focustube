@@ -37,3 +37,9 @@ fun regionLabel(code: String): String = if (code == "GB") "UK" else code
 /** The country's name in the phone's language, e.g. "Germany" for "DE". */
 fun countryName(code: String, locale: Locale = Locale.getDefault()): String =
     Locale.Builder().setRegion(code).build().getDisplayCountry(locale).ifBlank { code }
+
+/**
+ * Text as compared for "the same" search, goal or roadmap topic: trimmed, inner whitespace collapsed
+ * to one space, lower case. The one normalising rule in the app.
+ */
+fun normalizeText(text: String): String = text.trim().replace(Regex("\\s+"), " ").lowercase()

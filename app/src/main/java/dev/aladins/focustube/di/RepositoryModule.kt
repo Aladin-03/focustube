@@ -15,6 +15,7 @@ import dev.aladins.focustube.data.repository.DefaultPersonaRepository
 import dev.aladins.focustube.data.repository.DefaultPicksRepository
 import dev.aladins.focustube.data.repository.DefaultQuotaRepository
 import dev.aladins.focustube.data.repository.DefaultRelevanceRepository
+import dev.aladins.focustube.data.repository.DefaultRoadmapRepository
 import dev.aladins.focustube.data.repository.DefaultSearchRepository
 import dev.aladins.focustube.data.repository.DefaultSettingsRepository
 import dev.aladins.focustube.data.repository.DefaultVideoRepository
@@ -28,6 +29,7 @@ import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.PicksRepository
 import dev.aladins.focustube.domain.repository.QuotaRepository
 import dev.aladins.focustube.domain.repository.RelevanceRepository
+import dev.aladins.focustube.domain.repository.RoadmapRepository
 import dev.aladins.focustube.domain.repository.SearchRepository
 import dev.aladins.focustube.domain.repository.SettingsRepository
 import dev.aladins.focustube.domain.repository.VideoRepository
@@ -78,4 +80,7 @@ interface RepositoryModule {
 
     @Binds
     fun bindHiddenChannelRepository(impl: DefaultHiddenChannelRepository): HiddenChannelRepository
+
+    @Binds
+    fun bindRoadmapRepository(impl: DefaultRoadmapRepository): RoadmapRepository
 }

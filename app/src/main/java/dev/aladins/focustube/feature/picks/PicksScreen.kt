@@ -25,6 +25,8 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.feature.picks.components.ForYouContent
+import dev.aladins.focustube.feature.picks.roadmap.OpenRoadmap
+import dev.aladins.focustube.feature.picks.roadmap.RoadmapListRoute
 
 /** What the Picks screen can ask for. */
 data class PicksActions(
@@ -42,12 +44,14 @@ data class PicksActions(
     val onUndoDismissed: () -> Unit,
     val onAddGoal: () -> Unit,
     val onOpenSettings: () -> Unit,
-    val onOpenSearch: () -> Unit
+    val onOpenSearch: () -> Unit,
+    /** Opens a saved roadmap (screen 21). */
+    val onOpenRoadmap: (OpenRoadmap) -> Unit = {}
 )
 
 /**
  * Picks tab. No goal: screen 06, no tabs. Otherwise SegmentedTabs For you / Roadmap; without an
- * OpenAI key both views show screen 19; Roadmap shows "coming next" until Milestone 6.1.
+ * OpenAI key both views show screen 19; Roadmap shows the roadmap list (20).
  */
 @Composable
 fun PicksScreen(state: PicksUiState, actions: PicksActions, modifier: Modifier = Modifier) {
@@ -104,12 +108,7 @@ fun PicksScreen(state: PicksUiState, actions: PicksActions, modifier: Modifier =
                             onLink = actions.onOpenSearch
                         )
 
-                    state.view == PicksView.Roadmap ->
-                        EmptyState(
-                            title = stringResource(R.string.roadmap_coming_title),
-                            message = stringResource(R.string.roadmap_coming_message),
-                            icon = FocusTubeIcons.Picks
-                        )
+                    state.view == PicksView.Roadmap -> RoadmapListRoute(onOpenRoadmap = actions.onOpenRoadmap)
 
                     else -> ForYouContent(state, actions)
                 }

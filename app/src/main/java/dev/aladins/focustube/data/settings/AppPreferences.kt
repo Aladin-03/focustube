@@ -64,6 +64,39 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         dataStore.edit { it[picksRegionStartKey(personaId)] = start }
     }
 
+    /** The Picks view (For you / Roadmap) the persona had open last; null at first. */
+    fun picksView(personaId: Long): Flow<String?> = dataStore.data.map { it[picksViewKey(personaId)] }
+
+    suspend fun setPicksView(personaId: Long, view: String) {
+        dataStore.edit { it[picksViewKey(personaId)] = view }
+    }
+
+    /** Names of the stages collapsed on roadmap [roadmapId]. */
+    fun roadmapCollapsed(roadmapId: Long): Flow<Set<String>> =
+        dataStore.data.map { it[roadmapCollapsedKey(roadmapId)].orEmpty() }
+
+    suspend fun setRoadmapStageCollapsed(roadmapId: Long, stage: String, collapsed: Boolean) {
+        dataStore.edit { prefs ->
+            val now = prefs[roadmapCollapsedKey(roadmapId)].orEmpty()
+            prefs[roadmapCollapsedKey(roadmapId)] = if (collapsed) now + stage else now - stage
+        }
+    }
+
+    /** Where roadmap [roadmapId]'s next build starts in its regions (regions take turns). */
+    suspend fun roadmapRegionStart(roadmapId: Long): Int = dataStore.data.first()[roadmapRegionStartKey(roadmapId)] ?: 0
+
+    suspend fun setRoadmapRegionStart(roadmapId: Long, start: Int) {
+        dataStore.edit { it[roadmapRegionStartKey(roadmapId)] = start }
+    }
+
+    /** Forgets what was remembered for a deleted roadmap. */
+    suspend fun clearRoadmap(roadmapId: Long) {
+        dataStore.edit {
+            it.remove(roadmapCollapsedKey(roadmapId))
+            it.remove(roadmapRegionStartKey(roadmapId))
+        }
+    }
+
     suspend fun setSectionCollapsed(personaId: Long, key: String, collapsed: Boolean) {
         dataStore.edit { prefs ->
             val now = prefs[collapsedKey(personaId)].orEmpty()
@@ -77,6 +110,12 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         fun picksPagesKey(personaId: Long) = stringPreferencesKey("picks_pages_$personaId")
 
         fun picksRegionStartKey(personaId: Long) = intPreferencesKey("picks_region_start_$personaId")
+
+        fun picksViewKey(personaId: Long) = stringPreferencesKey("picks_view_$personaId")
+
+        fun roadmapCollapsedKey(roadmapId: Long) = stringSetPreferencesKey("roadmap_collapsed_$roadmapId")
+
+        fun roadmapRegionStartKey(roadmapId: Long) = intPreferencesKey("roadmap_region_start_$roadmapId")
 
         val CURRENT_PERSONA_ID = longPreferencesKey("current_persona_id")
         val DEFAULT_REGIONS = stringPreferencesKey("default_regions")

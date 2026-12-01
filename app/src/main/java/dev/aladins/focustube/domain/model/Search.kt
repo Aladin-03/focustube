@@ -1,5 +1,6 @@
 package dev.aladins.focustube.domain.model
 
+import dev.aladins.focustube.core.common.format.normalizeText
 import kotlin.time.Instant
 
 /** Search modes. AI search arrives in Milestone 7. */
@@ -37,7 +38,7 @@ data class SearchKey(
 
     companion object {
         /** Trimmed, inner spaces collapsed, lower case. */
-        fun normalizeQuery(query: String): String = query.trim().replace(Regex("\\s+"), " ").lowercase()
+        fun normalizeQuery(query: String): String = normalizeText(query)
     }
 }
 
