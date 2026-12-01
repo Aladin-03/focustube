@@ -12,11 +12,13 @@ import dev.aladins.focustube.data.local.entity.PickEntity
 import dev.aladins.focustube.data.local.entity.RoadmapEntity
 import dev.aladins.focustube.data.local.entity.RoadmapStageEntity
 import dev.aladins.focustube.data.local.entity.RoadmapVideoEntity
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -27,7 +29,18 @@ import org.junit.runner.RunWith
 class MigrationTest {
     private val dbName = "migration-test.db"
 
-    @get:Rule
+    /** Outside the helper: once it has deleted the test database, Room's empty lock files go too. */
+    @get:Rule(order = 0)
+    val lockFiles = object : ExternalResource() {
+        override fun after() {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            listOf(context.getDatabasePath("$dbName.lck"), File(context.cacheDir, "$dbName.lck")).forEach {
+                it.delete()
+            }
+        }
+    }
+
+    @get:Rule(order = 1)
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), FocusTubeDatabase::class.java)
 
     @Test

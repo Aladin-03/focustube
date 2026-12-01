@@ -186,4 +186,17 @@ class ChannelDaoTest {
         // v1 published at 100, v2 at 300; both fetched at 1_000.
         assertEquals(listOf("v2"), db.videoDao().keptIdsFetchedBefore(cutoff = 2_000, uploadsSince = 200))
     }
+
+    @Test
+    fun uploadsMatchingFindsThePersonasUploadsByWord_caseIgnored_newestFirst() = runTest {
+        val dao = db.channelDao()
+        dao.follow(PersonaChannelEntity(guitar, "UC_fred", 1))
+        dao.follow(PersonaChannelEntity(general, "UC_ana", 1))
+        db.videoDao().upsertAll(
+            listOf(video("v1").copy(description = "A TRAVIS lesson"), video("v2").copy(title = "Travis picking"))
+        )
+        assertEquals(listOf("v2", "v1"), dao.uploadsMatching(guitar, "%travis%", 10).map { it.youtubeId })
+        assertEquals(listOf("v2"), dao.uploadsMatching(guitar, "%travis%", 1).map { it.youtubeId })
+        assertEquals(emptyList<String>(), dao.uploadsMatching(general, "%travis%", 10).map { it.youtubeId })
+    }
 }
