@@ -44,7 +44,9 @@ app/src/main/java/dev/aladins/focustube/
 │   │   ├── format/              # Duration, view count ("84K"), subscriber formatters
 │   │   └── dispatchers/         # Injected coroutine dispatchers
 │   └── ui/                      # UI shared by 2+ features that isn't a design-system component:
-│                                #   PersonaFormFields (Welcome + Create/edit), UiState helpers
+│                                #   PersonaFormFields (Welcome + Create/edit), UiState helpers,
+│                                #   VideoListItem, PickOptionsSheet, PickUndo (Undo for rows that
+│                                #   leave For you, a roadmap or AI search)
 │
 ├── domain/                      # Business rules: plain Kotlin, no Android imports
 │   ├── model/                   # Persona, Channel, Video, Pick, PickBatch, Level, Region...
@@ -63,7 +65,8 @@ app/src/main/java/dev/aladins/focustube/
 │   │   ├── openai/              # OpenAiApi (Retrofit), dto/, OpenAiDataSource, prompts/
 │   │   └── quota/               # QuotaTracker + QuotaInterceptor (counts YouTube units)
 │   ├── settings/                # AppPreferences (plain DataStore: current persona, default
-│   │                            #   regions, collapsed feed sections); SettingsStore /
+│   │                            #   regions, collapsed feed sections, Search mode and AI search
+│   │                            #   region turn per persona); SettingsStore /
 │   │                            #   TinkSettingsStore (encrypted DataStore): OpenAI key
 │   └── mapper/                  # Entity <-> domain, DTO <-> domain. Each mapping written once.
 │
@@ -117,7 +120,9 @@ Tests mirror the same packages under `app/src/test/` (unit) and `app/src/android
 Unit-test fakes live in `app/src/test/.../testing/`. Fakes needed by both unit and on-device
 tests (e.g. `FakeYouTubeApi`) live once in `app/src/sharedTest/java/.../testing/`. Instrumented
 tests run with `HiltTestRunner`; `androidTest/.../di/` swaps in an in-memory database, a fresh
-DataStore and the fake YouTube API, so UI tests never spend real units. Composables that need Hilt
+DataStore and the fake YouTube API, so UI tests never spend real units. Each test's DataStore is a
+`cache/test-prefs-*.preferences_pb` file; the runner's `TestPrefsCleaner` deletes those once when a
+run starts and after every test (nothing else), and `MigrationTest` deletes Room's lock files. Composables that need Hilt
 ViewModels are tested inside `HiltTestActivity` (debug build only).
 
 Debug-only code lives in `app/src/debug/`: the key-redacting HTTP logger, `HiltTestActivity`, and
