@@ -199,8 +199,8 @@ Add each library to the version catalog in the milestone that first uses it.
 | --- | --- | --- |
 | persona | Each persona (since v1) | id, name, goal?, regions ("US,GB,DE"), created_at, archived_at? |
 | video | Every video shown anywhere (since v2) | youtube_id, title, channel_id, channel_title, duration_sec, published_at, view_count?, is_short, description, thumbnail_url?, fetched_at |
-| search_cache | A saved search (since v2) | id, persona_id, query, query_normalized, mode (CLASSIC/AI), regions (sorted), region_order, pages_loaded, page_tokens (JSON per region), created_at, last_used_at. Unique: persona + query_normalized + mode + regions |
-| search_result | A video in a saved search (since v2) | cache_id (deleted with its search), video_id, rank, reason?, level? |
+| search_cache | A saved search (since v2) | id, persona_id, query, query_normalized, mode (CLASSIC/AI), regions (sorted), region_order, pages_loaded, page_tokens (JSON per region), created_at, last_used_at, goal_hash? (v8, AI only: the goal it was ranked for). Unique: persona + query_normalized + mode + regions |
+| search_result | A video in a saved search (since v2) | cache_id (deleted with its search), video_id, rank, reason?, level? (AI), is_new_voice (v8, default false; small creator when ranked). "Your channel" is not stored: it is worked out live from the persona's channel list |
 | quota_log | YouTube units this phone spent (since v2) | pacific_date, units_used |
 | channel | Every channel the app has seen (since v4) | youtube_id, title, handle?, avatar_url?, subscriber_count?, video_count?, uploads_playlist_id, uploads_next_token?, last_checked_at?, fetched_at, back_catalog_at? (v5) |
 | persona_channel | Persona follows channel (since v4) | persona_id + channel_id (key), added_at. Each persona has its own list; a channel in two lists is two rows |
@@ -466,11 +466,57 @@ stay, with tags).
 build gathered before its last OpenAI step failed, per persona and key, for a 0-unit Try again),
 and `normalizeText` in `core/common/format` (the one rule for "the same" search, goal or topic).
 
-## AI search (Milestone 7)
+## AI search (SearchAiUseCase, Milestone 7)
 
-AI search uses the gather, filter and rank steps with the user's query (1-2 searches), includes
-matching cached videos from the persona's own channels (tag "Your channel"), and returns the top 15
-as one flat list (no roadmap).
+A flat list of the 15 best videos for a typed query. Same building blocks as For you and roadmaps,
+no new copies of them.
+
+1. **Pre-check** (nothing spent yet): a key (else `NoOpenAiKey`), the query not empty, and at least
+   **220 units** left today (`CheckBuildQuotaUseCase`; `QuotaExceeded` / `NotEnoughQuota`
+   otherwise). The goal is optional.
+2. **Gather:** the query **exactly as typed** (no phrase-writing call) through
+   `CandidateRepository.search`, once per region for the first **2 regions** in turn order
+   (`orderRegions` / `nextStart`, turn start kept per persona in `AppPreferences`
+   `search_region_start_<personaId>`), so 1 search with one region, 2 with more. Ids are interleaved
+   by region (first of each region, then the second...), keeping YouTube's relevance order.
+   Plus **own-channel matches** (free, country not checked): saved uploads of the persona's channels
+   whose title or description contains every word of the normalised query, newest first, at most 10
+   (`OwnChannelMatchesUseCase`, beside `OwnChannelCandidatesUseCase`; works without a goal or scores).
+3. **Filter:** `FilterCandidatesUseCase` (`byId`, `CandidateRepository.details`, `invoke`) with the
+   `HideRule.HideAll` rule, the For you one (watched, completed, thumbs down, hidden channels all go), the search's regions,
+   **keep 40**, small-creator floor **8**, and a new `Rules.order = AsGathered` (YouTube's relevance
+   order; For you and roadmaps keep views per day, the default). Own-channel matches are not cut by
+   the 40.
+4. **Rank:** OpenAI (`RankSearchPrompt`, with a `VERSION`) gets the query, the goal (or "none"),
+   the feedback summary (personas with a goal) and the candidates as numbered lines (title,
+   channel, length, "Short", subscribers, "your channel", first 200 characters of the
+   description) and returns **up to 15** `{n, reason, level}`, most relevant first, leaving out
+   videos that don't match the query. System prompt: the query decides relevance, the goal only
+   level and angle; "Subscriber count is not a measure of quality; don't favour big channels.";
+   "Include at least 3 videos from channels under 100K subscribers when they fit." Unknown or
+   repeated numbers are dropped; invalid JSON -> one retry, then `OpenAiBadResponse`. Fewer than 15
+   is fine (a narrow query); zero usable results -> "No good matches. Try other words." (nothing saved; the previous results for that key stay)
+   Shares the candidate-line formatting with `RankPicksPrompt` (one helper in `PromptText`).
+   No New voice swapping and no Shorts cap: relevance comes first.
+5. **Save** a `search_cache` row (mode AI, `goal_hash` = `GoalHash.forGoal`, `pages_loaded` 1, no
+   page tokens) with its `search_result` rows (rank, reason, level, `is_new_voice`) in one
+   transaction, only when every step worked. Refresh replaces the results in place.
+
+- Runs in `@ApplicationScope`, one AI search at a time per persona (a second submit while one runs
+  is ignored with the status line still showing). Leaving the tab doesn't lose a running search.
+  An OpenAI failure after gathering keeps the filtered candidates in `CandidateCache` (key: query,
+  regions, goal) so Try again only ranks (0 units).
+- The screen observes the saved results and `ObserveHiddenForPersonaUseCase`: hidden videos leave
+  the list at once (no reflow of ranks needed; gaps are fine), Undo puts them back. "Your channel"
+  = the video's channel is in the persona's channel list now.
+- Same key as Classic (`SearchKey` with `SearchMode.AI`); the same search reopens for free.
+  Saved AI searches follow the same 30-day `removeStale` rule as Classic ones.
+- Goal changed (`goal_hash` differs) -> InfoBox "Your goal changed. Refresh for new results." Results
+  ranked without a goal (goal-less persona that later gets one) count as out of date too.
+- The toggle and region chip re-submit the current query cache-first (switching to a mode or regions
+  that already has a saved copy costs nothing).
+- Cost per AI search: 1 to 2 searches + about 2 to 4 detail calls (**about 105 to 210 units**) and
+  **1 OpenAI call** (about 4,000 prompt and 600 completion tokens, about $0.002).
 
 ## Player
 
