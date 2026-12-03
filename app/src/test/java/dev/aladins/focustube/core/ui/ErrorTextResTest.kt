@@ -58,7 +58,7 @@ class ErrorTextResTest {
         )
         assertEquals("OpenAI is busy or your account is out of credit. Try again later.", line(AppError.OpenAiBusy))
         assertEquals(
-            "You're offline. Saved searches still work. Connect to the internet to search again.",
+            "You're offline. Saved videos still work. Connect to the internet to get new ones.",
             line(AppError.Network)
         )
     }

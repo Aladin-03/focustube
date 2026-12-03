@@ -80,7 +80,7 @@
     <string name="limit_title">YouTube\'s daily limit is reached.</string>
     <string name="limit_message">Your saved picks, channels and watch later still work. New results come back after midnight Pacific.</string>
     <string name="error_offline_title">You\'re offline</string>
-    <string name="error_offline_message">Saved searches still work. Connect to the internet to search again.</string>
+    <string name="error_offline_message">Saved videos still work. Connect to the internet to get new ones.</string>
     <string name="error_key_missing_title">YouTube key missing</string>
     <string name="error_key_missing_message">This build has no YouTube key. Add YOUTUBE_API_KEY to local.properties and build again.</string>
     <string name="error_key_rejected_title">YouTube didn\'t accept the app\'s key</string>
