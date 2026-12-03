@@ -132,7 +132,7 @@ class FakeSearchRepository : SearchRepository {
 
     override fun goalHash(goal: String): String = "goal:" + goal.trim().lowercase()
 
-    override suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region> = regions
+    override suspend fun searchOrder(personaId: Long, regions: List<Region>): List<Region> = regions
 
     override suspend fun rankAi(
         query: String,

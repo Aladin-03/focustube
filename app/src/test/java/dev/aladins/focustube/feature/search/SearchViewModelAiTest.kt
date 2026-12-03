@@ -2,6 +2,7 @@ package dev.aladins.focustube.feature.search
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.SearchMode
 import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
@@ -9,6 +10,7 @@ import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
+import dev.aladins.focustube.testing.FakeNetworkMonitor
 import dev.aladins.focustube.testing.FakeOpenAiApi
 import dev.aladins.focustube.testing.FakeWatchLaterRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
@@ -37,6 +39,7 @@ class SearchViewModelAiTest {
     val folder = TemporaryFolder()
 
     private val watchLater = FakeWatchLaterRepository()
+    private val network = FakeNetworkMonitor()
 
     /** Lets everything run, including searches launched in the app scope (the rig's background scope). */
     private fun TestScope.settle() = repeat(5) {
@@ -62,7 +65,8 @@ class SearchViewModelAiTest {
             rig.channelRig.repository,
             rig.channelRig.sync(rig.personas, rig.settings, backgroundScope)
         ),
-        backgroundScope
+        backgroundScope,
+        network
     ).also { vm ->
         backgroundScope.launch { vm.uiState.collect {} }
         settle()
@@ -219,5 +223,87 @@ class SearchViewModelAiTest {
         vm.onModeChange(SearchMode.Classic)
         settle()
         assertEquals(emptyList<String>(), vm.uiState.value.recent.map { it.query })
+    }
+
+    @Test
+    fun anOfflineRefreshErrorGoesWhenBackOnline_theSavedResultsStayAndNothingRuns() = runTest {
+        val rig = PicksTestRig(folder.root, backgroundScope)
+        val vm = screen(rig)
+        search(vm, "travis picking")
+        network.isOnline.value = false
+        rig.api.failWith = java.io.IOException("offline")
+        vm.onRefresh()
+        settle()
+        assertEquals(AppError.Network, vm.uiState.value.error)
+        assertEquals(15, vm.uiState.value.aiResults.size)
+        rig.api.failWith = null
+        val calls = rig.api.searchCalls
+
+        network.isOnline.value = true
+        settle()
+        assertNull(vm.uiState.value.error)
+        assertEquals(15, vm.uiState.value.aiResults.size)
+        assertEquals("travis picking", vm.uiState.value.submittedQuery)
+        assertEquals(calls, rig.api.searchCalls)
+        assertEquals(1, rig.searchRankCalls)
+    }
+
+    @Test
+    fun withNothingSavedBackOnlineGoesBackToRecent_theQueryStaysInTheField() = runTest {
+        val rig = PicksTestRig(folder.root, backgroundScope)
+        val vm = screen(rig)
+        network.isOnline.value = false
+        rig.api.failWith = java.io.IOException("offline")
+        search(vm, "hybrid picking")
+        assertEquals(AppError.Network, vm.uiState.value.error)
+        rig.api.failWith = null
+
+        network.isOnline.value = true
+        settle()
+        assertNull(vm.uiState.value.error)
+        assertNull(vm.uiState.value.submittedQuery)
+        assertEquals("hybrid picking", vm.query.text.toString())
+        assertEquals(0, rig.searchRankCalls)
+    }
+
+    @Test
+    fun otherErrorsStayWhenBackOnline_aNewClassicSearchClearsANetworkError() = runTest {
+        val rig = PicksTestRig(folder.root, backgroundScope)
+        val vm = screen(rig)
+        search(vm, "travis picking")
+        val good = rig.openAi.answer
+        rig.openAi.answer = { request -> if (FakeOpenAiApi.isSearchRank(request)) "not json" else good(request) }
+        network.isOnline.value = false
+        vm.onRefresh()
+        settle()
+        network.isOnline.value = true
+        settle()
+        assertEquals(AppError.OpenAiBadResponse, vm.uiState.value.error) // not a network error: stays
+        rig.openAi.answer = good
+        vm.onTryAgain() // ranks the kept candidates and saves, so the next Refresh searches anew
+        settle()
+        assertNull(vm.uiState.value.error)
+
+        rig.quota.status.value = rig.quota.status.value.copy(usedToday = 9_900)
+        network.isOnline.value = false
+        vm.onRefresh()
+        settle()
+        network.isOnline.value = true
+        settle()
+        assertEquals(AppError.NotEnoughQuota, vm.uiState.value.error)
+        rig.quota.status.value = rig.quota.status.value.copy(usedToday = 0)
+
+        // A network error, then a Classic search (while still offline in the app's eyes): it goes.
+        rig.api.failWith = java.io.IOException("offline")
+        vm.onRefresh()
+        settle()
+        assertEquals(AppError.Network, vm.uiState.value.error)
+        rig.api.failWith = null
+        vm.onModeChange(SearchMode.Classic)
+        settle()
+        vm.onModeChange(SearchMode.Ai)
+        settle()
+        assertNull(vm.uiState.value.error)
+        assertEquals(15, vm.uiState.value.aiResults.size)
     }
 }

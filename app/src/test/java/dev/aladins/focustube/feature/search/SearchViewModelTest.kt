@@ -17,6 +17,7 @@ import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.testing.FakeHistoryRepository
+import dev.aladins.focustube.testing.FakeNetworkMonitor
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeQuotaRepository
 import dev.aladins.focustube.testing.FakeSearchRepository
@@ -74,7 +75,8 @@ class SearchViewModelTest {
             MarkCompleteUseCase(history, rig.clock),
             UndoCompleteUseCase(history),
             FollowChannelUseCase(rig.channelRig.repository, rig.channelRig.sync(rig.personas, rig.settings, rigScope)),
-            rigScope
+            rigScope,
+            FakeNetworkMonitor()
         )
     }
 

@@ -70,6 +70,16 @@ class SearchAiUseCase @Inject constructor(
 
     fun observe(personaId: Long): Flow<AiSearchState> = states.map { it[personaId] ?: AiSearchState() }
 
+    /** Forgets the persona's last error when [which] matches it (never while a search runs). */
+    fun clearError(personaId: Long, which: (AppError) -> Boolean) = states.update { all ->
+        val state = all[personaId]
+        if (state != null && state.step == null && state.error?.let(which) == true) {
+            all + (personaId to state.copy(error = null))
+        } else {
+            all
+        }
+    }
+
     /** Runs [invoke] in the app scope. */
     fun launch(key: SearchKey, refresh: Boolean) {
         appScope.launch { invoke(key, refresh) }
@@ -137,7 +147,7 @@ class SearchAiUseCase @Inject constructor(
     @Suppress("ReturnCount")
     private suspend fun gather(key: SearchKey): AppResult<Gathered> {
         checkQuota(MIN_UNITS)?.let { return AppResult.Failure(it) }
-        val searched = searches.searchOrder(key.personaId, key.regions, REGIONS).take(REGIONS)
+        val searched = searches.searchOrder(key.personaId, key.regions).take(REGIONS)
         val perRegion = mutableListOf<List<String>>()
         for (region in searched) {
             when (val result = candidates.search(listOf(key.query), listOf(region))) {

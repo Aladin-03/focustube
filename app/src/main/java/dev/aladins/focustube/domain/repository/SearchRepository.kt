@@ -28,6 +28,7 @@ interface SearchRepository {
     /**
      * AI search: saves [results] (best first) for [key] in one transaction, replacing any saved
      * copy. [searched] are the regions it searched; [goal] the persona's goal when ranked (or null).
+     * Only then does the persona's region turn move on past the searched regions.
      */
     suspend fun saveAi(key: SearchKey, searched: List<Region>, goal: String?, results: List<RankedPick>)
 
@@ -36,9 +37,10 @@ interface SearchRepository {
 
     /**
      * The order an AI search takes [regions] in: regions the persona's most recent AI search didn't
-     * have go first, the rest take turns from where the last one stopped ([searches] advances it).
+     * have go first, the rest take turns from where the last saved one stopped. Reading it doesn't
+     * move the turn ([saveAi] does), so a failed search tries the same regions again.
      */
-    suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region>
+    suspend fun searchOrder(personaId: Long, regions: List<Region>): List<Region>
 
     /** OpenAI ranks [candidates] for [query] (and [goal] if any): up to [limit], most relevant first. */
     suspend fun rankAi(

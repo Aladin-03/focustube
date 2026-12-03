@@ -171,20 +171,24 @@ class DefaultSearchRepository @Inject constructor(
                 }
             )
         }
+        // The region turn moves on only now that results are saved (a failed search leaves it).
+        if (key.regions.isNotEmpty()) {
+            val start = preferences.searchRegionStart(key.personaId)
+            preferences.setSearchRegionStart(key.personaId, nextStart(start, searched.size, key.regions.size))
+        }
     }
 
     override fun goalHash(goal: String): String = GoalHash.forGoal(goal)
 
-    override suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region> {
+    override suspend fun searchOrder(personaId: Long, regions: List<Region>): List<Region> {
         if (regions.isEmpty()) return regions
         val before = searchDao.observeRecent(
             personaId,
             SearchMode.Ai.stored,
             1
         ).first().firstOrNull()?.regions?.toRegions().orEmpty()
-        val start = preferences.searchRegionStart(personaId)
-        preferences.setSearchRegionStart(personaId, nextStart(start, searches, regions.size))
-        return orderRegions(regions, before, start)
+        // Reading doesn't move the turn: saveAi does, once results are saved.
+        return orderRegions(regions, before, preferences.searchRegionStart(personaId))
     }
 
     override suspend fun rankAi(

@@ -162,4 +162,47 @@ class SearchAiUseCaseTest {
         val recent = rig.searches.observeRecent(1, SearchMode.Ai).first().single()
         assertEquals(setOf("US", "GB", "DE"), recent.regions.map { it.code }.toSet())
     }
+
+    @Test
+    fun theRegionTurnMovesOnlyWhenResultsAreSaved_everyFailureLeavesIt() = runTest {
+        val rig = rig()
+        val three = listOf(Region("US"), Region("GB"), Region("DE"))
+        rig.searchAi(key("a", regions = three), refresh = false)
+        assertEquals(listOf("US", "GB"), rig.api.searchedRegions)
+        fun nextTry() = rig.api.searchedRegions.takeLast(2)
+
+        // Network: the next try searches DE, US again.
+        rig.api.failWith = java.io.IOException("offline")
+        assertEquals(AppResult.Failure(AppError.Network), rig.searchAi(key("b", regions = three), refresh = false))
+        rig.api.failWith = null
+        // Quota and no key fail before searching.
+        rig.quota.status.value = rig.quota.status.value.copy(usedToday = 9_900)
+        assertEquals(
+            AppResult.Failure(AppError.NotEnoughQuota),
+            rig.searchAi(key("b", regions = three), refresh = false)
+        )
+        rig.quota.status.value = rig.quota.status.value.copy(usedToday = 0)
+        rig.settings.openAiKey.value = null
+        assertEquals(AppResult.Failure(AppError.NoOpenAiKey), rig.searchAi(key("b", regions = three), refresh = false))
+        rig.settings.openAiKey.value = "test-openai-key"
+
+        // Bad JSON: searched DE, US; Try again ranks the same candidates (no new searches).
+        val good = rig.openAi.answer
+        rig.openAi.answer = { request -> if (FakeOpenAiApi.isSearchRank(request)) "not json" else good(request) }
+        rig.searchAi(key("b", regions = three), refresh = false)
+        assertEquals(listOf("DE", "US"), nextTry())
+        val searches = rig.api.searchCalls
+        // Zero matches: Try again (0 units, same regions), nothing saved, turn unchanged.
+        rig.openAi.answer =
+            { request -> if (FakeOpenAiApi.isSearchRank(request)) """{"items":[]}""" else good(request) }
+        assertEquals(AppResult.Failure(AppError.NoResults), rig.searchAi(key("b", regions = three), refresh = false))
+        assertEquals(searches, rig.api.searchCalls)
+
+        // Another query after all those failures still starts at DE; saving moves the turn on.
+        rig.openAi.answer = good
+        rig.searchAi(key("c", regions = three), refresh = false)
+        assertEquals(listOf("DE", "US"), nextTry())
+        rig.searchAi(key("d", regions = three), refresh = false)
+        assertEquals(listOf("GB", "DE"), nextTry())
+    }
 }

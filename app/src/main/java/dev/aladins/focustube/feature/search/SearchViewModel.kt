@@ -6,6 +6,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.aladins.focustube.core.common.network.NetworkMonitor
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.core.ui.PickUndo
@@ -80,7 +81,8 @@ class SearchViewModel @Inject constructor(
     private val markComplete: MarkCompleteUseCase,
     private val undoComplete: UndoCompleteUseCase,
     private val followChannel: FollowChannelUseCase,
-    @ApplicationScope private val appScope: CoroutineScope
+    @ApplicationScope private val appScope: CoroutineScope,
+    networkMonitor: NetworkMonitor
 ) : ViewModel() {
     /** The search field's text. */
     val query = TextFieldState()
@@ -146,6 +148,18 @@ class SearchViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SearchUiState())
 
     init {
+        // Back online after being offline: a network error from an AI search goes by itself.
+        viewModelScope.launch {
+            var wasOffline = false
+            networkMonitor.isOnline.collect { online ->
+                if (!online) {
+                    wasOffline = true
+                } else if (wasOffline) {
+                    wasOffline = false
+                    clearAiNetworkError()
+                }
+            }
+        }
         // Clearing the field goes back to Recent.
         viewModelScope.launch {
             snapshotFlow { query.text.toString() }.collect { text ->
@@ -288,6 +302,20 @@ class SearchViewModel @Inject constructor(
 
     private suspend fun currentPersona(): Persona? = personas.observeCurrent().first()
 
+    /**
+     * Clears the persona's AI network error. Saved results stay; with nothing saved for that search
+     * the screen goes back to Recent AI searches (the query stays in the field). Nothing re-runs.
+     */
+    private suspend fun clearAiNetworkError() {
+        val p = currentPersona() ?: return
+        val run = searchAi.observe(p.id).first()
+        if (run.step != null || run.error != AppError.Network) return
+        searchAi.clearError(p.id) { it == AppError.Network }
+        val key = submitted.value ?: return
+        val failed = run.key ?: return
+        if (key.sameSearch(failed) && searches.observe(key).first() == null) submitted.value = null
+    }
+
     private suspend fun currentMode(): SearchMode = mode.first()
 
     private fun withPersona(block: suspend (Long) -> Unit) {
@@ -301,6 +329,8 @@ class SearchViewModel @Inject constructor(
         val text = query.text.toString().trim()
         if (text.isEmpty()) return
         val key = SearchKey(personaId, text, mode ?: currentMode(), regions)
+        // A new search (AI or Classic) clears an AI network error; other errors stay until AI acts again.
+        searchAi.clearError(personaId) { it == AppError.Network }
         submitted.value = key
         if (key.mode == SearchMode.Classic) {
             run(isMore = false) { searches.search(key, refresh) }
