@@ -219,7 +219,7 @@
     <string name="error_no_results_title">No videos found</string>
     <string name="error_no_results_message">Nothing new turned up this time. Try again later, or add a region.</string>
     <string name="error_not_enough_quota_title">Not enough left today</string>
-    <string name="error_not_enough_quota_message">Not enough of today\'s YouTube limit left for a Refresh. What\'s saved stays. Try again after the reset.</string>
+    <string name="error_not_enough_quota_message">Not enough of today\'s YouTube limit left. It resets at midnight Pacific.</string>
     <string name="error_openai_busy_title">OpenAI is busy</string>
     <string name="error_openai_busy_message">OpenAI is busy or your account is out of credit. Try again later.</string>
     <string name="error_openai_bad_response_title">Couldn\'t read OpenAI\'s answer</string>
