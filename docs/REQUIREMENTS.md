@@ -15,8 +15,18 @@ Aladin's tablet. No Google sign-in. Nothing syncs back to YouTube.
 - First launch asks you to create a persona: a name plus an optional goal
   (e.g. "Learn fingerstyle guitar. I'm a beginner.").
 - Unlimited personas. Switch by tapping the persona name in the top bar.
-- No hard delete. **Archive** a persona instead; it keeps its channels, Watch later and history.
-  An Archived list (from the Personas screen and Settings) lets you restore it.
+- **Archive** a persona to put it away; it keeps its channels, Watch later and history.
+  An Archived list (from the Personas screen and Settings) lets you restore it, or **delete it
+  for good** (Milestone 8, decided 3 Dec 2026; this replaces the old "no hard delete" rule).
+  - Delete is offered only on archived personas, next to Restore. To delete an active persona,
+    archive it first.
+  - Delete always asks first: "Delete [name] for good?" with "Its channels, Watch later, History,
+    picks, roadmaps, searches and feedback are removed from this phone. This can't be undone."
+    and the buttons Cancel / Delete for good. There is no Undo.
+  - Deleting removes everything that belongs to that persona. YouTube data that other personas
+    still use (videos, channels) stays; data nobody uses any more is cleaned up by the usual
+    30-day rule. Other personas never change.
+  - Its name is free again for a new persona.
   - The last active persona can't be archived ("You need at least one persona").
   - Archiving the current persona switches to the oldest remaining active persona and opens its
     start tab. Restoring does not switch persona.
