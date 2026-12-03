@@ -70,6 +70,12 @@ class FakePicksDao(private val videos: FakeVideoDao) : PicksDao {
         batches.update { list -> list.filterNot { it.id in ids } }
         picks.update { list -> list.filterNot { it.batchId in ids } }
     }
+
+    override suspend fun deleteForPersona(personaId: Long) {
+        val ids = batches.value.filter { it.personaId == personaId }.map { it.id }.toSet()
+        batches.update { list -> list.filterNot { it.id in ids } }
+        picks.update { list -> list.filterNot { it.batchId in ids } } // the cascade
+    }
 }
 
 /** In-memory [FeedbackDao]; videos come from [videos]. */
@@ -97,6 +103,10 @@ class FakeFeedbackDao(private val videos: FakeVideoDao) : FeedbackDao {
             .sortedByDescending { it.at }
             .mapNotNull { videos.rows.value[it.videoId] }
             .take(limit)
+
+    override suspend fun deleteForPersona(personaId: Long) = rows.update { map ->
+        map.filterKeys { it.first != personaId }
+    }
 }
 
 /** In-memory [HiddenChannelDao]; names come from [channels]. */
@@ -118,6 +128,10 @@ class FakeHiddenChannelDao(private val channels: FakeChannelDao) : HiddenChannel
     }
 
     override suspend fun delete(personaId: Long, channelId: String) = rows.update { it - (personaId to channelId) }
+
+    override suspend fun deleteForPersona(personaId: Long) = rows.update { map ->
+        map.filterKeys { it.first != personaId }
+    }
 }
 
 /** The real feedback repository over fake DAOs (unit tests that only need thumbs). */

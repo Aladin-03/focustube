@@ -79,4 +79,8 @@ interface SearchDao {
         deleteResults(cacheId)
         insertResults(results)
     }
+
+    /** Persona delete: removes all of the persona's `search_cache` rows (its `search_result` rows cascade). */
+    @Query("DELETE FROM search_cache WHERE persona_id = :personaId")
+    suspend fun deleteForPersona(personaId: Long)
 }

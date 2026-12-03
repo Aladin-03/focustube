@@ -57,6 +57,16 @@ class FakePersonaRepository(initial: List<Persona> = emptyList(), currentId: Lon
         personas.update { list -> list.map { if (it.id == id) it.copy(archivedAt = tick) else it } }
     }
 
+    /** Persona ids deleted so far; [failDelete] makes the next delete throw (like a failed transaction). */
+    val deleted = mutableListOf<Long>()
+    var failDelete = false
+
+    override suspend fun delete(id: Long) {
+        if (failDelete) error("transaction failed")
+        deleted += id
+        personas.update { list -> list.filterNot { it.id == id } }
+    }
+
     override suspend fun restore(id: Long) {
         personas.update { list -> list.map { if (it.id == id) it.copy(archivedAt = null) else it } }
     }

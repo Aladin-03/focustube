@@ -42,4 +42,8 @@ interface RelevanceDao {
     /** Scores of videos whose details are gone (their channel was dropped). */
     @Query("DELETE FROM video_relevance WHERE video_id NOT IN (SELECT youtube_id FROM video)")
     suspend fun deleteOrphans(): Int
+
+    /** Persona delete: removes all of the persona's `video_relevance` rows. */
+    @Query("DELETE FROM video_relevance WHERE persona_id = :personaId")
+    suspend fun deleteForPersona(personaId: Long)
 }

@@ -45,6 +45,7 @@ interface HistoryDao {
     @Query("DELETE FROM history WHERE persona_id = :personaId AND video_id = :videoId")
     suspend fun delete(personaId: Long, videoId: String)
 
+    /** Clear history, and the persona delete's `history` step. */
     @Query("DELETE FROM history WHERE persona_id = :personaId")
     suspend fun clear(personaId: Long)
 }

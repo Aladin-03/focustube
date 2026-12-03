@@ -226,6 +226,13 @@ class FakeChannelDao(
         old.forEach { searches.remove(it) }
         return old.size
     }
+
+    override suspend fun deleteForPersona(personaId: Long) = follows.update { list ->
+        list.filterNot {
+            it.personaId ==
+                personaId
+        }
+    }
 }
 
 /**
@@ -282,4 +289,7 @@ class FakeRelevanceDao(private val channels: FakeChannelDao) : RelevanceDao {
         channels.relevance.update { m -> m + rows.associateBy { it.personaId to it.videoId } }
 
     override suspend fun deleteOrphans(): Int = 0
+
+    override suspend fun deleteForPersona(personaId: Long) =
+        channels.relevance.update { map -> map.filterKeys { it.first != personaId } }
 }

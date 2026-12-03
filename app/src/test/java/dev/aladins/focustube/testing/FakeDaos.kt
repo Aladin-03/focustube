@@ -146,4 +146,10 @@ class FakeSearchDao(private val videos: FakeVideoDao) : SearchDao {
         old.forEach { deleteCache(it) }
         return old.size
     }
+
+    override suspend fun deleteForPersona(personaId: Long) {
+        val ids = caches.value.values.filter { it.personaId == personaId }.map { it.id }.toSet()
+        caches.update { map -> map.filterKeys { it !in ids } }
+        results.update { list -> list.filterNot { it.cacheId in ids } } // the cascade
+    }
 }

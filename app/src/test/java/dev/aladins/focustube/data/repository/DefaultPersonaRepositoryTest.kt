@@ -5,6 +5,9 @@ import dev.aladins.focustube.data.local.dao.PersonaDao
 import dev.aladins.focustube.data.local.entity.PersonaEntity
 import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Region
+import dev.aladins.focustube.testing.DirectTransactionRunner
+import dev.aladins.focustube.testing.FakePersonaDao
+import dev.aladins.focustube.testing.emptyRowDaos
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -43,7 +46,7 @@ class DefaultPersonaRepositoryTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = dataStoreScope) {
             folder.newFile("prefs.preferences_pb")
         }
-        DefaultPersonaRepository(dao, AppPreferences(dataStore), clock)
+        DefaultPersonaRepository(dao, AppPreferences(dataStore), clock, DirectTransactionRunner, emptyRowDaos())
     }
 
     @After
@@ -95,41 +98,5 @@ class DefaultPersonaRepositoryTest {
         repository.restore(id)
         assertNull(dao.rows.value.single().archivedAt)
         assertEquals("Learn", repository.observe(id).first()?.goal)
-    }
-}
-
-/** In-memory PersonaDao with the same ordering as the SQL queries. */
-private class FakePersonaDao : PersonaDao {
-    val rows = MutableStateFlow(emptyList<PersonaEntity>())
-    private var nextId = 1L
-
-    override fun observeActive(): Flow<List<PersonaEntity>> = rows.map { list ->
-        list.filter { it.archivedAt == null }.sortedWith(compareBy({ it.createdAt }, { it.id }))
-    }
-
-    override fun observeArchived(): Flow<List<PersonaEntity>> = rows.map { list ->
-        list.filter {
-            it.archivedAt != null
-        }.sortedWith(compareByDescending<PersonaEntity> { it.archivedAt }.thenByDescending { it.id })
-    }
-
-    override fun observe(id: Long): Flow<PersonaEntity?> = rows.map { list -> list.firstOrNull { it.id == id } }
-
-    override suspend fun insert(persona: PersonaEntity): Long {
-        val id = nextId++
-        rows.update { it + persona.copy(id = id) }
-        return id
-    }
-
-    override suspend fun updateDetails(id: Long, name: String, goal: String?) {
-        rows.update { list -> list.map { if (it.id == id) it.copy(name = name, goal = goal) else it } }
-    }
-
-    override suspend fun updateRegions(id: Long, regions: String) {
-        rows.update { list -> list.map { if (it.id == id) it.copy(regions = regions) else it } }
-    }
-
-    override suspend fun setArchivedAt(id: Long, archivedAt: Long?) {
-        rows.update { list -> list.map { if (it.id == id) it.copy(archivedAt = archivedAt) else it } }
     }
 }

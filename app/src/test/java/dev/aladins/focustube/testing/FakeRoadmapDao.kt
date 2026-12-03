@@ -91,4 +91,14 @@ class FakeRoadmapDao(private val videos: FakeVideoDao) : RoadmapDao {
         deleteStages(id)
         deleteVideos(id)
     }
+
+    override suspend fun deleteForPersona(personaId: Long) {
+        val ids = roadmaps.value.values.filter { it.personaId == personaId }.map { it.id }.toSet()
+        roadmaps.update { map -> map.filterKeys { it !in ids } }
+        stages.update { list -> list.filterNot { it.roadmapId in ids } } // the cascade
+        roadmapVideos.update { list -> list.filterNot { it.roadmapId in ids } }
+    }
+
+    override suspend fun roadmapIds(personaId: Long): List<Long> =
+        roadmaps.value.values.filter { it.personaId == personaId }.map { it.id }
 }
