@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What the AI search status line says while it runs. */
 enum class AiSearchStep { Searching, Ranking }
@@ -59,7 +60,7 @@ class SearchAiUseCase @Inject constructor(
     private val filter: FilterCandidatesUseCase,
     private val clock: Clock,
     @ApplicationScope private val appScope: CoroutineScope
-) {
+) : PersonaWork {
     private val states = MutableStateFlow<Map<Long, AiSearchState>>(emptyMap())
     private val locks = ConcurrentHashMap<Long, Mutex>()
 
@@ -212,5 +213,16 @@ class SearchAiUseCase @Inject constructor(
 
         /** An AI search doesn't start with less than this left today (it spends 105 to 210). */
         const val MIN_UNITS = 220L
+    }
+
+    override val nestingOrder = PersonaWork.SEARCH
+
+    override suspend fun <T> whileIdle(personaId: Long, block: suspend () -> T): T =
+        locks.getOrPut(personaId) { Mutex() }.withLock { block() }
+
+    override fun forget(personaId: Long) {
+        states.update { it - personaId }
+        waitingForRank.clear(personaId)
+        locks.remove(personaId)
     }
 }

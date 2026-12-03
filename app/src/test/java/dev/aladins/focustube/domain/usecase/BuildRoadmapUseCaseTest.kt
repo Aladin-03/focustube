@@ -158,12 +158,12 @@ class BuildRoadmapUseCaseTest {
     fun deleteWaitsForUndo_thenDeletesForReal() = runTest {
         val rig = rig()
         val id = rig.build()
-        rig.deleteRoadmap.request(id)
+        rig.deleteRoadmap.request(1, id)
         assertEquals(setOf(id), rig.deleteRoadmap.pending.value)
         rig.deleteRoadmap.undo(id)
         rig.deleteRoadmap.confirm(id) // nothing pending: nothing happens
         assertTrue(rig.roadmaps.observe(id).first() != null)
-        rig.deleteRoadmap.request(id)
+        rig.deleteRoadmap.request(1, id)
         rig.deleteRoadmap.confirm(id)
         testScheduler.advanceUntilIdle()
         testScheduler.runCurrent()

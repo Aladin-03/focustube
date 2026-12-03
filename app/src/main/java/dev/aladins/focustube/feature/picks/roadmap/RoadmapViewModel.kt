@@ -223,7 +223,10 @@ class RoadmapViewModel @Inject constructor(
     fun onSameTopicNoteShown() = local.update { it.copy(sameTopicNote = false) }
 
     /** "Delete roadmap": marked pending; the list offers Undo and deletes it for real. */
-    fun onDelete() = delete.request(roadmapId)
+    fun onDelete() {
+        val r = current() ?: return
+        delete.request(r.personaId, roadmapId)
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

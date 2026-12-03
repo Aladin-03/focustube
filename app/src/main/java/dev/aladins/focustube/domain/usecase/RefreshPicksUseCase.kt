@@ -56,7 +56,7 @@ class RefreshPicksUseCase @Inject constructor(
     private val applyNewVoice: ApplyNewVoiceQuotaUseCase,
     private val clock: Clock,
     @ApplicationScope private val appScope: CoroutineScope
-) {
+) : PersonaWork {
     private val states = MutableStateFlow<Map<Long, PicksRefreshState>>(emptyMap())
     private val locks = ConcurrentHashMap<Long, Mutex>()
 
@@ -205,5 +205,16 @@ class RefreshPicksUseCase @Inject constructor(
 
         /** A Refresh doesn't start with less than this left today (it spends about 408). */
         const val MIN_UNITS = 420L
+    }
+
+    override val nestingOrder = PersonaWork.PICKS
+
+    override suspend fun <T> whileIdle(personaId: Long, block: suspend () -> T): T =
+        locks.getOrPut(personaId) { Mutex() }.withLock { block() }
+
+    override fun forget(personaId: Long) {
+        states.update { it - personaId }
+        waitingForRank.clear(personaId)
+        locks.remove(personaId)
     }
 }
