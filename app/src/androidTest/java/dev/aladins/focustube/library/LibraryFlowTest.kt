@@ -3,6 +3,7 @@ package dev.aladins.focustube.library
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -127,6 +128,27 @@ class LibraryFlowTest {
             assertTrue(history.observe(personaId).first().isEmpty())
             assertEquals(2, watchLater.observeIds(personaId).first().size) // Watch later untouched
         }
+    }
+
+    @Test
+    fun clearHistoryDialogIsUnchanged_cancelKeepsHistory() {
+        searchAndSaveFirstTwo()
+        runBlocking {
+            history.save(personaId, "fingerstyle-basics-US-p1-1", WatchProgress(400, 664, true), Clock.System.now())
+        }
+        composeRule.onNodeWithText(text(R.string.tab_library)).performClick()
+        waitFor(hasText(text(R.string.library_tab_history)))
+        composeRule.onNodeWithText(text(R.string.library_tab_history)).performClick()
+        waitFor(hasText(text(R.string.day_today)))
+        composeRule.onNodeWithText(text(R.string.action_clear_history)).performClick()
+        waitFor(hasText(text(R.string.clear_history_title)))
+        composeRule.onNodeWithText(text(R.string.clear_history_message, "Guitar")).assertExists()
+        composeRule.onNodeWithText(text(R.string.action_clear)).assertIsEnabled()
+        composeRule.onNodeWithText(text(R.string.action_cancel)).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasText(text(R.string.clear_history_title))).fetchSemanticsNodes().isEmpty()
+        }
+        runBlocking { assertEquals(1, history.observe(personaId).first().size) }
     }
 
     @Test

@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.aladins.focustube.R
+import dev.aladins.focustube.core.designsystem.components.ConfirmDialog
 import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.FtSwipeToDismiss
 import dev.aladins.focustube.core.designsystem.components.FtTextButton
@@ -108,26 +109,16 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, modifier: Modi
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.clear_history_title)) },
-            text = { Text(stringResource(R.string.clear_history_message, state.personaName)) },
-            confirmButton = {
-                FtTextButton(
-                    text = stringResource(R.string.action_clear),
-                    onClick = {
-                        confirmClear = false
-                        actions.onClearHistory()
-                    }
-                )
+        ConfirmDialog(
+            title = stringResource(R.string.clear_history_title),
+            message = stringResource(R.string.clear_history_message, state.personaName),
+            confirmLabel = stringResource(R.string.action_clear),
+            cancelLabel = stringResource(R.string.action_cancel),
+            onConfirm = {
+                confirmClear = false
+                actions.onClearHistory()
             },
-            dismissButton = {
-                FtTextButton(text = stringResource(R.string.action_cancel), onClick = {
-                    confirmClear =
-                        false
-                })
-            },
-            containerColor = MaterialTheme.colorScheme.surface
+            onDismiss = { confirmClear = false }
         )
     }
 }
