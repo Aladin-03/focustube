@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,8 +81,8 @@ import kotlin.time.Clock
 /**
  * Player (14) and Short (15): back, "Watching as [persona]", the embedded player (16:9, or 9:16
  * for a Short), title, meta, description and the end mark. When the video ends, FocusTube's own
- * end state covers the player. Landscape (or the full-screen button) shows only the player.
- * Actions: Watch later and Channel (thumbs arrive with Milestone 6).
+ * end state covers the player. Landscape (or the full-screen button) shows only the player;
+ * otherwise the page is centred at the content width, as on every other screen.
  *
  * The player view stays in one place in the layout so rotating never restarts the video. A Short's
  * player shrinks (keeping 9:16) so Watch later, Complete and Channel are visible without scrolling.
@@ -99,7 +101,17 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
             modifier
                 .fillMaxSize()
                 .background(if (fullscreen) Color.Black else MaterialTheme.colorScheme.background)
-                .then(if (fullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
+                .then(
+                    if (fullscreen) {
+                        Modifier
+                    } else {
+                        // Like every other screen: centred and no wider than a phone on a tablet.
+                        Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .wrapContentWidth(Alignment.CenterHorizontally)
+                            .widthIn(max = FocusTubeTheme.spacing.contentMaxWidth)
+                    }
+                )
     ) {
         if (!fullscreen) PlayerHeader(personaName = state.personaName, onBack = actions.onBack)
 
