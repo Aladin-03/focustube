@@ -456,8 +456,12 @@ stay, with tags).
 ## Picks: Roadmap (BuildRoadmapUseCase, Milestone 6.1)
 
 1. **Plan stages:** OpenAI (`PlanRoadmapPrompt`) gets the topic, the persona's goal and the feedback
-   summary and returns 3 to 5 stages in order, each `{name, learn_line, search_phrase}`, with names
-   from Intro, Beginner, Intermediate, Advanced, Pro.
+   summary and returns 2 to 5 stages in order (aim for 3 or more; `MIN_STAGES` = 2, Milestone 9),
+   each `{name, learn_line, search_phrase}`, with names from Intro, Beginner, Intermediate,
+   Advanced, Pro. A level named in the topic or goal is the first stage, then the levels after it
+   (`PlanRoadmapPrompt` VERSION 2). A readable answer with fewer than 2 known stages, after the
+   retry, is `AppError.TooFewStages` ("Couldn't split this into stages"); broken JSON stays
+   `OpenAiBadResponse`.
    Done before any YouTube unit is spent. Needs a key, a goal and enough units left (about 520,
    `NotEnoughQuota` otherwise).
 2. **Gather:** `CandidateRepository.search` with one phrase per stage (`maxResults=50`), `regionCode`
@@ -484,7 +488,7 @@ stay, with tags).
    open Picks view (For you / Roadmap) per persona.
 - Runs in `@ApplicationScope`, one build at a time per persona, with the same "keep the filtered
   candidates for Try again" rule as For you (an assign failure retries with 0 units).
-- Cost per build: 3 to 5 searches plus details (about 305 to 510 units) and 2 OpenAI calls.
+- Cost per build: 2 to 5 searches plus details (about 305 to 510 units) and 2 OpenAI calls.
 - Videos in a saved roadmap are kept like Watch later videos (never deleted by `removeStale`, details
   refreshed when older than 30 days).
 - Delete with Undo (`DeleteRoadmapUseCase`): Delete on the roadmap marks it pending and goes back;
@@ -588,6 +592,16 @@ no new copies of them.
 
 ## Secrets and build config
 
+Build types (Milestone 9):
+| Build | App id | Signed with | For |
+| --- | --- | --- | --- |
+| debug | `dev.aladins.focustube.debug` (suffix added when Aladin's phone moves to release) | debug key | Development and on-device tests, with its own data |
+| staging | `dev.aladins.focustube.staging` | debug key | Release settings (R8, not debuggable, profileable): R8 checks and performance numbers |
+| release | `dev.aladins.focustube` | release keystore | The real app on Aladin's and others' phones |
+Version: `versionName` in `defaultConfig`; `versionCode` = major x 10000 + minor x 100 + patch
+(1.0.0 = 10000). `AppSignature` (beside `YouTubeKeyInterceptor` in `data/remote/youtube/`) reads
+the running app's package name and certificate SHA-1 once for the key headers.
+
 - `local.properties`: `YOUTUBE_API_KEY=...` -> `buildConfigField` in `app/build.gradle.kts`.
   If it is missing, debug builds print a clear warning and use an empty key (the app then shows
   a "YouTube key missing" error); release builds fail with a clear message.
@@ -595,6 +609,15 @@ no new copies of them.
   fallback, and the uploaded debug APK carries no key. CI also runs gitleaks over the full history.
 - `.githooks/pre-commit` blocks commits whose staged diff looks like a key or adds a secret file,
   and runs gitleaks when installed. Enable per clone: `git config core.hooksPath .githooks`.
+- Release signing (Milestone 9): the release keystore lives outside the repo and is backed up by
+  Aladin; `app/build.gradle.kts` reads its path and passwords from the git-ignored
+  `keystore.properties`. Without that file a release build fails with a clear message. Losing the
+  keystore means updates can no longer install over the app.
+- The built-in YouTube key is restricted in Google Cloud to Android apps (`dev.aladins.focustube`
+  with the release SHA-1; `dev.aladins.focustube.debug` and `.staging` with the debug SHA-1) and to
+  the YouTube Data API v3. This only stops casual misuse: the headers can be copied from the APK.
+  Plain REST calls must then send `X-Android-Package` and `X-Android-Cert`; `YouTubeKeyInterceptor`
+  adds them (the certificate read from the running app, not hard-coded).
 - `.gitignore` must include `local.properties`, `*.jks`, `*.keystore`, `keystore.properties`,
   `/screenshots/`, build outputs.
 - The OpenAI key is never in the build, tests, logs or git. Tests use a fake key string and

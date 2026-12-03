@@ -1,7 +1,7 @@
 # FocusTube design
 
-Approved by Aladin on 27 Nov 2026. Aladin plans some changes to the home screen
-(Milestone 8, to be agreed); build what is here until then.
+Approved by Aladin on 27 Nov 2026. Aladin plans some changes to the home screen later
+(see MILESTONES "Later"); build what is here until then.
 
 Direction: calm and quiet. Pine green on soft paper, like a well-kept notebook. No red, no badges,
 no counters. The one accent marks what the user chose to focus on.
@@ -52,7 +52,7 @@ Bundle the fonts as resources (all are on Google Fonts under the SIL Open Font L
 
 - Thumbnails: 16 dp corners (large), 12 dp (rows). Cards and settings groups: 18 dp. Sheets: 18 dp top corners.
 - Chips, buttons, tabs pills, search field: fully rounded.
-- Touch targets at least 44-48 dp. Spacing on a 4 dp grid; screen side padding 16-20 dp.
+- Touch targets at least 48 dp (Milestone 9). Spacing on a 4 dp grid; screen side padding 16-20 dp.
 - Primary button height 56 dp (onboarding) / 48 dp elsewhere.
 
 ## Shared components (`core/designsystem/components`)
@@ -81,7 +81,7 @@ Build each once, use everywhere.
 | `InfoBox` | surface2 box with an info icon and text, optional text action ("Open Settings"). |
 | `TogglePill` | Outlined pill with icon + label that fills pineSoft when on. The player's Watch later and Complete buttons. |
 | `VideoListItem` (`core/ui`) | A VideoRow with the Watch later bookmark (and Mark complete under it), Short / Completed tags and progress. Optional for roadmap rows: "Watched" and "New voice" tags, a `below` slot (the ReasonBox) and ⋯ (`onMore`) beside it. |
-| `MarkCompleteButton` (`core/ui`) | Outlined check circle (not complete) / filled pine check circle (complete), 44 dp touch target. Sits under the Watch later bookmark at the end of feed and channel-page rows; the two stack vertically, centred on the thumbnail height. |
+| `MarkCompleteButton` (`core/ui`) | Outlined check circle (not complete) / filled pine check circle (complete), 48 dp touch target. Sits under the Watch later bookmark at the end of feed and channel-page rows; the two stack vertically, centred on the thumbnail height. |
 
 Watch later toggle: an outlined bookmark (not saved) / filled pine bookmark (saved) at the end of search rows; in the player a pill "Watch later" button that turns pineSoft when saved.
 
@@ -115,7 +115,7 @@ The approved wireframes number the screens; keep these names in code.
 | 18 | Daily limit reached | LimitBanner on top of the saved content; refresh greyed out. |
 | 19 | No OpenAI key | EmptyState "Add your OpenAI key" + Open Settings / Use Classic search. Shown under the For you / Roadmap tabs on both views. |
 | 20 | Picks, Roadmap (6.1) | SegmentedTabs on Roadmap. Search-style topic field prefilled with the goal (up to 300 characters), region chip, "Build roadmap" PrimaryButton. Below: "YOUR ROADMAPS" mono label and rows (topic, "2 OF 5 STAGES DONE · SAVED 2 D AGO", chevron), newest first. While building: status line "PLANNING STAGES…" then "FINDING VIDEOS…". Empty list: short InfoBox "A roadmap splits a topic into stages, each with a few videos to choose from." The region chip changes only the next build's regions. Building a topic that already has a roadmap opens it; with other regions chosen, a snackbar says "You already have this roadmap. Change its regions here." A finished new build opens by itself. Deleting a roadmap returns here with "Roadmap deleted · Undo". |
-| 21 | Roadmap detail (6.1) | Back, topic as screen title, region chip, status line "SAVED 2 D AGO" + Refresh, ⋯ menu with Delete roadmap. Stages in order as CollapsibleSections: leading Done check (outlined circle / filled pine check, 44 dp), stage name ("Beginner") in section style, "what you'll learn" line in meta below. Rows: VideoRow with ReasonBox (one-line reason, no LevelMeter: the stage is the level), Watched / Completed / New voice / Short tags, Watch later bookmark and MarkCompleteButton stacked as in the Channels feed, and ⋯ (options sheet 07). A stage with no videos shows "No good videos found for this stage. Refresh to try again." in meta. Errors and the daily limit: InfoBox / LimitBanner as on For you. Done stage collapses and its title turns muted. Footer note "Pick any one video per stage. The others cover the same step." |
+| 21 | Roadmap detail (6.1) | Back, topic as screen title, region chip, status line "SAVED 2 D AGO" + Refresh, ⋯ menu with Delete roadmap. Stages in order as CollapsibleSections: leading Done check (outlined circle / filled pine check, 48 dp), stage name ("Beginner") in section style, "what you'll learn" line in meta below. Rows: VideoRow with ReasonBox (one-line reason, no LevelMeter: the stage is the level), Watched / Completed / New voice / Short tags, Watch later bookmark and MarkCompleteButton stacked as in the Channels feed, and ⋯ (options sheet 07). A stage with no videos shows "No good videos found for this stage. Refresh to try again." in meta. Errors and the daily limit: InfoBox / LimitBanner as on For you. Done stage collapses and its title turns muted. Footer note "Pick any one video per stage. The others cover the same step." |
 
 Sample content used in the design: personas Guitar ("Learn fingerstyle guitar. I'm a beginner."),
 Cooking, General; channels Fingerstyle Fred, Ana Plays, Strum School, Lena Strings.

@@ -85,7 +85,10 @@ screen (06) instead of the tabs.
 - A learning path for one topic. A topic box, prefilled with the persona's goal, that the user can
   edit (e.g. "Learn linear regression"). Tap **Build roadmap**.
 - The AI splits the topic into ordered stages from **Intro, Beginner, Intermediate, Advanced,
-  Pro**. It uses 3 to 5 of them, leaving out stages that don't fit the topic. Each stage has a
+  Pro**. It uses 2 to 5 of them (aiming for 3 or more), leaving out stages that don't fit the topic.
+  If the topic names a level ("... Beginner."), the stages start at that level and go up from it.
+  A topic that can't be split into at least 2 stages shows "Couldn't split this into stages. Try a
+  broader topic." (Changed in Milestone 9.) Each stage has a
   short "what you'll learn" line.
 - **Each stage has 3 to 5 alternative videos** covering the same step, each with a one-line reason,
   so if one doesn't suit you, you can pick another. A video appears in only one stage.
