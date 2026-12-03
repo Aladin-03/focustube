@@ -29,9 +29,10 @@ interface PicksRepository {
     /**
      * The order the next Refresh searches [regions] in: regions the newest batch didn't have come
      * first, then the rest take turns from where the last Refresh stopped, so with more regions
-     * than searches every region gets used over a few Refreshes. [searches] is how many it will run.
+     * than searches every region gets used over a few Refreshes. Reading doesn't move the turn:
+     * [save] does, once a batch is saved, so a failed Refresh leaves it where it was.
      */
-    suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region>
+    suspend fun searchOrder(personaId: Long, regions: List<Region>): List<Region>
 
     /** The newest batch's search phrases (the next Refresh writes different ones). */
     suspend fun latestPhrases(personaId: Long): List<String>
@@ -60,8 +61,11 @@ interface PicksRepository {
         topUpBelow: Int = 0
     ): AppResult<List<RankedPick>>
 
-    /** Saves a batch (picks with page and new-voice already set) and keeps the persona's newest [keep]. */
-    suspend fun save(batch: PickBatch, keep: Int): Long
+    /**
+     * Saves a batch (picks with page and new-voice already set) and keeps the persona's newest [keep].
+     * Then moves the region turn on by the [searches] the Refresh ran (see [searchOrder]).
+     */
+    suspend fun save(batch: PickBatch, keep: Int, searches: Int): Long
 
     /** Deletes batches older than 30 days (on app start). */
     suspend fun removeStale()

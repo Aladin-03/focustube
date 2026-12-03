@@ -75,12 +75,11 @@ class DefaultPicksRepository @Inject constructor(
 
     override suspend fun setView(personaId: Long, view: String) = preferences.setPicksView(personaId, view)
 
-    override suspend fun searchOrder(personaId: Long, regions: List<Region>, searches: Int): List<Region> {
+    override suspend fun searchOrder(personaId: Long, regions: List<Region>): List<Region> {
         if (regions.isEmpty()) return regions
         val before = dao.latest(personaId)?.regions?.toRegions().orEmpty()
-        val start = preferences.picksRegionStart(personaId)
-        preferences.setPicksRegionStart(personaId, nextStart(start, searches, regions.size))
-        return orderRegions(regions, before, start)
+        // Reading doesn't move the turn: save does, once the batch is saved.
+        return orderRegions(regions, before, preferences.picksRegionStart(personaId))
     }
 
     override suspend fun latestPhrases(personaId: Long): List<String> =
@@ -147,7 +146,17 @@ class DefaultPicksRepository @Inject constructor(
         }
     }
 
-    override suspend fun save(batch: PickBatch, keep: Int): Long = transaction {
+    override suspend fun save(batch: PickBatch, keep: Int, searches: Int): Long {
+        val id = insertBatch(batch, keep)
+        // The region turn moves on only now that the batch is saved (a failed Refresh leaves it).
+        if (batch.regions.isNotEmpty()) {
+            val start = preferences.picksRegionStart(batch.personaId)
+            preferences.setPicksRegionStart(batch.personaId, nextStart(start, searches, batch.regions.size))
+        }
+        return id
+    }
+
+    private suspend fun insertBatch(batch: PickBatch, keep: Int): Long = transaction {
         val id = dao.insertBatch(
             PickBatchEntity(
                 personaId = batch.personaId,

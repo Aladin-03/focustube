@@ -125,7 +125,7 @@ class RefreshPicksUseCase @Inject constructor(
                         Pick(p.pick.candidate.video, rank = i, page = p.page, p.pick.reason, p.pick.level, p.isNewVoice)
                     }
             )
-        picks.save(batch, keep = BATCHES_KEPT)
+        picks.save(batch, keep = BATCHES_KEPT, searches = gathered.phrases.size)
         return AppResult.Success(Unit)
     }
 
@@ -146,7 +146,7 @@ class RefreshPicksUseCase @Inject constructor(
                 is AppResult.Success -> result.value
             }
         val found =
-            when (val result = candidates.search(phrases, picks.searchOrder(personaId, regions, phrases.size))) {
+            when (val result = candidates.search(phrases, picks.searchOrder(personaId, regions))) {
                 is AppResult.Failure -> return result
                 is AppResult.Success -> result.value
             }
