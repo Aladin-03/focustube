@@ -107,7 +107,7 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
             item(key = "error") {
                 val text = errorText(error)
                 InfoBox(
-                    text = text.title + ". " + text.message,
+                    text = text.line,
                     icon = text.icon,
                     actionLabel = stringResource(R.string.action_try_again).takeIf { state.canRefresh },
                     onAction = actions.onRefresh

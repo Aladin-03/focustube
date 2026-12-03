@@ -168,7 +168,7 @@ private fun KeyCheckText(check: KeyCheck) {
             KeyCheck.NotTested -> stringResource(R.string.settings_openai_key_not_tested)
             KeyCheck.Checking -> stringResource(R.string.settings_openai_key_checking)
             KeyCheck.Works -> stringResource(R.string.settings_openai_key_works)
-            is KeyCheck.Failed -> errorText(check.error).title
+            is KeyCheck.Failed -> errorText(check.error).line
         }
     Text(
         text = text,

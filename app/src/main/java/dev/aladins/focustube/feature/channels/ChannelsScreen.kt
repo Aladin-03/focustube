@@ -169,7 +169,7 @@ private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
             item {
                 val text = errorText(error)
                 InfoBox(
-                    text = text.title + ". " + text.message,
+                    text = text.line,
                     icon = text.icon,
                     modifier = Modifier.padding(horizontal = spacing.screenHorizontal)
                 )

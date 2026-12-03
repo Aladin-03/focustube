@@ -181,7 +181,7 @@ fun RoadmapListContent(
                 item(key = "error") {
                     val text = errorText(error)
                     InfoBox(
-                        text = text.title + ". " + text.message,
+                        text = text.line,
                         icon = text.icon,
                         actionLabel = stringResource(R.string.action_try_again).takeIf { state.canBuild },
                         onAction = { onBuild(topic.text.toString()) }

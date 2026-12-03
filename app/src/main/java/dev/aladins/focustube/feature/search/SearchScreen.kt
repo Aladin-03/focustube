@@ -237,7 +237,7 @@ fun SearchScreen(state: SearchUiState, query: TextFieldState, actions: SearchAct
                                     item {
                                         val text = errorText(error)
                                         InfoBox(
-                                            text = text.title + ". " + text.message,
+                                            text = text.line,
                                             icon = text.icon,
                                             modifier = Modifier.padding(
                                                 horizontal = spacing.screenHorizontal,
