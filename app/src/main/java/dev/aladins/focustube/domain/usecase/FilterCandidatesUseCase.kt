@@ -28,8 +28,19 @@ class FilterCandidatesUseCase @Inject constructor() {
         /** Shown in recent batches: these go behind every other candidate. */
         val toTheBack: Set<String> = emptySet(),
         /** For views per day. */
-        val now: Instant
+        val now: Instant,
+        /** How the kept ones are chosen and ordered (For you and roadmaps: views per day). */
+        val order: CandidateOrder = CandidateOrder.ViewsPerDay
     )
+
+    /** How [invoke] orders candidates before keeping the best. */
+    enum class CandidateOrder {
+        /** Most views per day first. */
+        ViewsPerDay,
+
+        /** As gathered (AI search: YouTube's relevance order). */
+        AsGathered
+    }
 
     /** First pass: [ids] in order without duplicates, [alreadyHave] or videos hidden by id. */
     fun byId(
@@ -53,9 +64,15 @@ class FilterCandidatesUseCase @Inject constructor() {
                 .filterNot { hidden.hides(it.video, rules.hideRule) }
                 .filter { it.country == null || it.country.uppercase() in regionCodes }
                 .sortedWith(
-                    compareBy<Candidate> {
-                        it.video.id in rules.toTheBack
-                    }.thenByDescending { viewsPerDay(it, rules.now) }
+                    when (rules.order) {
+                        CandidateOrder.ViewsPerDay ->
+                            compareBy<Candidate> {
+                                it.video.id in rules.toTheBack
+                            }.thenByDescending { viewsPerDay(it, rules.now) }
+
+                        // A stable sort: the gathered order stays within each group.
+                        CandidateOrder.AsGathered -> compareBy { it.video.id in rules.toTheBack }
+                    }
                 )
         val kept = ordered.take(rules.keep).toMutableList()
         val spareSmall = ordered.drop(rules.keep).filter { it.isSmallCreator }.iterator()

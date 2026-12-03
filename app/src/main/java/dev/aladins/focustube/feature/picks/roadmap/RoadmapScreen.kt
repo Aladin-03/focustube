@@ -44,6 +44,7 @@ import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.PickOptions
 import dev.aladins.focustube.core.ui.PickOptionsSheet
+import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.core.ui.RegionSheet
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.elapsedText
@@ -91,12 +92,12 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
 
     val undoLabel = stringResource(R.string.action_undo)
     val removedText = stringResource(R.string.roadmap_video_removed)
-    val hiddenText = (state.undo as? RoadmapUndo.HiddenChannel)?.let {
+    val hiddenText = (state.undo as? PickUndo.HiddenChannel)?.let {
         stringResource(R.string.pick_channel_hidden, it.channelTitle)
     }
     LaunchedEffect(state.undo) {
         val undo = state.undo ?: return@LaunchedEffect
-        val text = if (undo is RoadmapUndo.HiddenChannel) hiddenText.orEmpty() else removedText
+        val text = if (undo is PickUndo.HiddenChannel) hiddenText.orEmpty() else removedText
         val result = snackbar.showSnackbar(text, actionLabel = undoLabel, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) actions.onUndo() else actions.onUndoDismissed()
     }

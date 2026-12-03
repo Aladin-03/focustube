@@ -12,11 +12,13 @@ import dev.aladins.focustube.data.local.entity.PickEntity
 import dev.aladins.focustube.data.local.entity.RoadmapEntity
 import dev.aladins.focustube.data.local.entity.RoadmapStageEntity
 import dev.aladins.focustube.data.local.entity.RoadmapVideoEntity
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -27,7 +29,18 @@ import org.junit.runner.RunWith
 class MigrationTest {
     private val dbName = "migration-test.db"
 
-    @get:Rule
+    /** Outside the helper: once it has deleted the test database, Room's empty lock files go too. */
+    @get:Rule(order = 0)
+    val lockFiles = object : ExternalResource() {
+        override fun after() {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            listOf(context.getDatabasePath("$dbName.lck"), File(context.cacheDir, "$dbName.lck")).forEach {
+                it.delete()
+            }
+        }
+    }
+
+    @get:Rule(order = 1)
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), FocusTubeDatabase::class.java)
 
     @Test
@@ -406,6 +419,90 @@ class MigrationTest {
             assertEquals(listOf("v1"), roadmaps.observeVideos(id).first().map { it.video.youtubeId })
             roadmaps.delete(id)
             assertEquals(emptyList<RoadmapStageEntity>(), roadmaps.stages(id))
+        } finally {
+            database.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    /**
+     * The M6.1 -> M7 upgrade: a saved Classic search reopens as before (no goal hash, no New voice),
+     * and roadmaps, picks, feedback, hidden channels, channels, Watch later and History survive.
+     */
+    @Test
+    fun version7To8KeepsClassicSearchesAndEverythingElse() = runTest {
+        helper.createDatabase(dbName, 7).apply {
+            execSQL(
+                "INSERT INTO persona (id, name, goal, regions, created_at, archived_at) VALUES " +
+                    "(1, 'Guitar', 'Learn', 'US', 100, NULL), (2, 'General', NULL, 'US', 200, NULL)"
+            )
+            execSQL(
+                "INSERT INTO video (youtube_id, title, channel_id, channel_title, duration_sec, published_at, " +
+                    "view_count, is_short, description, thumbnail_url, fetched_at) VALUES " +
+                    "('v1', 'Video', 'c1', 'Fred', 664, 0, 10, 0, '', NULL, 5), " +
+                    "('v2', 'Other', 'c2', 'Ana', 300, 0, 10, 0, '', NULL, 5)"
+            )
+            execSQL(
+                "INSERT INTO search_cache (id, persona_id, query, query_normalized, mode, regions, region_order, " +
+                    "pages_loaded, page_tokens, created_at, last_used_at) VALUES " +
+                    "(1, 2, 'Fingerstyle', 'fingerstyle', 'CLASSIC', 'US', 'US', 1, '{\"US\":\"t2\"}', 30, 31)"
+            )
+            execSQL(
+                "INSERT INTO search_result (cache_id, video_id, rank, reason, level) VALUES (1, 'v1', 0, NULL, NULL), (1, 'v2', 1, NULL, NULL)"
+            )
+            execSQL(
+                "INSERT INTO channel (youtube_id, title, handle, avatar_url, subscriber_count, video_count, " +
+                    "uploads_playlist_id, uploads_next_token, last_checked_at, fetched_at, back_catalog_at) VALUES " +
+                    "('c1', 'Fred', '@fred', NULL, 1000, 2, 'UU1', NULL, 9, 5, 11)"
+            )
+            execSQL("INSERT INTO persona_channel (persona_id, channel_id, added_at) VALUES (1, 'c1', 6)")
+            execSQL("INSERT INTO watch_later (persona_id, video_id, added_at) VALUES (1, 'v1', 7)")
+            execSQL(
+                "INSERT INTO history (persona_id, video_id, last_watched_at, position_sec, duration_sec, is_watched, " +
+                    "watched_at, completed_at) VALUES (1, 'v1', 8, 400, 664, 1, 8, NULL)"
+            )
+            execSQL(
+                "INSERT INTO pick_batch (id, persona_id, created_at, regions, goal_hash, phrases) VALUES (1, 1, 20, 'US', 'g', '[]')"
+            )
+            execSQL(
+                "INSERT INTO pick (batch_id, video_id, rank, page, reason, level, is_new_voice) VALUES (1, 'v2', 0, 0, 'r', NULL, 1)"
+            )
+            execSQL(
+                "INSERT INTO feedback (persona_id, video_id, channel_id, type, at) VALUES (1, 'v2', 'c2', 'DOWN', 21)"
+            )
+            execSQL("INSERT INTO hidden_channel (persona_id, channel_id, at) VALUES (1, 'c9', 22)")
+            execSQL(
+                "INSERT INTO roadmap (id, persona_id, topic, topic_normalized, regions, created_at, built_at) VALUES " +
+                    "(1, 1, 'Learn', 'learn', 'US', 1, 1)"
+            )
+            execSQL(
+                "INSERT INTO roadmap_stage (roadmap_id, position, name, learn_line, done_at) VALUES (1, 0, 'BEGINNER', 'b', 4)"
+            )
+            execSQL(
+                "INSERT INTO roadmap_video (roadmap_id, video_id, stage_position, rank, reason, is_new_voice) VALUES " +
+                    "(1, 'v1', 0, 0, 'r', 0)"
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 8, true).close()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.databaseBuilder(context, FocusTubeDatabase::class.java, dbName).build()
+        try {
+            val search = database.searchDao()
+            val cache = search.getCache(2, "fingerstyle", "CLASSIC", "US")!!
+            assertEquals(null, cache.goalHash)
+            assertEquals(1, cache.pagesLoaded)
+            val results = search.observeResults(cache.id).first()
+            assertEquals(listOf("v1", "v2"), results.map { it.video.youtubeId })
+            assertEquals(listOf(false, false), results.map { it.isNewVoice })
+            assertEquals(listOf("c1"), database.channelDao().followedIds(1))
+            assertEquals(listOf("v1"), database.watchLaterDao().observeIds(1).first())
+            assertEquals(true, database.historyDao().get(1, "v1")?.isWatched)
+            assertEquals(listOf("v2"), database.picksDao().observePicks(1).first().map { it.video.youtubeId })
+            assertEquals("DOWN", database.feedbackDao().get(1, "v2")?.type)
+            assertEquals(listOf("c9"), database.hiddenChannelDao().observeIds(1).first())
+            assertEquals(4L, database.roadmapDao().stages(1).single().doneAt)
+            assertEquals(listOf("v1"), database.roadmapDao().observeVideos(1).first().map { it.video.youtubeId })
         } finally {
             database.close()
             context.deleteDatabase(dbName)

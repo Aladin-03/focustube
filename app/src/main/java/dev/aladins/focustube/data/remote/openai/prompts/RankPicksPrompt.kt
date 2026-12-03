@@ -1,8 +1,9 @@
 package dev.aladins.focustube.data.remote.openai.prompts
 
-import dev.aladins.focustube.core.common.format.compactCount
+import dev.aladins.focustube.data.mapper.toLevel
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.RankedPick
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,9 +13,6 @@ import kotlinx.serialization.Serializable
  */
 object RankPicksPrompt {
     const val VERSION = 2
-
-    /** Description characters sent per candidate. */
-    private const val DESCRIPTION_CHARS = 200
 
     fun system(limit: Int): String =
         """
@@ -34,15 +32,7 @@ object RankPicksPrompt {
         append("Goal: ").append(PromptText.oneLine(goal)).append('\n')
         appendFeedback(feedback)
         append("Candidates (n. title | channel | length | subscribers | description start):\n")
-        candidates.forEachIndexed { i, c ->
-            val v = c.video
-            append(i + 1).append(". ")
-            append(PromptText.clean(v.title)).append(" | ")
-            append(PromptText.clean(v.channelTitle)).append(" | ")
-            append(PromptText.length(v.durationSeconds)).append(if (v.isShort) " Short" else "").append(" | ")
-            append(c.subscriberCount?.let(::compactCount) ?: "hidden").append(" | ")
-            append(PromptText.clean(v.description).take(DESCRIPTION_CHARS)).append('\n')
-        }
+        candidates.forEachIndexed { i, c -> append(PromptText.candidateLine(i + 1, c)).append('\n') }
     }
 }
 
@@ -53,3 +43,13 @@ data class RankAnswer(val items: List<RankItem> = emptyList())
 /** One chosen candidate; [n] is its number in the prompt (1-based). */
 @Serializable
 data class RankItem(val n: Int, val reason: String = "", val level: String? = null)
+
+/**
+ * OpenAI's ranked items as picks, in its order: known numbers only, each once, with a reason, at most
+ * [limit]. Shared by For you and AI search (the same answer shape).
+ */
+fun RankAnswer.toRanked(candidates: List<Candidate>, limit: Int): List<RankedPick> = items
+    .filter { it.n in 1..candidates.size && it.reason.isNotBlank() }
+    .distinctBy { it.n }
+    .take(limit)
+    .map { RankedPick(candidates[it.n - 1], PromptText.oneLine(it.reason), it.level.toLevel()) }

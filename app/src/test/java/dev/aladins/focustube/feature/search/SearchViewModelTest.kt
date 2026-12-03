@@ -11,19 +11,25 @@ import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.SearchMode
 import dev.aladins.focustube.domain.model.ShortsFilter
 import dev.aladins.focustube.domain.model.WatchProgress
+import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
+import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
+import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.testing.FakeHistoryRepository
+import dev.aladins.focustube.testing.FakeNetworkMonitor
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeQuotaRepository
 import dev.aladins.focustube.testing.FakeSearchRepository
 import dev.aladins.focustube.testing.FakeSettingsRepository
 import dev.aladins.focustube.testing.FakeWatchLaterRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
+import dev.aladins.focustube.testing.PicksTestRig
 import dev.aladins.focustube.testing.persona
 import dev.aladins.focustube.testing.video
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +37,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class SearchViewModelTest {
     @get:Rule
@@ -44,6 +51,14 @@ class SearchViewModelTest {
     private val quota = FakeQuotaRepository()
     private val watchLater = FakeWatchLaterRepository()
     private val history = FakeHistoryRepository()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    /** AI search's parts (unused here: no OpenAI key, so the tab stays in Classic). */
+    private val rigScope = TestScope()
+    private val rig by lazy { PicksTestRig(folder.root, rigScope) }
+
     private val viewModel by lazy {
         SearchViewModel(
             personas,
@@ -51,7 +66,17 @@ class SearchViewModelTest {
             quota,
             FakeSettingsRepository(),
             ObserveLibraryMarksUseCase(watchLater, history),
-            ToggleWatchLaterUseCase(watchLater)
+            ToggleWatchLaterUseCase(watchLater),
+            rig.searchAi,
+            rig.observeHidden,
+            rig.channelRig.repository,
+            rig.hiddenChannels,
+            rig.setThumb,
+            MarkCompleteUseCase(history, rig.clock),
+            UndoCompleteUseCase(history),
+            FollowChannelUseCase(rig.channelRig.repository, rig.channelRig.sync(rig.personas, rig.settings, rigScope)),
+            rigScope,
+            FakeNetworkMonitor()
         )
     }
 

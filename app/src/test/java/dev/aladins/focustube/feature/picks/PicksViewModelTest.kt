@@ -1,5 +1,6 @@
 package dev.aladins.focustube.feature.picks
 
+import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
@@ -140,7 +141,7 @@ class PicksViewModelTest {
         settle()
         assertEquals(11, vm.state().picks.size)
         assertFalse(third in vm.state().picks)
-        assertTrue(vm.state().undo is PicksUndo.ThumbDown)
+        assertTrue(vm.state().undo is PickUndo.ThumbDown)
         vm.onUndo()
         settle()
         assertEquals(before, vm.state().picks)

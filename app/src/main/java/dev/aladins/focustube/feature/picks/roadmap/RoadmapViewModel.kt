@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.di.ApplicationScope
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.Region
@@ -47,13 +48,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What Undo on the roadmap snackbar puts back. */
-sealed interface RoadmapUndo {
-    data class ThumbDown(val video: Video, val before: Thumb?) : RoadmapUndo
-
-    data class HiddenChannel(val channelId: String, val channelTitle: String) : RoadmapUndo
-}
-
 /** A saved roadmap (screen 21). [stages] show only the videos not hidden (thumbs down, hidden channels). */
 data class RoadmapUiState(
     val isLoading: Boolean = true,
@@ -69,7 +63,7 @@ data class RoadmapUiState(
     val error: AppError? = null,
     val isLimitReached: Boolean = false,
     val hasKey: Boolean = true,
-    val undo: RoadmapUndo? = null,
+    val undo: PickUndo? = null,
     /** Opened because its topic was built again with other regions: say so once. */
     val showSameTopicNote: Boolean = false
 ) {
@@ -111,7 +105,7 @@ class RoadmapViewModel @Inject constructor(
         )
     )
 
-    private data class Local(val undo: RoadmapUndo? = null, val sameTopicNote: Boolean = false)
+    private data class Local(val undo: PickUndo? = null, val sameTopicNote: Boolean = false)
 
     private val roadmap = roadmaps.observe(roadmapId)
 
@@ -137,7 +131,7 @@ class RoadmapViewModel @Inject constructor(
                     isGone = roadmapId in pending,
                     roadmap = r,
                     stages = r.stages.map { s ->
-                        s.copy(videos = s.videos.filterNot { hidden.hides(it.video, HideRule.Roadmap) })
+                        s.copy(videos = s.videos.filterNot { hidden.hides(it.video, HideRule.KeepProgress) })
                     },
                     collapsed = collapsed,
                     marks = marks,
@@ -195,7 +189,7 @@ class RoadmapViewModel @Inject constructor(
         val r = current() ?: return
         viewModelScope.launch {
             val before = setThumb(r.personaId, video, Thumb.Down)
-            if (before != Thumb.Down) local.update { it.copy(undo = RoadmapUndo.ThumbDown(video, before)) }
+            if (before != Thumb.Down) local.update { it.copy(undo = PickUndo.ThumbDown(video, before)) }
         }
     }
 
@@ -203,7 +197,7 @@ class RoadmapViewModel @Inject constructor(
         val r = current() ?: return
         viewModelScope.launch {
             hiddenChannels.hide(r.personaId, video.channelId)
-            local.update { it.copy(undo = RoadmapUndo.HiddenChannel(video.channelId, video.channelTitle)) }
+            local.update { it.copy(undo = PickUndo.HiddenChannel(video.channelId, video.channelTitle)) }
         }
     }
 
@@ -218,8 +212,8 @@ class RoadmapViewModel @Inject constructor(
         local.update { it.copy(undo = null) }
         viewModelScope.launch {
             when (undo) {
-                is RoadmapUndo.ThumbDown -> setThumb.undo(r.personaId, undo.video, undo.before)
-                is RoadmapUndo.HiddenChannel -> hiddenChannels.unhide(r.personaId, undo.channelId)
+                is PickUndo.ThumbDown -> setThumb.undo(r.personaId, undo.video, undo.before)
+                is PickUndo.HiddenChannel -> hiddenChannels.unhide(r.personaId, undo.channelId)
             }
         }
     }

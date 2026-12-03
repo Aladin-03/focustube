@@ -83,6 +83,17 @@ interface ChannelDao {
     )
     suspend fun followedIdsOfActivePersonas(): List<String>
 
+    /**
+     * Saved uploads of the persona's channels whose title or description contains [pattern] (a LIKE
+     * pattern, "%word%"; ASCII case is ignored), newest first, at most [limit].
+     */
+    @Query(
+        "SELECT video.* FROM persona_channel pc JOIN channel_upload cu ON cu.channel_id = pc.channel_id " +
+            "JOIN video ON video.youtube_id = cu.video_id WHERE pc.persona_id = :personaId " +
+            "AND (video.title LIKE :pattern OR video.description LIKE :pattern) ORDER BY cu.published_at DESC LIMIT :limit"
+    )
+    suspend fun uploadsMatching(personaId: Long, pattern: String, limit: Int): List<VideoEntity>
+
     @Query("SELECT video_id FROM channel_upload WHERE channel_id = :channelId")
     suspend fun uploadIds(channelId: String): List<String>
 

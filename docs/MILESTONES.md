@@ -13,7 +13,7 @@ Status: update this table as milestones finish.
 | 4 | Library | Done |
 | 5 | My channels | Done |
 | 5.1 | Channel feed fix-up | Done |
-| 6 | AI picks: For you | Not started |
+| 6 | AI picks: For you | Done |
 | 6.1 | AI picks: Roadmap | Done |
 | 7 | AI search | Not started |
 | 8 | Polish and release | Not started |
@@ -148,9 +148,34 @@ Added 29 Nov 2026. Branch `m6.1-roadmap`, after Milestone 6 is merged.
   Opening a saved roadmap and restarting the app spend nothing.
 
 ## 7. AI search
-**Scope:** AI search (11) with reasons, levels, "Your channel" tags, saved results, AI/Classic toggle.
-**Acceptance:** AI search returns ranked results; repeat search spends no units; own-channel
-matches tagged.
+Planned 1 Dec 2026. Branch `m7-ai-search`, after Milestone 6.1 is merged.
+**Scope:**
+- AI / Classic toggle on the Search tab, remembered per persona.
+- AI search (screen 11): `SearchAiUseCase` (gather with the typed query in up to 2 regions, own-channel
+  matches, filter, rank 15 with `RankSearchPrompt`), saved per search, Refresh, status line, region
+  chip, goal-changed note, no-key state, LimitBanner and the 220-unit pre-check.
+- Rows: VideoListItem with ReasonBox and LevelMeter, Your channel / New voice / Short tags, Watch
+  later, Mark complete, ⋯ options sheet. Hidden-at-once flow.
+- Separate recent lists for AI and Classic.
+- Room v8 auto-migration (`search_cache.goal_hash`, `search_result.is_new_voice`), MigrationTest 7 -> 8.
+- Test clean-up: instrumented tests delete the `test-prefs-*` files they create in the app's cache.
+**Acceptance:**
+- Upgrade from the 6.1 build keeps roadmaps, picks, feedback, hidden channels, channels, saved
+  Classic searches, Watch later and History.
+- In Guitar (with a goal and a key) "travis picking" gives up to 15 results with reasons and levels;
+  a followed channel's matching upload shows "Your channel"; a few small creators show "New voice".
+- In General (no goal) an AI search works and ranks by the query alone.
+- The same AI search again, after leaving the tab and after a restart, spends no units and no
+  OpenAI call. Refresh asks again.
+- Mark complete, thumbs down (Guitar) and Never show a channel on AI results: each leaves at once,
+  Undo works, Refresh doesn't bring them back. Watched past half leaves too.
+- Change the goal: the out-of-date note shows. No key: AI mode shows the key screen and Classic works.
+- Too little quota left: the AI search doesn't start; LimitBanner when the limit is reached. A failed
+  AI search keeps the old results; Try again after a rank failure spends 0 units.
+- Switch AI / Classic with a query: each mode's saved copy shows without spending.
+- Classic search still works exactly as before (filter, More results, recents).
+- After the on-device tests, no `test-prefs-*` files are left in the app's cache, and the key still works.
+- Units and OpenAI tokens per AI search reported (target about 105 to 210 units, 1 OpenAI call).
 
 ## 8. Polish and release
 **Scope:** Aladin's home-screen changes (to be discussed), empty and error states everywhere,

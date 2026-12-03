@@ -34,7 +34,7 @@ class FilterCandidatesUseCaseTest {
     private fun rules(
         keep: Int = 60,
         floor: Int = 0,
-        hideRule: HideRule = HideRule.ForYou,
+        hideRule: HideRule = HideRule.HideAll,
         toTheBack: Set<String> = emptySet(),
         regions: List<Region> = listOf(Region("US"), Region("GB"))
     ) = FilterCandidatesUseCase.Rules(hideRule, regions, keep, floor, toTheBack, now)
@@ -49,12 +49,12 @@ class FilterCandidatesUseCaseTest {
             filter.byId(
                 listOf("a", "a", "own", "down", "watched", "watched-not"),
                 hidden,
-                HideRule.ForYou,
+                HideRule.HideAll,
                 alreadyHave = setOf("own")
             )
         )
         // A roadmap keeps watched videos.
-        assertEquals(listOf("watched"), filter.byId(listOf("watched", "down"), hidden, HideRule.Roadmap))
+        assertEquals(listOf("watched"), filter.byId(listOf("watched", "down"), hidden, HideRule.KeepProgress))
     }
 
     @Test
@@ -63,7 +63,7 @@ class FilterCandidatesUseCaseTest {
             HiddenSet(watchedOrCompleted = setOf("done"), thumbsDown = setOf("down"), channelIds = setOf("ch-hidden"))
         val list = listOf(c("a"), c("a"), c("live", length = 0), c("done"), c("down"), c("x", channel = "ch-hidden"))
         assertEquals(listOf("a"), ids(filter(list, hidden, rules())))
-        assertEquals(setOf("a", "done"), ids(filter(list, hidden, rules(hideRule = HideRule.Roadmap))).toSet())
+        assertEquals(setOf("a", "done"), ids(filter(list, hidden, rules(hideRule = HideRule.KeepProgress))).toSet())
     }
 
     @Test
@@ -114,5 +114,14 @@ class FilterCandidatesUseCaseTest {
         val few = filter(big + small.take(2), HiddenSet(), rules(keep = 8, floor = 3))
         assertEquals(2, few.count { it.isSmallCreator })
         assertEquals(8, few.size)
+    }
+
+    @Test
+    fun asGatheredKeepsTheGatheredOrder_viewsPerDayStaysTheDefault() {
+        val list = listOf(c("slow", views = 10), c("fast", views = 9_000), c("mid", views = 500))
+        assertEquals(listOf("fast", "mid", "slow"), ids(filter(list, HiddenSet(), rules())))
+        val gathered = rules().copy(order = FilterCandidatesUseCase.CandidateOrder.AsGathered)
+        assertEquals(listOf("slow", "fast", "mid"), ids(filter(list, HiddenSet(), gathered)))
+        assertEquals(listOf("slow", "fast"), ids(filter(list, HiddenSet(), gathered.copy(keep = 2))))
     }
 }

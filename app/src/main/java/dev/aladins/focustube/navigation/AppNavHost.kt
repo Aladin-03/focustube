@@ -73,7 +73,10 @@ fun AppNavHost(navController: NavHostController, startDestination: Route, modifi
             )
         }
         composable<Route.Search> {
-            SearchRoute(onOpenVideo = { id -> navController.navigate(Route.Player(id)) { launchSingleTop = true } })
+            SearchRoute(
+                onOpenVideo = { id -> navController.navigate(Route.Player(id)) { launchSingleTop = true } },
+                onOpenSettings = dropUnlessResumed { navController.navigate(Route.Settings) { launchSingleTop = true } }
+            )
         }
         composable<Route.Library> {
             LibraryRoute(onOpenVideo = { id -> navController.navigate(Route.Player(id)) { launchSingleTop = true } })

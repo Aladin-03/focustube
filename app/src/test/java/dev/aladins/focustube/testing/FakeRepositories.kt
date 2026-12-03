@@ -3,13 +3,17 @@ package dev.aladins.focustube.testing
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.local.entity.VideoEntity
+import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedSection
+import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.QuotaStatus
+import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SavedSearch
 import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.SearchMode
+import dev.aladins.focustube.domain.model.SearchResult
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.repository.QuotaRepository
 import dev.aladins.focustube.domain.repository.SearchRepository
@@ -91,8 +95,57 @@ class FakeSearchRepository : SearchRepository {
     /** Saved searches are matched like the real cache key. */
     private fun SearchKey.id() = SearchKey(personaId, normalizedQuery, mode, regions.sortedBy { it.code })
 
-    fun save(key: SearchKey, videos: List<Video>, hasMore: Boolean = false) =
-        saved.update { it + (key.id() to SavedSearch(key.query, videos, Instant.fromEpochMilliseconds(0), hasMore)) }
+    fun save(key: SearchKey, videos: List<Video>, hasMore: Boolean = false) = saved.update {
+        it +
+            (
+                key.id() to
+                    SavedSearch(
+                        key.query,
+                        videos.map { v ->
+                            SearchResult(v)
+                        },
+                        Instant.fromEpochMilliseconds(0),
+                        hasMore
+                    )
+                )
+    }
+
+    val modes = MutableStateFlow<Map<Long, SearchMode>>(emptyMap())
+
+    override suspend fun touch(key: SearchKey) = Unit
+
+    override suspend fun saveAi(key: SearchKey, searched: List<Region>, goal: String?, results: List<RankedPick>) =
+        saved.update {
+            it +
+                (
+                    key.id() to
+                        SavedSearch(
+                            key.query,
+                            results.map { r ->
+                                SearchResult(r.candidate.video, r.reason, r.level)
+                            },
+                            Instant.fromEpochMilliseconds(0),
+                            false
+                        )
+                    )
+        }
+
+    override fun goalHash(goal: String): String = "goal:" + goal.trim().lowercase()
+
+    override suspend fun searchOrder(personaId: Long, regions: List<Region>): List<Region> = regions
+
+    override suspend fun rankAi(
+        query: String,
+        goal: String?,
+        feedback: FeedbackSummary,
+        candidates: List<Candidate>,
+        yours: Set<String>,
+        limit: Int
+    ): AppResult<List<RankedPick>> = AppResult.Failure(AppError.Unknown)
+
+    override fun observeMode(personaId: Long): Flow<SearchMode?> = modes.map { it[personaId] }
+
+    override suspend fun setMode(personaId: Long, mode: SearchMode) = modes.update { it + (personaId to mode) }
 
     override fun observe(key: SearchKey): Flow<SavedSearch?> = saved.map { it[key.id()] }
 

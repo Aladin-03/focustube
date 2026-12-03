@@ -1,6 +1,7 @@
 package dev.aladins.focustube.data.local.entity
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -26,5 +27,16 @@ data class SearchResultEntity(
     /** AI search only (Milestone 7). */
     val reason: String? = null,
     /** AI search only (Milestone 7). */
-    val level: String? = null
+    val level: String? = null,
+    /** AI search only (v8): from a small creator when ranked ("New voice"). */
+    @ColumnInfo(name = "is_new_voice", defaultValue = "0") val isNewVoice: Boolean = false
+)
+
+/** A saved result with its video's details (AI rows carry a reason, level and New voice). */
+data class SearchResultRow(
+    @Embedded val video: VideoEntity,
+    val rank: Int,
+    val reason: String?,
+    val level: String?,
+    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean
 )

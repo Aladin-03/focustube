@@ -1,5 +1,7 @@
 package dev.aladins.focustube.data.remote.openai.prompts
 
+import dev.aladins.focustube.core.common.format.compactCount
+import dev.aladins.focustube.domain.model.Candidate
 import java.util.Locale
 
 /**
@@ -14,6 +16,25 @@ internal object PromptText {
 
     /** [oneLine], with "|" replaced so it can't break a line's fields. */
     fun clean(text: String): String = text.replace(WHITESPACE, " ").replace("|", "/").trim()
+
+    /** Description characters sent per candidate. */
+    private const val DESCRIPTION_CHARS = 200
+
+    /**
+     * One numbered candidate line, shared by every ranking prompt:
+     * "n. title | channel | 12:30[ Short] | 84K | [extra | ]description start". [extra] is a prompt's
+     * own column (the stage that found it, "yours"...), left out when null.
+     */
+    fun candidateLine(n: Int, candidate: Candidate, extra: String? = null): String = buildString {
+        val v = candidate.video
+        append(n).append(". ")
+        append(clean(v.title)).append(" | ")
+        append(clean(v.channelTitle)).append(" | ")
+        append(length(v.durationSeconds)).append(if (v.isShort) " Short" else "").append(" | ")
+        append(candidate.subscriberCount?.let(::compactCount) ?: "hidden").append(" | ")
+        if (extra != null) append(extra).append(" | ")
+        append(clean(v.description).take(DESCRIPTION_CHARS))
+    }
 
     /** "12:30" (minutes can pass 60), or "live" for a live or upcoming video (length 0). */
     fun length(seconds: Long): String =

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.HiddenSet
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.Pick
@@ -176,7 +177,7 @@ class PicksViewModel @Inject constructor(
     fun onThumbDown(pick: Pick) {
         viewModelScope.launch {
             val before = setThumb(persona.first().id, pick.video, Thumb.Down)
-            if (before != Thumb.Down) local.update { it.copy(undo = PicksUndo.ThumbDown(pick.video, before)) }
+            if (before != Thumb.Down) local.update { it.copy(undo = PickUndo.ThumbDown(pick.video, before)) }
         }
     }
 
@@ -184,7 +185,7 @@ class PicksViewModel @Inject constructor(
     fun onNeverShowChannel(pick: Pick) {
         viewModelScope.launch {
             hiddenChannels.hide(persona.first().id, pick.video.channelId)
-            local.update { it.copy(undo = PicksUndo.HiddenChannel(pick.video.channelId, pick.video.channelTitle)) }
+            local.update { it.copy(undo = PickUndo.HiddenChannel(pick.video.channelId, pick.video.channelTitle)) }
         }
     }
 
@@ -203,8 +204,8 @@ class PicksViewModel @Inject constructor(
         viewModelScope.launch {
             val id = persona.first().id
             when (undo) {
-                is PicksUndo.ThumbDown -> setThumb.undo(id, undo.video, undo.before)
-                is PicksUndo.HiddenChannel -> hiddenChannels.unhide(id, undo.channelId)
+                is PickUndo.ThumbDown -> setThumb.undo(id, undo.video, undo.before)
+                is PickUndo.HiddenChannel -> hiddenChannels.unhide(id, undo.channelId)
             }
         }
     }
@@ -222,7 +223,7 @@ class PicksViewModel @Inject constructor(
         }
     }
 
-    private data class Local(val undo: PicksUndo? = null)
+    private data class Local(val undo: PickUndo? = null)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

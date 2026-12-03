@@ -7,6 +7,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import dev.aladins.focustube.data.local.entity.SearchCacheEntity
 import dev.aladins.focustube.data.local.entity.SearchResultEntity
+import dev.aladins.focustube.data.local.entity.SearchResultRow
 import dev.aladins.focustube.data.local.entity.VideoEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -31,6 +32,14 @@ interface SearchDao {
             "WHERE search_result.cache_id = :cacheId ORDER BY search_result.rank"
     )
     fun observeResultVideos(cacheId: Long): Flow<List<VideoEntity>>
+
+    /** The saved results of a search with their details, in result order. */
+    @Query(
+        "SELECT video.*, search_result.rank, search_result.reason, search_result.level, search_result.is_new_voice " +
+            "FROM search_result JOIN video ON video.youtube_id = search_result.video_id " +
+            "WHERE search_result.cache_id = :cacheId ORDER BY search_result.rank"
+    )
+    fun observeResults(cacheId: Long): Flow<List<SearchResultRow>>
 
     @Query("SELECT video_id FROM search_result WHERE cache_id = :cacheId")
     suspend fun resultVideoIds(cacheId: Long): List<String>

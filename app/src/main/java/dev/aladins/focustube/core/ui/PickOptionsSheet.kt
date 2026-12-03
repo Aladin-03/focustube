@@ -36,11 +36,13 @@ data class PickOptions(
     val onToggleWatchLater: () -> Unit,
     val onNotForMyGoal: () -> Unit,
     val onNeverShowChannel: () -> Unit,
-    val onAddChannel: () -> Unit
+    val onAddChannel: () -> Unit,
+    /** "Not for my goal" (a thumbs down) is offered only in personas with a goal (AI search). */
+    val showNotForMyGoal: Boolean = true
 )
 
 /**
- * Pick options (screen 07), opened from ⋯ on a pick (and on roadmap rows in 6.1): Save to Watch
+ * Pick options (screen 07), opened from ⋯ on a pick, a roadmap row or an AI search result: Save to Watch
  * later, Not for my goal (same as thumbs down), Never show [channel], Add [channel] to My channels.
  */
 @Composable
@@ -69,11 +71,13 @@ fun PickOptionsSheet(options: PickOptions, onDismiss: () -> Unit) {
                 ),
                 onClick = act(options.onToggleWatchLater)
             )
-            OptionRow(
-                FocusTubeIcons.ThumbDown,
-                stringResource(R.string.pick_not_for_my_goal),
-                act(options.onNotForMyGoal)
-            )
+            if (options.showNotForMyGoal) {
+                OptionRow(
+                    FocusTubeIcons.ThumbDown,
+                    stringResource(R.string.pick_not_for_my_goal),
+                    act(options.onNotForMyGoal)
+                )
+            }
             OptionRow(
                 FocusTubeIcons.Block,
                 stringResource(R.string.pick_never_show_channel, options.channelTitle),

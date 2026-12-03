@@ -137,8 +137,30 @@ Changed on 29 Nov 2026 (Milestone 5.1).
 
 ### Search
 The Search tab stays flat: a list of the most relevant results, never a roadmap.
-- **AI search:** results ranked against the persona's goal, each with reason and level.
-  May include videos from the persona's own channels, tagged "Your channel".
+AI / Classic toggle at the top; the tab remembers per persona which one was used last (first
+time: AI for a persona with a goal and a saved key, otherwise Classic).
+- **AI search (Milestone 7):** the **15 most relevant** videos for what you typed, as one flat list,
+  ranked by the AI against the query and, when the persona has one, its goal (the query wins: the
+  goal only helps with level and angle). Each result has a one-line reason and a level (beginner,
+  intermediate, advanced). Works in goal-less personas too (ranked against the query only).
+  - May include videos from the persona's own channels that match the query, tagged
+    **"Your channel"**. Small creators (500 to 100,000 subscribers) are not penalised and carry the
+    **"New voice"** tag; the AI is asked to include a few when they fit.
+  - Shorts appear mixed in with the "Short" tag (no Videos / Shorts filter in AI search).
+  - **Drop out at once:** videos the persona watched (past half), marked complete or thumbed down,
+    and videos from its hidden channels. A refresh never brings them back.
+  - Rows have Watch later, Mark complete and ⋯ (the options sheet: thumbs down "Not for my goal"
+    only in personas with a goal; "Never show [channel]" in every persona).
+  - No "More results": the 15 are the answer. Refresh asks again.
+  - **Saved** like Classic searches: the same search (persona, query, mode, regions) reopens from the
+    phone for free until Refresh. AI and Classic searches have separate recent lists.
+  - Changing the persona's goal marks saved AI results as out of date ("Your goal changed. Refresh
+    for new results."); they stay until Refresh.
+  - **No key:** AI mode shows "Add your OpenAI key" with Open Settings and Use Classic search.
+    Classic search keeps working.
+  - Cost: 1 to 2 YouTube searches (about 105 to 210 of the 10,000 daily units) and 1 OpenAI call.
+    A search doesn't start when too little of today's limit is left, and a failed search keeps the
+    saved results as they were.
 - **Classic search:** plain YouTube results. Works without an OpenAI key and in every persona.
   Has an All · Videos · Shorts filter (default All). A Short is 3 minutes or less and vertical.
   (Decided 27 Nov 2026.)

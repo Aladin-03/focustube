@@ -31,7 +31,12 @@ Aladin controls scope and quality. Every milestone, and every larger task, goes 
 3. **Test it yourself before reporting.** Aladin's Android phone is connected to this Mac by USB.
    - `./gradlew lintDebug testDebugUnitTest` must pass.
    - `./gradlew installDebug`, then launch the app on the phone with `adb`.
-   - Run `./gradlew connectedDebugAndroidTest` when the milestone has UI tests.
+   - Run the on-device tests when the milestone has UI or Room tests, **without ever uninstalling
+     the app** (an uninstall wipes the saved OpenAI key and all data): back up the app's files inside
+     its storage, then `./gradlew installDebug installDebugAndroidTest` and
+     `adb shell am instrument -w dev.aladins.focustube.test/dev.aladins.focustube.HiltTestRunner`.
+     Never `connectedDebugAndroidTest` (it uninstalls when done). Afterwards Settings must still say
+     "Key works". Tests delete any files they create on the phone.
    - Walk the milestone's acceptance checks on the phone. Take screenshots with
      `adb exec-out screencap -p > screenshots/<name>.png` (light and dark theme) and check them.
    - Watch `adb logcat` for crashes and errors while testing. Fix anything you find.
@@ -79,7 +84,8 @@ Never skip or disable a test to make it pass. If a check cannot pass, say so in 
 ./gradlew assembleDebug            # build
 ./gradlew installDebug             # install on the connected phone
 ./gradlew testDebugUnitTest        # unit tests
-./gradlew connectedDebugAndroidTest  # UI tests on the phone
+./gradlew installDebug installDebugAndroidTest   # then run tests with am instrument (see above)
+adb shell am instrument -w dev.aladins.focustube.test/dev.aladins.focustube.HiltTestRunner
 ./gradlew lintDebug                # Android lint
 ./gradlew spotlessApply            # format
 adb devices                        # check the phone is connected

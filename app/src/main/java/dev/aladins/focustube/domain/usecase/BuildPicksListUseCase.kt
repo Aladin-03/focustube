@@ -26,5 +26,5 @@ class BuildPicksListUseCase @Inject constructor() {
     }
 
     private fun visible(batch: PickBatch, hidden: HiddenSet): List<Pick> =
-        batch.picks.filterNot { hidden.hides(it.video, HideRule.ForYou) }
+        batch.picks.filterNot { hidden.hides(it.video, HideRule.HideAll) }
 }

@@ -6,10 +6,11 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** Entry point for the Search tab (Classic search, 12). */
+/** Entry point for the Search tab (AI search 11, Classic search 12). */
 @Composable
 fun SearchRoute(
     onOpenVideo: (String) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel()
 ) {
@@ -27,7 +28,18 @@ fun SearchRoute(
                 onRecentRemove = viewModel::onRecentRemove,
                 onRegionsApply = viewModel::onRegionsApply,
                 onOpenVideo = onOpenVideo,
-                onToggleWatchLater = viewModel::onToggleWatchLater
+                onToggleWatchLater = viewModel::onToggleWatchLater,
+                onModeChange = viewModel::onModeChange,
+                onTryAgain = viewModel::onTryAgain,
+                onOpenSettings = onOpenSettings,
+                onToggleComplete = viewModel::onToggleComplete,
+                onThumbDown = viewModel::onThumbDown,
+                onNeverShowChannel = viewModel::onNeverShowChannel,
+                onAddChannel = viewModel::onAddChannel,
+                onUndo = viewModel::onUndo,
+                onUndoDismissed = viewModel::onUndoDismissed,
+                onUndoComplete = viewModel::onUndoComplete,
+                onCompleteUndoDismissed = viewModel::onCompleteUndoDismissed
             ),
         modifier = modifier
     )

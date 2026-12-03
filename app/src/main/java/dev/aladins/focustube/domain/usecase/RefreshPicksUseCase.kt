@@ -158,7 +158,7 @@ class RefreshPicksUseCase @Inject constructor(
                     filter.byId(
                         found,
                         hidden,
-                        HideRule.ForYou,
+                        HideRule.HideAll,
                         own.map {
                             it.video.id
                         }.toSet()
@@ -173,7 +173,7 @@ class RefreshPicksUseCase @Inject constructor(
                 own + details,
                 hidden,
                 FilterCandidatesUseCase.Rules(
-                    hideRule = HideRule.ForYou,
+                    hideRule = HideRule.HideAll,
                     regions = regions,
                     keep = CANDIDATES_RANKED,
                     smallCreatorFloor = SMALL_CREATOR_FLOOR,

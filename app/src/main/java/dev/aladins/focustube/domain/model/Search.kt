@@ -3,7 +3,7 @@ package dev.aladins.focustube.domain.model
 import dev.aladins.focustube.core.common.format.normalizeText
 import kotlin.time.Instant
 
-/** Search modes. AI search arrives in Milestone 7. */
+/** Search modes: plain YouTube results, or the 15 most relevant ranked by AI (Milestone 7). */
 enum class SearchMode { Classic, Ai }
 
 /** Results filter, applied to saved results on the phone (costs nothing). */
@@ -42,14 +42,26 @@ data class SearchKey(
     }
 }
 
+/** A saved result; AI search results also carry OpenAI's one-line [reason], a [level] and New voice. */
+data class SearchResult(
+    val video: Video,
+    val reason: String? = null,
+    val level: Level? = null,
+    val isNewVoice: Boolean = false
+)
+
 /** A saved search with its results in order. */
 data class SavedSearch(
     val query: String,
-    val videos: List<Video>,
+    val results: List<SearchResult>,
     val savedAt: Instant,
-    /** "More results" can load another page. */
-    val hasMore: Boolean
-)
+    /** "More results" can load another page (Classic only). */
+    val hasMore: Boolean,
+    /** AI search: `GoalHash.forGoal` of the goal it was ranked for; null when ranked without one. */
+    val goalHash: String? = null
+) {
+    val videos: List<Video> get() = results.map { it.video }
+}
 
 /** A saved search listed under "Recent" when the search field is empty. */
 data class RecentSearch(val query: String, val regions: List<Region>, val lastUsedAt: Instant)

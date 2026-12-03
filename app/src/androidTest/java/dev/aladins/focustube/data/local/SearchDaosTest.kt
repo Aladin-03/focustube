@@ -126,4 +126,26 @@ class SearchDaosTest {
         assertEquals(10_000L, dao.unitsBlocking("2026-11-27"))
         assertEquals(0L, dao.unitsBlocking("2026-11-29"))
     }
+
+    @Test
+    fun aiResultsCarryReasonLevelAndNewVoice_andTheGoalHashIsKept() = runTest {
+        val dao = db.searchDao()
+        db.videoDao().upsertAll(listOf(video("a"), video("b")))
+        val id = dao.insertCache(cache().copy(mode = "AI", goalHash = "h1"))
+        dao.insertResults(
+            listOf(
+                SearchResultEntity(id, "b", 1, "Why b", "advanced", false),
+                SearchResultEntity(id, "a", 0, "Why a", "beginner", true)
+            )
+        )
+        val rows = dao.observeResults(id).first()
+        assertEquals(listOf("a", "b"), rows.map { it.video.youtubeId })
+        assertEquals(listOf("Why a", "Why b"), rows.map { it.reason })
+        assertEquals(listOf("beginner", "advanced"), rows.map { it.level })
+        assertEquals(listOf(true, false), rows.map { it.isNewVoice })
+        assertEquals("h1", dao.getCache(personaId, "guitar", "AI", "US")!!.goalHash)
+        // A Classic search alongside keeps its own copy and no goal.
+        dao.insertCache(cache())
+        assertEquals(null, dao.getCache(personaId, "guitar", "CLASSIC", "US")!!.goalHash)
+    }
 }

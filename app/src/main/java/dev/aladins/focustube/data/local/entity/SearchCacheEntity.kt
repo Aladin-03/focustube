@@ -35,5 +35,7 @@ data class SearchCacheEntity(
     @ColumnInfo(name = "page_tokens") val pageTokens: String,
     /** When page 1 was fetched (the "saved X ago" time; refresh resets it). */
     @ColumnInfo(name = "created_at") val createdAt: Long,
-    @ColumnInfo(name = "last_used_at") val lastUsedAt: Long
+    @ColumnInfo(name = "last_used_at") val lastUsedAt: Long,
+    /** AI search only (v8): `GoalHash.forGoal` of the goal it was ranked for; null when ranked without one. */
+    @ColumnInfo(name = "goal_hash") val goalHash: String? = null
 )

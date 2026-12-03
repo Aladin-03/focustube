@@ -1,6 +1,7 @@
 package dev.aladins.focustube.feature.picks
 
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Thumb
@@ -9,15 +10,6 @@ import kotlin.time.Instant
 
 /** The Picks tab's two views (SegmentedTabs). */
 enum class PicksView { ForYou, Roadmap }
-
-/** What Undo on the Picks snackbar puts back. */
-sealed interface PicksUndo {
-    /** A thumbs down (or "Not for my goal"); [before] is the thumb the video had. */
-    data class ThumbDown(val video: Video, val before: Thumb?) : PicksUndo
-
-    /** "Never show [channel]". */
-    data class HiddenChannel(val channelId: String, val channelTitle: String) : PicksUndo
-}
 
 /**
  * Picks tab (05 For you, 06 no goal, 19 no key; Roadmap is 6.1). [picks] are the visible picks of
@@ -45,7 +37,7 @@ data class PicksUiState(
     val watchLaterIds: Set<String> = emptySet(),
     val thumbs: Map<String, Thumb> = emptyMap(),
     val followedChannelIds: Set<String> = emptySet(),
-    val undo: PicksUndo? = null
+    val undo: PickUndo? = null
 ) {
     /** A persona without a goal sees screen 06 and no tabs. */
     val hasGoal: Boolean get() = !goal.isNullOrBlank()
