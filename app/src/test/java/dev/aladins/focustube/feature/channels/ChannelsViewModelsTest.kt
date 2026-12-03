@@ -210,6 +210,24 @@ class ChannelsViewModelsTest {
     }
 
     @Test
+    fun aFailedMoreUploadsIsShownByTheButton_notUnderTheHeader() = runTest {
+        follow("fred", 1)
+        val vm = channelPage()
+        vm.uiState.test {
+            assertTrue(expectMostRecentItem().canLoadMore)
+            api.failWith = java.io.IOException("offline")
+            vm.onLoadMore()
+            val failed = expectMostRecentItem()
+            assertEquals(dev.aladins.focustube.core.common.result.AppError.Network, failed.moreError)
+            assertNull(failed.error)
+            assertTrue(failed.canLoadMore) // the button tries again
+            api.failWith = null
+            vm.onLoadMore()
+            assertNull(expectMostRecentItem().moreError)
+        }
+    }
+
+    @Test
     fun checkNowFindsNewUploads_andIsOffAtTheDailyLimit() = runTest {
         follow("fred", 1)
         val vm = myChannels()

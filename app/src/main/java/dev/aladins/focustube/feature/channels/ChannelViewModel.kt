@@ -56,13 +56,17 @@ data class ChannelUiState(
     val relevance: Map<String, Relevance> = emptyMap(),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
+    /** The last load, follow or ensure failed (shown under the header). */
     val error: AppError? = null,
+    /** "More uploads" failed (shown next to the button, which tries again). */
+    val moreError: AppError? = null,
     val quota: QuotaStatus? = null,
     val marks: LibraryMarks = LibraryMarks(),
     /** Set right after "Remove from [persona]", so Undo can add it back with its original date. */
     val undo: UnfollowUndo? = null
 ) {
-    val isLimitReached: Boolean get() = quota?.isExhausted == true || error == AppError.QuotaExceeded
+    val isLimitReached: Boolean
+        get() = quota?.isExhausted == true || error == AppError.QuotaExceeded || moreError == AppError.QuotaExceeded
 
     val canLoadMore: Boolean get() = channel?.hasMoreUploads == true && !isLoadingMore && !isLimitReached
 }
@@ -157,10 +161,10 @@ class ChannelViewModel @Inject constructor(
 
     fun onLoadMore() {
         if (!uiState.value.canLoadMore) return
-        local.update { it.copy(isLoadingMore = true) }
+        local.update { it.copy(isLoadingMore = true, moreError = null) }
         viewModelScope.launch {
             val result = channels.loadMoreUploads(channelId)
-            local.update { it.copy(isLoadingMore = false, error = (result as? AppResult.Failure)?.error) }
+            local.update { it.copy(isLoadingMore = false, moreError = (result as? AppResult.Failure)?.error) }
             // A goal persona's new uploads get scored (only those; the rest already are).
             if (result is AppResult.Success && uiState.value.canSortByGoal) syncFeed.launch(current.first().id)
         }

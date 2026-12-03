@@ -17,6 +17,10 @@ data class PlayerUiState(
     val hasEnded: Boolean = false,
     /** YouTube's player refused the video (not embeddable, removed...). */
     val isUnplayable: Boolean = false,
+    /** No internet: the player can't load, so the offline message covers it. */
+    val isOffline: Boolean = false,
+    /** Changes when the phone comes back online, so the player loads again (at [positionSeconds]). */
+    val playerKey: Int = 0,
     /** Where playback is (starts at the saved position for a video not yet watched). */
     val positionSeconds: Float = 0f,
     /** In the current persona's Watch later. */

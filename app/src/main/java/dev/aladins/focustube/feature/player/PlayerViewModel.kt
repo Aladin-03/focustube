@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.aladins.focustube.core.common.network.NetworkMonitor
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
 import dev.aladins.focustube.domain.model.Thumb
@@ -56,7 +57,8 @@ class PlayerViewModel @Inject constructor(
     private val undoComplete: UndoCompleteUseCase,
     private val feedback: FeedbackRepository,
     private val setThumb: SetThumbUseCase,
-    @ApplicationScope private val appScope: CoroutineScope
+    @ApplicationScope private val appScope: CoroutineScope,
+    network: NetworkMonitor
 ) : ViewModel() {
     private val videoId: String = checkNotNull(savedStateHandle.get<String>(Route.Player.VIDEO_ID_KEY))
     private val playback = MutableStateFlow(PlayerUiState(videoId))
@@ -101,6 +103,18 @@ class PlayerViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PlayerUiState(videoId))
 
     init {
+        // Offline the embedded player stays black: say why, and load it again once back online.
+        viewModelScope.launch {
+            network.isOnline.collect { online ->
+                playback.update {
+                    when {
+                        !online -> it.copy(isOffline = true)
+                        it.isOffline -> it.copy(isOffline = false, playerKey = it.playerKey + 1)
+                        else -> it
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             val fetch = videos.fetchIfMissing(videoId)
             val persona = personas.observeCurrent().first()

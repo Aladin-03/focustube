@@ -140,6 +140,7 @@
     <string name="action_show_more">Show more</string>
     <string name="action_show_less">Show less</string>
     <string name="player_unplayable">This video can\'t be played in FocusTube.</string>
+    <string name="player_offline">You\'re offline. Connect to the internet to watch this video.</string>
     <string name="action_fullscreen">Full screen</string>
     <string name="action_exit_fullscreen">Exit full screen</string>
 

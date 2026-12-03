@@ -41,6 +41,7 @@ import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.FtFilterChip
 import dev.aladins.focustube.core.designsystem.components.FtTextButton
 import dev.aladins.focustube.core.designsystem.components.FtTopBar
+import dev.aladins.focustube.core.designsystem.components.InfoBox
 import dev.aladins.focustube.core.designsystem.components.LimitBanner
 import dev.aladins.focustube.core.designsystem.components.SecondaryButton
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
@@ -174,6 +175,14 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                                     modifier = Modifier.padding(vertical = spacing.sm)
                                 )
                             }
+                            state.error?.takeIf { it != AppError.QuotaExceeded }?.let { shown ->
+                                val text = errorText(shown)
+                                InfoBox(
+                                    text = text.line,
+                                    icon = text.icon,
+                                    modifier = Modifier.padding(vertical = spacing.sm)
+                                )
+                            }
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                 modifier = Modifier.padding(vertical = spacing.sm)
@@ -204,6 +213,16 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                             onToggleComplete = { actions.onToggleComplete(video) },
                             level = state.relevance[video.id]?.level?.takeIf { state.sort == UploadSort.BestForGoal }
                         )
+                    }
+                    state.moreError?.takeIf { it != AppError.QuotaExceeded }?.let { shown ->
+                        item {
+                            val text = errorText(shown)
+                            InfoBox(
+                                text = text.line,
+                                icon = text.icon,
+                                modifier = Modifier.padding(horizontal = spacing.screenHorizontal)
+                            )
+                        }
                     }
                     if (channel.hasMoreUploads) {
                         item {

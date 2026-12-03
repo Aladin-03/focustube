@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -158,7 +159,7 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
     }
 }
 
-/** The embedded player with FocusTube's end and unplayable states over it, and the exit button in full screen. */
+/** The embedded player with FocusTube's end, unplayable and offline states over it, and the exit button in full screen. */
 @Composable
 private fun PlayerBox(
     state: PlayerUiState,
@@ -169,17 +170,19 @@ private fun PlayerBox(
 ) {
     var player by remember { mutableStateOf<YouTubePlayer?>(null) }
     Box(modifier) {
-        EmbeddedYouTubePlayer(
-            videoId = state.videoId,
-            startSeconds = state.positionSeconds,
-            startPlaying = !state.hasEnded,
-            onProgress = actions.onProgress,
-            onPaused = actions.onPaused,
-            onEnded = actions.onEnded,
-            onUnplayable = actions.onUnplayable,
-            onPlayer = { player = it },
-            modifier = Modifier.fillMaxSize()
-        )
+        key(state.playerKey) {
+            EmbeddedYouTubePlayer(
+                videoId = state.videoId,
+                startSeconds = state.positionSeconds,
+                startPlaying = !state.hasEnded,
+                onProgress = actions.onProgress,
+                onPaused = actions.onPaused,
+                onEnded = actions.onEnded,
+                onUnplayable = actions.onUnplayable,
+                onPlayer = { player = it },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         if (state.hasEnded) {
             EndState(
                 onReplay = {
@@ -189,7 +192,11 @@ private fun PlayerBox(
                 }
             )
         }
-        if (state.isUnplayable) UnplayableState()
+        if (state.isUnplayable) {
+            PlayerMessage(stringResource(R.string.player_unplayable))
+        } else if (state.isOffline && !state.hasEnded) {
+            PlayerMessage(stringResource(R.string.player_offline))
+        }
         if (fullscreen) {
             IconButton(
                 onClick = onExitFullscreen,
@@ -369,14 +376,15 @@ private fun EndState(onReplay: () -> Unit) {
     }
 }
 
+/** A message covering the player: the video can't play here, or the phone is offline. */
 @Composable
-private fun UnplayableState() {
+private fun PlayerMessage(text: String) {
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = stringResource(R.string.player_unplayable),
+            text = text,
             style = FocusTubeTheme.typography.body,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
