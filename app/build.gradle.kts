@@ -31,6 +31,16 @@ if (youtubeApiKey.isEmpty()) {
     )
 }
 
+/** The app's version. Bump it for every release. */
+val appVersion = "1.0.0"
+
+/** "1.2.3" -> 10203. Each part must stay under 100 (minor, patch) so codes keep rising. */
+fun versionCodeOf(version: String): Int {
+    val (major, minor, patch) = version.split(".").map { it.toInt() }
+    require(minor < 100 && patch < 100) { "Version parts must be under 100: $version" }
+    return major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "dev.aladins.focustube"
     compileSdk {
@@ -41,8 +51,9 @@ android {
         applicationId = "dev.aladins.focustube"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3.0"
+        // Version scheme (ARCHITECTURE "Secrets and build config"): code = major x 10000 + minor x 100 + patch.
+        versionName = appVersion
+        versionCode = versionCodeOf(appVersion)
         testInstrumentationRunner = "dev.aladins.focustube.HiltTestRunner"
 
         val escapedKey = youtubeApiKey.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -54,6 +65,16 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Release settings (R8, not debuggable) signed with the debug key, installed next to the real
+        // app: R8 checks and performance numbers. Profileable so `am start -W` and gfxinfo work.
+        create("staging") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".staging"
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            isProfileable = true
+            matchingFallbacks += listOf("release")
         }
     }
 
@@ -96,7 +117,9 @@ val checkYoutubeKey =
             }
         }
     }
-tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkYoutubeKey) }
+tasks.matching {
+    it.name == "preReleaseBuild" || it.name == "preStagingBuild"
+}.configureEach { dependsOn(checkYoutubeKey) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
