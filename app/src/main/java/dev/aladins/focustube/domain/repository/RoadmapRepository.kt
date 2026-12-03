@@ -27,7 +27,7 @@ interface RoadmapRepository {
      */
     suspend fun searchOrder(roadmapId: Long?, regions: List<Region>): List<Region>
 
-    /** OpenAI plans 3 to 5 stages, in order, for the topic. */
+    /** OpenAI plans 2 to 5 stages, in order, for the topic (too few: [AppError.TooFewStages]). */
     suspend fun plan(topic: String, goal: String, feedback: FeedbackSummary): AppResult<List<PlannedStage>>
 
     /**

@@ -92,6 +92,12 @@ fun errorTextRes(error: AppError): ErrorTextRes = when (error) {
         FocusTubeIcons.Info
     )
 
+    AppError.TooFewStages -> ErrorTextRes(
+        R.string.error_too_few_stages_title,
+        R.string.error_too_few_stages_message,
+        FocusTubeIcons.Info
+    )
+
     AppError.NoResults -> ErrorTextRes(
         R.string.error_no_results_title,
         R.string.error_no_results_message,

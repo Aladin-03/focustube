@@ -45,7 +45,8 @@ class OpenAiDataSource @Inject constructor(
         system: String,
         user: String,
         deserializer: DeserializationStrategy<T>,
-        isUsable: (T) -> Boolean = { true }
+        isUsable: (T) -> Boolean = { true },
+        unusable: AppError = AppError.OpenAiBadResponse
     ): AppResult<T> = withKey { auth ->
         val request =
             ChatRequest(
@@ -54,14 +55,18 @@ class OpenAiDataSource @Inject constructor(
                 responseFormat = ResponseFormat("json_object"),
                 temperature = OpenAiModels.TEMPERATURE
             )
+        var error: AppError = AppError.OpenAiBadResponse
         repeat(ATTEMPTS) {
             val response = api.chat(auth, request)
             response.usage?.let { logUsage(it.promptTokens, it.completionTokens) }
             val content = response.choices.firstOrNull()?.message?.content
+            error = AppError.OpenAiBadResponse
             if (content != null) {
                 try {
                     val answer = json.decodeFromString(deserializer, content)
                     if (isUsable(answer)) return@withKey AppResult.Success(answer)
+                    // Readable, but not enough in it: the last answer decides the error.
+                    error = unusable
                 } catch (_: SerializationException) {
                     // Ask again.
                 } catch (_: IllegalArgumentException) {
@@ -69,7 +74,7 @@ class OpenAiDataSource @Inject constructor(
                 }
             }
         }
-        AppResult.Failure(AppError.OpenAiBadResponse)
+        AppResult.Failure(error)
     }
 
     private suspend fun <T> withKey(block: suspend (authorization: String) -> AppResult<T>): AppResult<T> {

@@ -29,6 +29,9 @@ sealed interface AppError {
     /** OpenAI's answer couldn't be read, even after one retry. */
     data object OpenAiBadResponse : AppError
 
+    /** OpenAI's roadmap plan was readable but had too few usable stages (after one retry). */
+    data object TooFewStages : AppError
+
     /** A search found nothing worth showing (after filtering). */
     data object NoResults : AppError
 

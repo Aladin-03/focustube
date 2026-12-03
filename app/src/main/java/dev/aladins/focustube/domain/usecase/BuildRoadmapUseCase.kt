@@ -42,7 +42,7 @@ data class RoadmapBuildState(
 )
 
 /**
- * Builds (or rebuilds) a roadmap (ARCHITECTURE "Picks: Roadmap"): OpenAI plans 3 to 5 stages with
+ * Builds (or rebuilds) a roadmap (ARCHITECTURE "Picks: Roadmap"): OpenAI plans 2 to 5 stages with
  * one search phrase each, one search per stage (regions in turn), the persona's own best uploads as
  * a shared pool, [FilterCandidatesUseCase] per stage with [HideRule.KeepProgress] (keep 16, at least 4
  * small creators), OpenAI assigns 3 to 5 videos per stage, then one save. About 305 to 510 units
