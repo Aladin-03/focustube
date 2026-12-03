@@ -34,6 +34,12 @@ interface PersonaRepository {
 
     suspend fun restore(id: Long)
 
+    /**
+     * Deletes the persona and every row that carries its id in one transaction (all or nothing),
+     * then its preference keys. Callers check it is archived ([dev.aladins.focustube.domain.usecase.DeletePersonaUseCase]).
+     */
+    suspend fun delete(id: Long)
+
     /** Remembers [id] as the current persona across restarts. */
     suspend fun setCurrent(id: Long)
 }

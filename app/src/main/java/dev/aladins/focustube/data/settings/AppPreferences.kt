@@ -103,6 +103,22 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         dataStore.edit { it[roadmapRegionStartKey(roadmapId)] = start }
     }
 
+    /**
+     * Forgets everything kept for a deleted persona: its 6 keys and, through [clearRoadmap], the 2
+     * keys of each of its roadmaps. A new per-persona key must be added here.
+     */
+    suspend fun clearPersona(personaId: Long, roadmapIds: List<Long>) {
+        dataStore.edit {
+            it.remove(collapsedKey(personaId))
+            it.remove(picksPagesKey(personaId))
+            it.remove(picksRegionStartKey(personaId))
+            it.remove(picksViewKey(personaId))
+            it.remove(searchModeKey(personaId))
+            it.remove(searchRegionStartKey(personaId))
+        }
+        roadmapIds.forEach { clearRoadmap(it) }
+    }
+
     /** Forgets what was remembered for a deleted roadmap. */
     suspend fun clearRoadmap(roadmapId: Long) {
         dataStore.edit {

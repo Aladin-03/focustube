@@ -181,4 +181,8 @@ interface ChannelDao {
 
     @Query("DELETE FROM channel_search WHERE created_at < :cutoff")
     suspend fun deleteSearchesOlderThan(cutoff: Long): Int
+
+    /** Persona delete: removes all of the persona's `persona_channel` rows (its channel list; the shared channels stay). */
+    @Query("DELETE FROM persona_channel WHERE persona_id = :personaId")
+    suspend fun deleteForPersona(personaId: Long)
 }

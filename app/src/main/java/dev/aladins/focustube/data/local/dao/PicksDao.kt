@@ -48,4 +48,8 @@ interface PicksDao {
     /** Batches made before [cutoff], for every persona. */
     @Query("DELETE FROM pick_batch WHERE created_at < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long): Int
+
+    /** Persona delete: removes all of the persona's `pick_batch` rows (its `pick` rows cascade). */
+    @Query("DELETE FROM pick_batch WHERE persona_id = :personaId")
+    suspend fun deleteForPersona(personaId: Long)
 }

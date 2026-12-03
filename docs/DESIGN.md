@@ -1,7 +1,7 @@
 # FocusTube design
 
-Approved by Aladin on 27 Nov 2026. Aladin plans some changes to the home screen later
-(Milestone 8); build what is here until then.
+Approved by Aladin on 27 Nov 2026. Aladin plans some changes to the home screen
+(Milestone 8, to be agreed); build what is here until then.
 
 Direction: calm and quiet. Pine green on soft paper, like a well-kept notebook. No red, no badges,
 no counters. The one accent marks what the user chose to focus on.
@@ -98,7 +98,7 @@ The approved wireframes number the screens; keep these names in code.
 | 01 | Welcome / create first persona | Logo mark, "Who is this feed for?", name field, optional goal field, info box ("With a goal, FocusTube picks videos for you and says why..."), Create persona button. |
 | 02 | Personas | Persona cards (current one outlined), + New persona, Archived (n) link. |
 | 03 | Create / edit persona | Name, goal, hidden channels (channel rows with an Unhide text button, Undo snackbar; section hidden when empty), Archive persona (with "keeps everything" note). |
-| 04 | Archived personas | List with Restore buttons. |
+| 04 | Archived personas | List with Restore and, next to it, a Delete text button (muted ink, never red). Delete opens the shared ConfirmDialog (also used by "Clear history"): title "Delete [name] for good?", body "Its channels, Watch later, History, picks, roadmaps, searches and feedback are removed from this phone. This can't be undone.", buttons Cancel / Delete for good. While the delete waits for the persona's running work, the dialog stays open and the confirm button shows a "Deleting…" progress state (Cancel disabled). After deleting: the dialog closes, the row goes, snackbar "[name] deleted" (no Undo). Empty list: EmptyState "No archived personas". (Delete added in Milestone 8.) |
 | 05 | Picks, For you | Top bar, SegmentedTabs For you / Roadmap, goal line, "Today's picks" + status line ("12 PICKS · SAVED 3 H AGO" / "FINDING PICKS…"), region chip, refresh button, PickCards, then a "Show more" SecondaryButton (next 12 from the saved batch) or the end line "That's all for this batch. Refresh for new picks." Goal changed: InfoBox "Your goal changed. Refresh for new picks." above the cards. First visit with no batch: EmptyState "Find picks for your goal" + Find picks button. |
 | 06 | Picks, no goal | EmptyState "No picks without a goal" + Add a goal / Search instead. No For you / Roadmap tabs. |
 | 07 | Pick options sheet | Save to watch later, Not for my goal (same as thumbs down), Never show [channel], Add [channel] to My channels (or "In My channels" when followed). Also opened from the ⋯ on roadmap rows. |

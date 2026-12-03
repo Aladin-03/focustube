@@ -30,4 +30,8 @@ interface PersonaDao {
     /** Archives (a time) or restores (null). */
     @Query("UPDATE persona SET archived_at = :archivedAt WHERE id = :id")
     suspend fun setArchivedAt(id: Long, archivedAt: Long?)
+
+    /** Persona delete, last step: the row itself (fails while any table still has its rows). */
+    @Query("DELETE FROM persona WHERE id = :id")
+    suspend fun delete(id: Long)
 }

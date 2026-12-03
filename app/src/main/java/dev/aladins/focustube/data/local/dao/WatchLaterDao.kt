@@ -34,4 +34,8 @@ interface WatchLaterDao {
 
     @Query("DELETE FROM watch_later WHERE persona_id = :personaId AND video_id = :videoId")
     suspend fun delete(personaId: Long, videoId: String)
+
+    /** Persona delete: removes all of the persona's `watch_later` rows. */
+    @Query("DELETE FROM watch_later WHERE persona_id = :personaId")
+    suspend fun deleteForPersona(personaId: Long)
 }

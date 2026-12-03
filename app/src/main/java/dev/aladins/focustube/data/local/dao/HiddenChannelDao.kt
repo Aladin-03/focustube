@@ -25,4 +25,8 @@ interface HiddenChannelDao {
 
     @Query("DELETE FROM hidden_channel WHERE persona_id = :personaId AND channel_id = :channelId")
     suspend fun delete(personaId: Long, channelId: String)
+
+    /** Persona delete: removes all of the persona's `hidden_channel` rows. */
+    @Query("DELETE FROM hidden_channel WHERE persona_id = :personaId")
+    suspend fun deleteForPersona(personaId: Long)
 }

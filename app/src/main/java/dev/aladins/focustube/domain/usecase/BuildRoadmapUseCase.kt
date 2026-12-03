@@ -65,7 +65,7 @@ class BuildRoadmapUseCase @Inject constructor(
     private val filter: FilterCandidatesUseCase,
     private val clock: Clock,
     @ApplicationScope private val appScope: CoroutineScope
-) {
+) : PersonaWork {
     private val states = MutableStateFlow<Map<Long, RoadmapBuildState>>(emptyMap())
     private val locks = ConcurrentHashMap<Long, Mutex>()
 
@@ -214,5 +214,16 @@ class BuildRoadmapUseCase @Inject constructor(
 
         /** A build doesn't start with less than this left today (it spends 305 to 510). */
         const val MIN_UNITS = 520L
+    }
+
+    override val nestingOrder = PersonaWork.ROADMAP
+
+    override suspend fun <T> whileIdle(personaId: Long, block: suspend () -> T): T =
+        locks.getOrPut(personaId) { Mutex() }.withLock { block() }
+
+    override fun forget(personaId: Long) {
+        states.update { it - personaId }
+        waitingForAssign.clear(personaId)
+        locks.remove(personaId)
     }
 }

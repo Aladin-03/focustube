@@ -45,7 +45,7 @@ class SyncChannelFeedUseCase @Inject constructor(
     private val personas: PersonaRepository,
     private val settings: SettingsRepository,
     @ApplicationScope private val appScope: CoroutineScope
-) {
+) : PersonaWork {
     private val states = MutableStateFlow<Map<Long, FeedSyncState>>(emptyMap())
     private val locks = ConcurrentHashMap<Long, Mutex>()
 
@@ -102,4 +102,15 @@ class SyncChannelFeedUseCase @Inject constructor(
     }
 
     private fun set(personaId: Long, state: FeedSyncState) = states.update { it + (personaId to state) }
+
+    override val nestingOrder = PersonaWork.FEED_SYNC
+
+    override suspend fun <T> whileIdle(personaId: Long, block: suspend () -> T): T =
+        locks.getOrPut(personaId) { Mutex() }.withLock { block() }
+
+    override fun forget(personaId: Long) {
+        states.update { it - personaId }
+        autoScoringPaused -= personaId
+        locks.remove(personaId)
+    }
 }

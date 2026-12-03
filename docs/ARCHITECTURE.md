@@ -36,17 +36,16 @@ app/src/main/java/dev/aladins/focustube/
 │   ├── designsystem/
 │   │   ├── theme/               # Color.kt, Type.kt, Shape.kt, FocusTubeSpacing.kt, Theme.kt,
 │   │   │                        #   FocusTubeColors.kt, FocusTubeTypography.kt
-│   │   ├── components/          # FtTopBar, FtBottomBar, PickCard, VideoRow, LevelMeter, Tag...
+│   │   ├── components/          # FtTopBar, FtBottomBar, PickCard, VideoRow, LevelMeter, Tag, ConfirmDialog...
 │   │   └── icons/               # FocusTubeIcons (one object listing every icon)
 │   ├── common/
 │   │   ├── result/              # AppResult / AppError (QuotaExceeded, NoOpenAiKey, Network...)
 │   │   ├── time/                # PacificDay helper, "3 h ago" formatter (the clock is kotlin.time.Clock)
 │   │   ├── format/              # Duration, view count ("84K"), subscriber formatters
-│   │   └── dispatchers/         # Injected coroutine dispatchers
+│   │   ├── dispatchers/         # Injected coroutine dispatchers
+│   │   └── network/             # NetworkMonitor: Flow<Boolean> of "online now" (7.1; clears network errors)
 │   └── ui/                      # UI shared by 2+ features that isn't a design-system component:
-│                                #   PersonaFormFields (Welcome + Create/edit), UiState helpers,
-│                                #   VideoListItem, PickOptionsSheet, PickUndo (Undo for rows that
-│                                #   leave For you, a roadmap or AI search)
+│                                #   PersonaFormFields (Welcome + Create/edit), UiState helpers
 │
 ├── domain/                      # Business rules: plain Kotlin, no Android imports
 │   ├── model/                   # Persona, Channel, Video, Pick, PickBatch, Level, Region...
@@ -65,14 +64,15 @@ app/src/main/java/dev/aladins/focustube/
 │   │   ├── openai/              # OpenAiApi (Retrofit), dto/, OpenAiDataSource, prompts/
 │   │   └── quota/               # QuotaTracker + QuotaInterceptor (counts YouTube units)
 │   ├── settings/                # AppPreferences (plain DataStore: current persona, default
-│   │                            #   regions, collapsed feed sections, Search mode and AI search
-│   │                            #   region turn per persona); SettingsStore /
+│   │                            #   regions, collapsed feed sections); SettingsStore /
 │   │                            #   TinkSettingsStore (encrypted DataStore): OpenAI key
 │   └── mapper/                  # Entity <-> domain, DTO <-> domain. Each mapping written once.
 │
 ├── di/                          # Hilt modules only, each added with the first thing it provides
 │   ├── DatabaseModule.kt
 │   ├── NetworkModule.kt
+│   ├── PersonaWorkModule.kt     # Binds each per-persona job as PersonaWork (@IntoSet, Milestone 8)
+│   ├── ConnectivityModule.kt    # Binds NetworkMonitor (7.1); separate so on-device tests can replace NetworkModule
 │   ├── RepositoryModule.kt      # Binds interfaces to implementations
 │   ├── SettingsModule.kt        # DataStore(s)
 │   ├── SecureSettingsModule.kt  # The encrypted DataStore and SettingsStore
@@ -120,9 +120,7 @@ Tests mirror the same packages under `app/src/test/` (unit) and `app/src/android
 Unit-test fakes live in `app/src/test/.../testing/`. Fakes needed by both unit and on-device
 tests (e.g. `FakeYouTubeApi`) live once in `app/src/sharedTest/java/.../testing/`. Instrumented
 tests run with `HiltTestRunner`; `androidTest/.../di/` swaps in an in-memory database, a fresh
-DataStore and the fake YouTube API, so UI tests never spend real units. Each test's DataStore is a
-`cache/test-prefs-*.preferences_pb` file; the runner's `TestPrefsCleaner` deletes those once when a
-run starts and after every test (nothing else), and `MigrationTest` deletes Room's lock files. Composables that need Hilt
+DataStore and the fake YouTube API, so UI tests never spend real units. Composables that need Hilt
 ViewModels are tested inside `HiltTestActivity` (debug build only).
 
 Debug-only code lives in `app/src/debug/`: the key-redacting HTTP logger, `HiltTestActivity`, and
@@ -232,6 +230,36 @@ persona: `persona_channel` (its own channel list), `history.completed_at` (Mark 
 `video_relevance` (scores for its goal). Removing a channel from one persona never touches another.
 
 Persona-owned rows always carry `personaId`. Archive sets `archived_at`; nothing is deleted.
+
+**Delete for good (Milestone 8, archived personas only).** `DeletePersonaUseCase` (domain/usecase,
+via `PersonaRepository.delete`) refuses a persona that is missing or not archived. Steps:
+1. **Wait for running work.** Every per-persona background job implements `PersonaWork`
+   (domain/usecase; bound `@IntoSet` in `di/PersonaWorkModule.kt`): "wait until this persona's
+   running job ends, then run this with new runs held back" and "forget this persona's in-memory
+   state". The use case nests them in one fixed order (picks, roadmap, search, feed sync,
+   relevance), the same order the jobs nest their own locks, so it can't deadlock. Jobs queued
+   behind it re-read the persona, find none and stop. A new per-persona job must implement
+   `PersonaWork`.
+2. **One Room transaction** (`TransactionRunner`): read the persona's roadmap ids, then delete
+   `search_cache` (`search_result` cascades), `pick_batch` (`pick` cascades), `roadmap`
+   (`roadmap_stage`, `roadmap_video` cascade), `persona_channel`, `video_relevance`, `feedback`,
+   `hidden_channel`, `watch_later`, `history`, and the `persona` row last. Each DAO owns one
+   delete-by-persona query (`HistoryDao` reuses Clear history's). The 9 persona tables have a foreign
+   key to `persona` with no delete rule, so a missed table makes the persona delete fail and the
+   whole transaction roll back, and no row can be written for a persona that no longer exists.
+   A unit test reads the newest schema JSON and checks that every table with a `persona_id` column
+   is in the repository's named list, so a table added later fails until the delete handles it.
+3. **After the commit:** `AppPreferences.clearPersona(personaId, roadmapIds)` removes the 6 persona
+   keys (`collapsed_sections_`, `picks_pages_`, `picks_region_start_`, `picks_view_`, `search_mode_`,
+   `search_region_start_`) and, through `clearRoadmap`, the 2 keys of each of its roadmaps
+   (`roadmap_collapsed_`, `roadmap_region_start_`). Then every `PersonaWork.forget(id)`: the state
+   maps, locks and retry caches of `RefreshPicksUseCase`, `BuildRoadmapUseCase`, `SearchAiUseCase`
+   (`CandidateCache` entries), `SyncChannelFeedUseCase` (plus its auto-scoring paused set),
+   `DefaultRelevanceRepository`'s lock and `DeleteRoadmapUseCase`'s pending roadmap ids.
+   A new per-persona preference key must be added to `clearPersona`.
+Shared caches (`video`, `channel`, `channel_upload`, `channel_search`, `quota_log`) are not touched
+here; `removeStale` drops what nobody uses any more on a later start. No schema change: Room stays
+on v8.
 The current persona is not a table: it is `current_persona_id` in `AppPreferences`.
 
 ### Schema changes and migrations
@@ -250,7 +278,7 @@ An app update must never wipe a persona, Watch later or History.
 - `androidTest/.../MigrationTest` creates each old version from its schema file, inserts rows,
   opens the database with the current code and checks the rows survived. Add a case per version.
 - Updates keep data only when signed with the same key, so the release keystore must be kept
-  forever (Milestone 8).
+  forever (Milestone 9).
 
 ## YouTube Data API and quota
 
@@ -410,8 +438,8 @@ stay, with tags).
   PICKS"), later picks don't move up, and Undo puts it back in place. The page count is saved per
   persona and batch in `AppPreferences`.
 - Before anything is spent a Refresh needs a key, a goal and at least 420 units left today
-  (otherwise `NotEnoughQuota`: "Not enough of today's YouTube limit left for a Refresh."; also for
-  a region change). Nothing is saved unless every step works, so a failed run keeps the old batch.
+  (otherwise `NotEnoughQuota`: "Not enough of today's YouTube limit left. It resets at midnight
+  Pacific." The same general text everywhere: For you, roadmaps, AI search, region changes). Nothing is saved unless every step works, so a failed run keeps the old batch.
   When ranking fails after the searches, the filtered candidates stay in memory per persona, goal
   and regions while the app runs, so Try again only ranks (0 units); a different goal or regions
   means a full Refresh. A Refresh runs in `@ApplicationScope`, one at a time per persona.
@@ -441,7 +469,7 @@ stay, with tags).
    Add the persona's own channels' saved uploads with a current goal score >= 60, at most the top
    20 (free, country not checked), as a shared pool any stage may use.
 3. **Filter:** `FilterCandidatesUseCase` (`byId`, then details via `CandidateRepository.details`,
-   then `invoke`) with `HideRule.KeepProgress` (keep watched and completed; drop thumbs down and hidden
+   then `invoke`) with `HideRule.Roadmap` (keep watched and completed; drop thumbs down and hidden
    channels; same region and number rules), per stage pool: keep 16, small-creator floor 4.
 4. **Assign:** OpenAI (`AssignRoadmapPrompt`) gets the stages and the candidates and returns 3 to 5
    per stage, `{n, reason}`, best first. Code makes sure a video is in only one stage (first stage
@@ -478,7 +506,9 @@ no new copies of them.
 
 1. **Pre-check** (nothing spent yet): a key (else `NoOpenAiKey`), the query not empty, and at least
    **220 units** left today (`CheckBuildQuotaUseCase`; `QuotaExceeded` / `NotEnoughQuota`
-   otherwise). The goal is optional.
+   otherwise, with the general text). The goal is optional. A failed search never moves the region
+   turn on (7.1): `search_region_start_<personaId>` advances only when results are saved. A network
+   error shown on the screen clears once the phone is back online or the next search starts (7.1).
 2. **Gather:** the query **exactly as typed** (no phrase-writing call) through
    `CandidateRepository.search`, once per region for the first **2 regions** in turn order
    (`orderRegions` / `nextStart`, turn start kept per persona in `AppPreferences`

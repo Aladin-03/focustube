@@ -12,6 +12,7 @@ import dev.aladins.focustube.data.remote.openai.prompts.ScoreVideosPrompt
 import dev.aladins.focustube.domain.model.Relevance
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.repository.RelevanceRepository
+import dev.aladins.focustube.domain.usecase.PersonaWork
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +32,8 @@ class DefaultRelevanceRepository @Inject constructor(
     private val dao: RelevanceDao,
     private val openAi: OpenAiDataSource,
     private val clock: Clock
-) : RelevanceRepository {
+) : RelevanceRepository,
+    PersonaWork {
     private val locks = ConcurrentHashMap<Long, Mutex>()
 
     override fun observeScores(personaId: Long, goal: String): Flow<Map<String, Relevance>> {
@@ -121,5 +123,14 @@ class DefaultRelevanceRepository @Inject constructor(
         const val BATCH_SIZE = 50
         const val MAX_SCORE = 100
         val LEVELS = setOf("beginner", "intermediate", "advanced")
+    }
+
+    override val nestingOrder = PersonaWork.RELEVANCE
+
+    override suspend fun <T> whileIdle(personaId: Long, block: suspend () -> T): T =
+        locks.getOrPut(personaId) { Mutex() }.withLock { block() }
+
+    override fun forget(personaId: Long) {
+        locks.remove(personaId)
     }
 }

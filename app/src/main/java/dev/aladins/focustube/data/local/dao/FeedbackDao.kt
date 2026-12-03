@@ -28,4 +28,8 @@ interface FeedbackDao {
             "WHERE f.persona_id = :personaId AND f.type = :type ORDER BY f.at DESC LIMIT :limit"
     )
     suspend fun recentVideos(personaId: Long, type: String, limit: Int): List<VideoEntity>
+
+    /** Persona delete: removes all of the persona's `feedback` rows. */
+    @Query("DELETE FROM feedback WHERE persona_id = :personaId")
+    suspend fun deleteForPersona(personaId: Long)
 }

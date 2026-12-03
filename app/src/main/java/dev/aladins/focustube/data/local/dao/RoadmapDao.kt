@@ -69,4 +69,12 @@ interface RoadmapDao {
     /** Deletes a roadmap; its stages and videos go with it. */
     @Query("DELETE FROM roadmap WHERE id = :id")
     suspend fun delete(id: Long)
+
+    /** Persona delete: removes all of the persona's `roadmap` rows (`roadmap_stage` and `roadmap_video` cascade). */
+    @Query("DELETE FROM roadmap WHERE persona_id = :personaId")
+    suspend fun deleteForPersona(personaId: Long)
+
+    /** The persona's roadmap ids (their preference keys are cleared after a persona delete). */
+    @Query("SELECT id FROM roadmap WHERE persona_id = :personaId")
+    suspend fun roadmapIds(personaId: Long): List<Long>
 }

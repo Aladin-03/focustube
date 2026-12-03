@@ -15,8 +15,9 @@ Status: update this table as milestones finish.
 | 5.1 | Channel feed fix-up | Done |
 | 6 | AI picks: For you | Done |
 | 6.1 | AI picks: Roadmap | Done |
-| 7 | AI search | Not started |
-| 8 | Polish and release | Not started |
+| 7 | AI search (with 7.1 fix-ups) | Done |
+| 8 | Home page and persona delete | Not started |
+| 9 | Polish and release | Not started |
 
 ## 1. Foundation
 **Scope:** Gradle project (version catalog, Kotlin, Compose, Hilt, KSP, Spotless/ktlint), app id
@@ -177,9 +178,42 @@ Planned 1 Dec 2026. Branch `m7-ai-search`, after Milestone 6.1 is merged.
 - After the on-device tests, no `test-prefs-*` files are left in the app's cache, and the key still works.
 - Units and OpenAI tokens per AI search reported (target about 105 to 210 units, 1 OpenAI call).
 
-## 8. Polish and release
-**Scope:** Aladin's home-screen changes (to be discussed), empty and error states everywhere,
+### 7.1 AI search fix-ups
+Added 3 Dec 2026, on the `m7-ai-search` branch before it merged.
+- The "not enough quota" message is general (no "for a Refresh" on a new search).
+- A network error clears itself once the phone is back online (and on the next search).
+- A failed AI search doesn't move the region turn on; only a saved search does.
+
+## 8. Home page and persona delete
+Added 3 Dec 2026. Branch `m8-home-and-delete`, after Milestone 7 is merged.
+**Scope:**
+- **Delete an archived persona for good:** Delete next to Restore on Archived personas (04),
+  confirm dialog, `DeletePersonaUseCase` removing all of that persona's rows in one transaction,
+  plus its `AppPreferences` keys and in-memory caches (see REQUIREMENTS "Personas" and
+  ARCHITECTURE "Data model").
+- **Home page changes (Part B):** to be agreed with Aladin; gets its own plan later.
+Part A (delete) is built and merged first, on `m8-home-and-delete`.
+**Acceptance:**
+- Archive a test persona with channels, Watch later, History, a thumbs down, a hidden channel,
+  For you picks, a roadmap and saved searches. Delete it from Archived: the dialog shows; Cancel
+  keeps it; Delete for good removes it and the snackbar shows. Deleting while that persona's
+  For you Refresh runs: the dialog shows "Deleting…" until the Refresh ends, then it's gone; no crash.
+- Afterwards no row in any table carries its id, and its `AppPreferences` keys are gone.
+- Every other persona's channels, Watch later, History, feedback, picks, roadmaps and searches are
+  exactly as before (row counts compared before and after). A channel or video that another
+  persona also uses is still there.
+- A new persona can use the deleted persona's name. Force-stop and reopen: still gone, no crash.
+- Active personas show no Delete (archive first). The Settings link to Archived shows the same list.
+- (Home page acceptance checks added once agreed.)
+
+## 9. Polish and release
+**Scope:** empty and error states everywhere,
 tablet layout (navigation rail on wide screens, content at comfortable width), accessibility pass
 (content descriptions, touch targets, contrast), performance check, signed release APK
 (keystore kept out of git), GitHub release.
+Small fixes noted 3 Dec 2026 (from 7.1):
+- For you Refresh moves the region turn before searching, so a failed Refresh still moves it. It
+  should move only when the batch is saved, as AI search and roadmaps do.
+- Where a screen shows the quota title and message on one line it repeats itself ("Not enough left
+  today. Not enough of today's YouTube limit left. …"). Shorten it so it reads once.
 **Acceptance:** works on Aladin's phone and tablet; release APK installs on a second phone.
