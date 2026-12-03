@@ -53,6 +53,13 @@
     <string name="action_restore">Restore</string>
     <string name="action_restore_persona">Restore %1$s</string>
     <string name="archived_empty_title">No archived personas</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_delete_persona">Delete %1$s</string>
+    <string name="delete_persona_title">Delete %1$s for good?</string>
+    <string name="delete_persona_message">Its channels, Watch later, History, picks, roadmaps, searches and feedback are removed from this phone. This can\'t be undone.</string>
+    <string name="action_delete_for_good">Delete for good</string>
+    <string name="deleting">Deleting…</string>
+    <string name="persona_deleted">%1$s deleted</string>
     <string name="archived_empty_message">Personas you archive appear here, with everything they had.</string>
     <!-- Time, counts and tags (shared) -->
     <string name="elapsed_just_now">just now</string>

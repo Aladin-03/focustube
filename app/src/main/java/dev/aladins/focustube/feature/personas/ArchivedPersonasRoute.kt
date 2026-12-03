@@ -14,5 +14,17 @@ fun ArchivedPersonasRoute(
     viewModel: ArchivedPersonasViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ArchivedPersonasScreen(state = state, onBack = onBack, onRestore = viewModel::onRestore, modifier = modifier)
+    ArchivedPersonasScreen(
+        state = state,
+        actions = ArchivedPersonasActions(
+            onBack = onBack,
+            onRestore = viewModel::onRestore,
+            onDelete = viewModel::onDelete,
+            onDeleteCancel = viewModel::onDeleteCancel,
+            onDeleteConfirm = viewModel::onDeleteConfirm,
+            onDeletedShown = viewModel::onDeletedShown,
+            onErrorShown = viewModel::onErrorShown
+        ),
+        modifier = modifier
+    )
 }

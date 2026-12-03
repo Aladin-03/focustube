@@ -1,6 +1,8 @@
 package dev.aladins.focustube.feature.personas
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import dev.aladins.focustube.domain.usecase.DeletePersonaUseCase
 import dev.aladins.focustube.domain.usecase.RestorePersonaUseCase
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
@@ -50,7 +52,13 @@ class PersonasViewModelsTest {
 
     @Test
     fun archivedListsAndRestores() = runTest {
-        val vm = ArchivedPersonasViewModel(repo, RestorePersonaUseCase(repo))
+        val vm = ArchivedPersonasViewModel(
+            SavedStateHandle(),
+            repo,
+            RestorePersonaUseCase(repo),
+            DeletePersonaUseCase(repo, emptySet()),
+            backgroundScope
+        )
         vm.uiState.test {
             assertEquals(listOf("Old"), expectMostRecentItem().personas.map { it.name })
             vm.onRestore(4)
