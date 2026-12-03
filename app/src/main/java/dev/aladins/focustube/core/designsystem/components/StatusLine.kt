@@ -29,8 +29,8 @@ fun StatusLine(
             text = text.uppercase(),
             style = FocusTubeTheme.typography.mono,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-            maxLines = 1
+            // Wraps rather than cutting off when the text is large.
+            modifier = Modifier.weight(1f)
         )
         if (onRefresh != null) {
             IconButton(onClick = onRefresh, enabled = refreshEnabled) {

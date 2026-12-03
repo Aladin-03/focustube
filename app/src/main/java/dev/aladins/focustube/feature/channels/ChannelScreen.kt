@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -183,8 +184,10 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                                     modifier = Modifier.padding(vertical = spacing.sm)
                                 )
                             }
-                            Row(
+                            // With large text a chip that doesn't fit moves to the next line.
+                            FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(spacing.sm),
                                 modifier = Modifier.padding(vertical = spacing.sm)
                             ) {
                                 FtFilterChip(stringResource(R.string.sort_newest), state.sort == UploadSort.Newest, {
