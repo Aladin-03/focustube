@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -136,7 +137,14 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
                     }
                 }
             )
-            val roadmap = state.roadmap ?: return@Column
+            val roadmap = state.roadmap ?: run {
+                if (state.isLoading) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                return@Column
+            }
             LazyColumn(
                 contentPadding = PaddingValues(vertical = spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),

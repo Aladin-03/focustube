@@ -21,7 +21,7 @@ import dev.aladins.focustube.domain.model.RoadmapStage
 import dev.aladins.focustube.domain.model.StageName
 
 /**
- * A stage's header (screen 21): the Done check (outlined circle / filled pine check, 44 dp), the
+ * A stage's header (screen 21): the Done check (outlined circle / filled pine check, 48 dp touch area), the
  * stage name, "what you'll learn" below it, and the chevron. A done stage's title is muted.
  */
 @Composable

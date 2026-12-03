@@ -17,7 +17,7 @@ import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 
 /**
- * An icon-only thumb (up or down) on picks and in the player, 44 dp: outlined in muted when not
+ * An icon-only thumb (up or down) on picks and in the player, 44 dp drawn (48 dp touch area): outlined in muted when not
  * given, filled pine when given (accessibility state "Selected"). [label] is what TalkBack reads
  * ("Helpful", "Not for my goal").
  */

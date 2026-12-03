@@ -30,8 +30,8 @@ import kotlin.time.Instant
 /**
  * A video in a list (search results, the Channels feed, a channel's uploads): meta line, "Short"
  * and "Completed" tags, a thin progress bar if started, and the Watch later bookmark. With
- * [onToggleComplete] the Mark complete check sits under the bookmark (both 44 dp, so the row keeps
- * its height). A scored video shows its [level] with a LevelMeter. Roadmap rows add the "Watched"
+ * [onToggleComplete] the Mark complete check sits under the bookmark (both drawn at 44 dp with a
+ * 48 dp touch area, so the row keeps its height). A scored video shows its [level] with a LevelMeter. Roadmap rows add the "Watched"
  * and "New voice" tags, a [below] slot (the reason box) and ⋯ ([onMore]) beside it; AI search rows
  * add "Your channel" ([isYourChannel]) and "New voice".
  */
