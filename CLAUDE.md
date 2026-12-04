@@ -51,9 +51,10 @@ Never skip or disable a test to make it pass. If a check cannot pass, say so in 
 
 - **No key ships in the app (Milestone 9).** Each user pastes their own YouTube and OpenAI keys in
   the app; they are stored encrypted on the phone. A release build never contains a key.
-- `local.properties` (git-ignored) holds Aladin's dev keys for development and tests only
-  (`YOUTUBE_API_KEY=...`, and the OpenAI key used by tests). Use them from there; never print them,
-  never copy them anywhere else.
+- `local.properties` (git-ignored) holds Aladin's dev keys (`YOUTUBE_API_KEY=...` and an OpenAI
+  key). Automated tests never use them: they use fake keys and fake APIs. The debug build may use
+  the YouTube one as its dev fallback; for walks on staging, paste them in through adb without
+  printing them. Never print them or copy them anywhere else.
 - Signing keystores (`*.jks`, `*.keystore`, `keystore.properties`) are git-ignored and never committed.
 - Before every commit, check the staged diff for anything that looks like a key
   (`AIza`, `sk-`, `password`, `storePassword`). If a key ever reaches a commit, stop and tell

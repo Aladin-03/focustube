@@ -238,14 +238,20 @@ time: AI for a persona with a goal and a saved key, otherwise Classic).
   needs both. Library and the player work without either.
 - **First open:** a welcome screen explains the two keys before persona creation: what each is
   for, a paste field for each with "How to get it", and a test call on save. It has a close
-  button: users can go in with no keys, look around and create personas. It shows once.
+  button: users can go in with no keys, look around and create personas. It shows once, and only
+  before the first persona exists (an updated or restored install never sees it).
+- **Saving a key** stores it, then tests it. A key that fails stays saved with the error shown
+  ("YouTube didn't accept this key…"); offline shows "Not tested yet".
 - **"How to get it" guides** (one per key): short numbered steps with pictures (screenshots with
   no real key or account visible), a button that opens the right web page, and a note on cost.
   The YouTube guide suggests restricting the key to the YouTube Data API v3.
 - **Missing key on a tab:** the tab shows "You haven't added your YouTube key" (or OpenAI key,
   or both) with a short line on what it unlocks and two buttons: **How to get it** (opens the
-  guide) and **Add key** (opens Settings at that key). Saved content of that persona is not lost;
-  it shows again once the key is added.
+  guide) and **Add key** (opens Settings at that key, its sheet open). The screen replaces the
+  tab's content (on Channels: both Feed and the Channels list, and + is hidden). Saved content is
+  not lost; it shows again once the key is added.
+- **Key rejected later** (a key deleted or blocked in Google Cloud or OpenAI): the tab says "YouTube
+  didn't accept your key. Check it in Settings." with Open Settings; Settings shows it as failed.
 - Keys are sent only to Google (YouTube key) and OpenAI (OpenAI key), never anywhere else, never
   logged, never in backups or git.
 

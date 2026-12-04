@@ -137,8 +137,9 @@ its period is due, so use `DebugWorkReceiver` to run the check now.
 
 ### Navigation and the current persona
 
-- On first open (flag `keys_intro_seen` in `AppPreferences` not set) the NavHost starts on
-  `Route.KeysWelcome` (22); closing it sets the flag. Then it starts on `Route.Welcome` when there is no active persona, otherwise on the current
+- On first open (no persona exists and `keys_intro_seen` not set) the NavHost starts on
+  `Route.KeysWelcome` (22); closing it sets the flag. An install that already has personas never
+  sees 22 (the flag is set). Then it starts on `Route.Welcome` when there is no active persona, otherwise on the current
   persona's start tab (`Persona.startTab()`: Picks with a goal, Channels without).
 - The current persona's start tab is the root of the back stack. Back from another tab returns
   there, then leaves the app.
@@ -607,9 +608,19 @@ Version: `versionName` in `defaultConfig`; `versionCode` = major x 10000 + minor
 `SettingsStore` (Tink, `secure_settings`), the same way, through one shared code path (no second
 copy for the YouTube key). `YouTubeKeyInterceptor` reads the YouTube key from `SettingsStore`; no
 key -> `AppError.NoYouTubeKey` before any request is sent (nothing counted by `QuotaTracker`).
-Testing a YouTube key is one 1-unit call (counted). The release build has **no** key in
-`BuildConfig`. Debug and staging may use `local.properties` `YOUTUBE_API_KEY` only as a dev
-fallback when no key is saved (exact rule in the M9 plan); it never reaches a release build.
+Testing a YouTube key is one 1-unit `videos.list` call (counted). Saving stores the key, then
+tests it; a rejected key stays saved with the error shown. `KeyStatus` (in memory) holds the last
+check per key and is updated by Settings, screen 22 and rejections during normal use
+(`YouTubeKeyRejected`, `OpenAiKeyRejected`: the tab says so with Open Settings; nothing retries).
+Without a YouTube key, `DailyUploadsWorker` and feed sync skip quietly.
+- **release and staging:** no key field in `BuildConfig`; `local.properties` is not read for a key.
+  `verifyReleaseHasNoKey` (after `assembleRelease`) scans the APK for `AIza`, `sk-` and the
+  `local.properties` values and fails if it finds any.
+- **debug only:** `BuildConfig.DEV_YOUTUBE_KEY` from `local.properties`, provided through
+  `src/debug/.../DevYouTubeKeyModule` (main code can't see it). Effective key = saved key, else
+  the dev key, unless `dev_key_off` is set. Removing the YouTube key in Settings sets `dev_key_off`,
+  so the no-key states show in debug; `DebugKeysReceiver` (`--es devkey on`) turns it back on.
+  Settings shows "Developer key (debug build)" while it's in use.
 - CI (GitHub Actions): no YouTube key. The repo is public, so CI builds with no key and the
   uploaded debug APK carries none.
   CI also runs gitleaks over the full history.
