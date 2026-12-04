@@ -36,7 +36,7 @@ class OpenAiDataSource @Inject constructor(
 ) {
     /** Checks the saved key with a free call. */
     suspend fun testKey(): AppResult<Unit> = withKey { auth ->
-        api.models(auth)
+        api.models(auth).close()
         AppResult.Success(Unit)
     }
 

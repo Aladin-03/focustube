@@ -5,8 +5,7 @@ import dev.aladins.focustube.data.remote.openai.dto.ChatChoice
 import dev.aladins.focustube.data.remote.openai.dto.ChatMessage
 import dev.aladins.focustube.data.remote.openai.dto.ChatRequest
 import dev.aladins.focustube.data.remote.openai.dto.ChatResponse
-import dev.aladins.focustube.data.remote.openai.dto.ModelInfo
-import dev.aladins.focustube.data.remote.openai.dto.ModelList
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.HttpException
 import retrofit2.Response
@@ -30,10 +29,10 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
         return ChatResponse(listOf(ChatChoice(ChatMessage("assistant", answer(request)))))
     }
 
-    override suspend fun models(authorization: String): ModelList {
+    override suspend fun models(authorization: String): ResponseBody {
         check(authorization)
         modelCalls++
-        return ModelList(listOf(ModelInfo("gpt-4.1-mini")))
+        return """{"object":"list","data":[{"id":"gpt-4.1-mini","object":"model"}]}""".toResponseBody()
     }
 
     /** Scoring calls so far (one per batch of up to 50 videos, plus retries). */
