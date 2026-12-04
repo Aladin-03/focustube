@@ -44,9 +44,9 @@ import dev.aladins.focustube.core.designsystem.components.FtTextButton
 import dev.aladins.focustube.core.designsystem.components.FtTopBar
 import dev.aladins.focustube.core.designsystem.components.InfoBox
 import dev.aladins.focustube.core.designsystem.components.LimitBanner
+import dev.aladins.focustube.core.designsystem.components.META_SEPARATOR
 import dev.aladins.focustube.core.designsystem.components.SecondaryButton
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
-import dev.aladins.focustube.core.ui.META_SEPARATOR
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.Video

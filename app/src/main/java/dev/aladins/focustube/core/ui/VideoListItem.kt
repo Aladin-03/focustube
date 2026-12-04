@@ -57,7 +57,8 @@ fun VideoListItem(
     Column(modifier) {
         VideoRow(
             title = video.title,
-            meta = videoMetaText(video, now),
+            channel = video.channelTitle,
+            meta = videoMetaDetails(video, now),
             thumbnailUrl = video.thumbnailUrl,
             durationSeconds = video.durationSeconds,
             onClick = onOpen,

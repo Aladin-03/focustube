@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -49,7 +50,8 @@ fun FtNavRailItem(selected: Boolean, onClick: () -> Unit, icon: Painter, label: 
         selected = selected,
         onClick = onClick,
         icon = { FtNavIcon(icon) },
-        label = { FtNavLabel(label, selected) },
+        // A little room at the sides, so a label shrunk to fit never touches the screen edge.
+        label = { FtNavLabel(label, selected, Modifier.padding(horizontal = FocusTubeTheme.spacing.xs)) },
         colors = ftNavigationRailItemColors(),
         modifier = modifier
     )

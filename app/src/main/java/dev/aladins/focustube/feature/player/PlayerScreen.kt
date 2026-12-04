@@ -62,6 +62,7 @@ import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.FtButtonSize
 import dev.aladins.focustube.core.designsystem.components.FtTextButton
+import dev.aladins.focustube.core.designsystem.components.MetaText
 import dev.aladins.focustube.core.designsystem.components.PersonaAvatar
 import dev.aladins.focustube.core.designsystem.components.PrimaryButton
 import dev.aladins.focustube.core.designsystem.components.SecondaryButton
@@ -70,7 +71,7 @@ import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.WatchLaterPill
 import dev.aladins.focustube.core.ui.errorText
-import dev.aladins.focustube.core.ui.videoMetaText
+import dev.aladins.focustube.core.ui.videoMetaDetails
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.feature.player.components.CompleteAction
@@ -261,10 +262,10 @@ private fun VideoInfo(video: Video, state: PlayerUiState, actions: PlayerActions
         )
         Spacer(Modifier.height(FocusTubeTheme.spacing.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = videoMetaText(video, remember(video.id) { Clock.System.now() }),
-                style = FocusTubeTheme.typography.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            MetaText(
+                channel = video.channelTitle,
+                details = videoMetaDetails(video, remember(video.id) { Clock.System.now() }),
+                maxLines = Int.MAX_VALUE,
                 modifier = Modifier.weight(1f)
             )
             if (!state.isShort) {

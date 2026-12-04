@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.common.format.compactCount
 import dev.aladins.focustube.core.common.time.Elapsed
+import dev.aladins.focustube.core.designsystem.components.META_SEPARATOR
 import dev.aladins.focustube.domain.model.Video
 import kotlin.time.Instant
 
@@ -30,13 +31,12 @@ fun elapsedText(then: Instant, now: Instant): String {
 fun viewsText(count: Long): String =
     pluralStringResource(R.plurals.video_views, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), compactCount(count))
 
-/** Meta line under a video title: "Channel · 84K views · 3 days ago" (views left out if hidden). */
+/**
+ * The meta line under a video title, without the channel: "84K views · 3 days ago" (views left out
+ * if hidden). [dev.aladins.focustube.core.designsystem.components.MetaText] puts the channel first.
+ */
 @Composable
-fun videoMetaText(video: Video, now: Instant): String = listOfNotNull(
-    video.channelTitle.takeIf { it.isNotBlank() },
+fun videoMetaDetails(video: Video, now: Instant): String = listOfNotNull(
     video.viewCount?.let { viewsText(it) },
     elapsedText(video.publishedAt, now)
 ).joinToString(META_SEPARATOR)
-
-/** Separator between parts of meta and status lines. */
-const val META_SEPARATOR = " · "

@@ -21,13 +21,14 @@ import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 
 /**
- * One pick (screen 05): large 16:9 thumbnail, title with [tags] ("New voice", "Short"), [meta]
+ * One pick (screen 05): large 16:9 thumbnail, title with [tags] ("New voice", "Short"), meta ([channel] · [meta])
  * ("Marty Music · 40K views · 3 days ago"), the [reason] box, and the [actions] row (thumbs up and
  * down, Later, ⋯). Tapping the thumbnail or title opens the video ([onClick]).
  */
 @Composable
 fun PickCard(
     title: String,
+    channel: String?,
     meta: String,
     thumbnailUrl: String?,
     durationSeconds: Long,
@@ -59,11 +60,7 @@ fun PickCard(
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) { tags() }
             }
-            Text(
-                text = meta,
-                style = FocusTubeTheme.typography.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            MetaText(channel = channel, details = meta, maxLines = Int.MAX_VALUE)
         }
         reason()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, content = actions)
@@ -76,7 +73,8 @@ private fun PickCardPreview() {
     FocusTubeTheme {
         PickCard(
             title = "Travis picking in 10 minutes",
-            meta = "Fingerstyle Fred · 84K views · 3 days ago",
+            channel = "Fingerstyle Fred",
+            meta = "84K views · 3 days ago",
             thumbnailUrl = null,
             durationSeconds = 664,
             onClick = {},

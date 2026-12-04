@@ -49,13 +49,14 @@ internal fun FtNavIcon(icon: Painter) {
 }
 
 @Composable
-internal fun FtNavLabel(label: String, selected: Boolean) {
+internal fun FtNavLabel(label: String, selected: Boolean, modifier: Modifier = Modifier) {
     val style = FocusTubeTheme.typography.label
     Text(
         text = label,
         style = style,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
         maxLines = 1,
+        modifier = modifier,
         // With very large text a word like "Channels" doesn't fit a quarter of a phone: shrink it
         // just enough to fit instead of cutting it off.
         autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * MIN_LABEL_SCALE, maxFontSize = style.fontSize)

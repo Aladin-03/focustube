@@ -52,7 +52,7 @@ import dev.aladins.focustube.core.ui.VideoLevelMeter
 import dev.aladins.focustube.core.ui.WatchLaterPill
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
-import dev.aladins.focustube.core.ui.videoMetaText
+import dev.aladins.focustube.core.ui.videoMetaDetails
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.feature.picks.PicksActions
@@ -258,7 +258,8 @@ private fun PickItem(
     val video = pick.video
     PickCard(
         title = video.title,
-        meta = videoMetaText(video, now),
+        channel = video.channelTitle,
+        meta = videoMetaDetails(video, now),
         thumbnailUrl = video.thumbnailUrl,
         durationSeconds = video.durationSeconds,
         onClick = { actions.onOpenVideo(video.id) },

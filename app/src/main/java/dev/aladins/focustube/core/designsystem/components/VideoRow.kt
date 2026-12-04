@@ -23,7 +23,8 @@ import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 
 /**
- * A video in a list: 136x77 dp thumbnail on the left; title, [meta] and [tags] on the right, and
+ * A video in a list: 136x77 dp thumbnail on the left; title, meta ([channel] · [meta], see
+ * [MetaText]) and [tags] on the right, and
  * an optional [trailing] action (e.g. the Watch later bookmark, or the bookmark and Mark complete
  * stacked). Used by search, channels and the library.
  *
@@ -33,6 +34,7 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 @Composable
 fun VideoRow(
     title: String,
+    channel: String?,
     meta: String,
     thumbnailUrl: String?,
     durationSeconds: Long?,
@@ -67,13 +69,7 @@ fun VideoRow(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
-            Text(
-                text = meta,
-                style = FocusTubeTheme.typography.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            MetaText(channel = channel, details = meta)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 modifier = Modifier.padding(top = spacing.xs)
