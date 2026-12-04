@@ -136,7 +136,7 @@ class KeysFlowTest {
         runBlocking { assertEquals("test-youtube-key", store.key(ApiKey.YouTube)) }
 
         // Back on Channels: the tab's own content again, and + is back.
-        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.onNode(hasContentDescription(text(R.string.action_back))).performClick()
         waitForText(R.string.channels_empty_title)
         waitFor(hasContentDescription(text(R.string.add_channel_title)))
     }
