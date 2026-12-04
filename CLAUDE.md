@@ -15,7 +15,7 @@ App id: `dev.aladins.focustube`.
 | `docs/REQUIREMENTS.md` | What the app does. The source of truth for behaviour. |
 | `docs/DESIGN.md` | Colours, type, components, every screen. |
 | `docs/ARCHITECTURE.md` | Folder structure, layers, libraries, data model, API and AI rules. |
-| `docs/MILESTONES.md` | The 8 milestones, their scope and acceptance checks. |
+| `docs/MILESTONES.md` | The milestones, their scope and acceptance checks. |
 
 If something you need is not in these docs, ask. Do not invent product behaviour.
 
@@ -36,7 +36,7 @@ Aladin controls scope and quality. Every milestone, and every larger task, goes 
      its storage, then `./gradlew installDebug installDebugAndroidTest` and
      `adb shell am instrument -w dev.aladins.focustube.test/dev.aladins.focustube.HiltTestRunner`.
      Never `connectedDebugAndroidTest` (it uninstalls when done). Afterwards Settings must still say
-     "Key works". Tests delete any files they create on the phone.
+     "Key works" for both keys. Tests delete any files they create on the phone.
    - Walk the milestone's acceptance checks on the phone. Take screenshots with
      `adb exec-out screencap -p > screenshots/<name>.png` (light and dark theme) and check them.
    - Watch `adb logcat` for crashes and errors while testing. Fix anything you find.
@@ -49,10 +49,11 @@ Never skip or disable a test to make it pass. If a check cannot pass, say so in 
 
 ## Secrets: never in git
 
-- The YouTube API key lives only in `local.properties` as `YOUTUBE_API_KEY=...` and reaches the
-  code through `BuildConfig`. `local.properties` is git-ignored.
-- The OpenAI key is never in code, config or git. Each user types it in Settings; it is stored
-  encrypted on the phone.
+- **No key ships in the app (Milestone 9).** Each user pastes their own YouTube and OpenAI keys in
+  the app; they are stored encrypted on the phone. A release build never contains a key.
+- `local.properties` (git-ignored) holds Aladin's dev keys for development and tests only
+  (`YOUTUBE_API_KEY=...`, and the OpenAI key used by tests). Use them from there; never print them,
+  never copy them anywhere else.
 - Signing keystores (`*.jks`, `*.keystore`, `keystore.properties`) are git-ignored and never committed.
 - Before every commit, check the staged diff for anything that looks like a key
   (`AIza`, `sk-`, `password`, `storePassword`). If a key ever reaches a commit, stop and tell

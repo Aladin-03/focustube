@@ -230,11 +230,15 @@ Planned 3 Dec 2026. Branch `m9-polish-release`, after Milestone 8 is merged.
 - **Performance:** cold start, list scrolling (Baseline Profile if it helps), no work on the main
   thread, image sizes, R8 for the release build with the rules Retrofit, kotlinx.serialization,
   Room, Hilt and Tink need.
-- **Release:** a release keystore created outside the repo and backed up by Aladin, signing config
-  read from a git-ignored `keystore.properties`, version name and code scheme, a signed release
-  APK, the YouTube key restricted in Google Cloud to the app's package and signing certificates
-  (requests send `X-Android-Package` / `X-Android-Cert`), a safe way to move Aladin's phone from the
-  debug build to the release build without losing data, and a GitHub release with the APK.
+- **Bring your own YouTube key and key onboarding** (added 4 Dec 2026, replaces the Google Cloud
+  key restriction and the X-Android headers): no key in the release APK; YouTube key in Settings
+  next to the OpenAI key (encrypted, tested on save); the keys welcome screen on first open (22);
+  "How to get it" guides for both keys (23); the missing-key screen (19) on every tab that needs a
+  key, with How to get it / Add key. `AppSignature` and the header code from stop 1 are removed.
+- **Release:** a release keystore created outside the repo and backed up by Aladin off the Mac,
+  signing config read from a git-ignored `keystore.properties`, version name and code scheme, a
+  signed release APK with no key inside, a safe way to move Aladin's phone from the debug build to
+  the release build without losing data, and a GitHub release with the APK.
 **Acceptance:**
 - The four small fixes work (For you turn unchanged after a failed Refresh; quota line reads once;
   "Learn blues guitar licks. Beginner." builds a roadmap; Compose BOM upgraded, lint clean).
@@ -243,14 +247,18 @@ Planned 3 Dec 2026. Branch `m9-polish-release`, after Milestone 8 is merged.
 - TalkBack can reach and name every control on the main screens; font scale 200% works.
 - The release APK (R8 on) runs every main flow with no crash: For you, roadmap, AI and Classic
   search, channels, player, Library, Settings, persona delete.
-- The YouTube key works from the release and debug builds, and a request without the app's
-  package and certificate is refused.
+- A fresh install of the release build shows the keys welcome screen; closing it leads to persona
+  creation; with no keys, Channels, Search and Picks show the missing-key screen and Library works.
+  How to get it opens the guide; Add key opens Settings at that key. A wrong key is caught on save.
+  With a pasted YouTube key, Channels and Classic search work; with both keys, Picks and AI search work.
+- The release APK contains no YouTube or OpenAI key (searched for `AIza` and `sk-`).
 - Aladin's phone ends up on the release build with all personas, channels, Watch later, History,
-  picks, roadmaps and searches intact (the OpenAI key may need typing again; say so first).
+  picks, roadmaps and searches intact (both keys typed again afterwards; say so first).
 - The release APK installs on a second phone. A GitHub release `v1.0.0` has the APK attached and
   no secret in the repo or the release.
 
 ## Later (not planned yet)
 - **Home page changes:** Aladin will describe them after using the app. They get their own plan.
 - v1.1: Summarize button in the player, Backup export / import.
-- Bring-your-own YouTube key, siblings / parent PIN, landing page.
+- Siblings / parent PIN, landing page.
+- A sync backend, likely Firebase (also crash reports and analytics).

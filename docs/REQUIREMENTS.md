@@ -12,7 +12,7 @@ Aladin's tablet. No Google sign-in. Nothing syncs back to YouTube.
 ## v1 scope
 
 ### Personas
-- First launch asks you to create a persona: a name plus an optional goal
+- First launch shows the keys welcome screen (see "Keys"), then asks you to create a persona: a name plus an optional goal
   (e.g. "Learn fingerstyle guitar. I'm a beginner.").
 - Unlimited personas. Switch by tapping the persona name in the top bar.
 - **Archive** a persona to put it away; it keeps its channels, Watch later and history.
@@ -46,8 +46,8 @@ Aladin's tablet. No Google sign-in. Nothing syncs back to YouTube.
 
 ### Picks tab (personas with a goal)
 Reshaped on 29 Nov 2026. The Picks tab has two views, switched with SegmentedTabs at the top:
-**For you** (default) and **Roadmap**. Both need a goal and an OpenAI key. Without a key both show
-the "Add your OpenAI key" screen (19); a goal-less persona sees the "No picks without a goal"
+**For you** (default) and **Roadmap**. Both need a goal, a YouTube key and an OpenAI key. Without a
+key both show the missing-key screen (19); a goal-less persona sees the "No picks without a goal"
 screen (06) instead of the tabs.
 
 #### For you (Milestone 6)
@@ -169,7 +169,8 @@ time: AI for a persona with a goal and a saved key, otherwise Classic).
     phone for free until Refresh. AI and Classic searches have separate recent lists.
   - Changing the persona's goal marks saved AI results as out of date ("Your goal changed. Refresh
     for new results."); they stay until Refresh.
-  - **No key:** AI mode shows "Add your OpenAI key" with Open Settings and Use Classic search.
+  - **No key:** without a YouTube key the whole Search tab shows the missing-key screen (19). With a
+    YouTube key but no OpenAI key, AI mode shows the missing-key screen for OpenAI, plus Use Classic search.
     Classic search keeps working.
   - Cost: 1 to 2 YouTube searches (about 105 to 210 of the 10,000 daily units) and 1 OpenAI call.
     A search doesn't start when too little of today's limit is left, and a failed search keeps the
@@ -209,30 +210,50 @@ time: AI for a persona with a goal and a saved key, otherwise Classic).
 ### Caching and quota
 - Fetch in bulk and cache picks, search results and channel lists on the phone. Screens show
   the saved copy with "updated X ago" until Refresh.
-- The YouTube key is shared by all users and has a daily limit that cannot be bought.
-  It resets at midnight Pacific time.
+- Each user's own YouTube key has a daily limit (10,000 units) that cannot be bought. Phones that
+  share one key (e.g. Aladin's phone and tablet) share its limit. It resets at midnight Pacific time.
 - When the limit is reached, show a clear banner: "YouTube's daily limit is reached. Your saved
   picks, channels and watch later still work. New results come back after midnight Pacific."
   Refresh and new searches are disabled. Never fail silently.
 - Cached YouTube data older than 30 days is refetched or dropped (YouTube API policy).
 
 ### Settings
-- OpenAI API key: enter, test ("Key works"), stored encrypted on the phone only.
+- **Keys** group: YouTube key and OpenAI key. Each: paste, test on save ("Key works" or the
+  error), remove, and a "How to get it" link to its guide. Both stored encrypted on the phone only.
 - Default regions.
 - YouTube daily limit: how much is used today and when it resets.
 - Archived personas.
 - "Backup and restore" row shown as "Coming later".
 
-### Keys
-- YouTube key: Aladin's own key, built into the APK (restricted in Google Cloud to this app's
-  package name and signing certificate). Bring-your-own YouTube key is a future feature.
-- OpenAI key: every user brings their own. Without one, Picks (For you and Roadmap) and AI search
-  show an "Add your OpenAI key" screen; Classic search, channels and Library still work.
+### Keys (bring your own; decided 4 Dec 2026, Milestone 9)
+- **No key ships in the app.** The public APK has no YouTube or OpenAI key built in. Every user
+  pastes their own keys in the app; Aladin pastes his on his phone and tablet and his family's
+  devices; friends get their own. The YouTube key in `local.properties` is for development and
+  tests only and is never in a release build.
+- **YouTube key (required for most things):** Channels and Search (both modes) need it. It's free
+  from Google Cloud (YouTube Data API v3).
+- **OpenAI key (optional, for AI):** For you, Roadmap, AI search and "Best for your goal" need it.
+  It needs prepaid credit on the user's OpenAI account (cents per day of normal use).
+- **Which tab needs what:** Channels and Search need the YouTube key. Picks needs both. AI search
+  needs both. Library and the player work without either.
+- **First open:** a welcome screen explains the two keys before persona creation: what each is
+  for, a paste field for each with "How to get it", and a test call on save. It has a close
+  button: users can go in with no keys, look around and create personas. It shows once.
+- **"How to get it" guides** (one per key): short numbered steps with pictures (screenshots with
+  no real key or account visible), a button that opens the right web page, and a note on cost.
+  The YouTube guide suggests restricting the key to the YouTube Data API v3.
+- **Missing key on a tab:** the tab shows "You haven't added your YouTube key" (or OpenAI key,
+  or both) with a short line on what it unlocks and two buttons: **How to get it** (opens the
+  guide) and **Add key** (opens Settings at that key). Saved content of that persona is not lost;
+  it shows again once the key is added.
+- Keys are sent only to Google (YouTube key) and OpenAI (OpenAI key), never anywhere else, never
+  logged, never in backups or git.
 
 ## Not in v1 (leave room in the code and UI)
 - Summarize button in the player (transcript + cheap OpenAI model; fallback to description).
 - Backup export / import to a file.
-- Bring-your-own YouTube key. Siblings / parent PIN. Landing page.
+- Siblings / parent PIN. Landing page.
+- A sync backend (likely Firebase, which would also give crash reports and analytics). Later.
 
 ## Never
 - No Google sign-in, no comments, no history sync with YouTube, no Shorts swipe feed,

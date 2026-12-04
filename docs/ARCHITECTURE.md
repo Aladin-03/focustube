@@ -39,7 +39,7 @@ app/src/main/java/dev/aladins/focustube/
 │   │   ├── components/          # FtTopBar, FtBottomBar, PickCard, VideoRow, LevelMeter, Tag, ConfirmDialog...
 │   │   └── icons/               # FocusTubeIcons (one object listing every icon)
 │   ├── common/
-│   │   ├── result/              # AppResult / AppError (QuotaExceeded, NoOpenAiKey, Network...)
+│   │   ├── result/              # AppResult / AppError (QuotaExceeded, NoOpenAiKey, NoYouTubeKey, Network...)
 │   │   ├── time/                # PacificDay helper, "3 h ago" formatter (the clock is kotlin.time.Clock)
 │   │   ├── format/              # Duration, view count ("84K"), subscriber formatters
 │   │   ├── dispatchers/         # Injected coroutine dispatchers
@@ -86,7 +86,7 @@ app/src/main/java/dev/aladins/focustube/
 │                                #   videos, then score new uploads for personas with a goal
 │
 └── feature/                     # One package per area of the app
-    ├── onboarding/              # 01 Welcome
+    ├── onboarding/              # 01 Welcome, 22 Keys welcome, 23 Key guides (M9)
     ├── personas/                # 02 Personas, 03 Edit, 04 Archived
     ├── picks/                   # 05, 06, 07 (For you), 19; roadmap/ sub-package: 20, 21 (6.1)
     ├── channels/                # 08 Channels (Feed / Channels tabs), 09 Add channel, 10 Channel page
@@ -137,15 +137,16 @@ its period is due, so use `DebugWorkReceiver` to run the check now.
 
 ### Navigation and the current persona
 
-- The NavHost starts on `Route.Welcome` when there is no active persona, otherwise on the current
+- On first open (flag `keys_intro_seen` in `AppPreferences` not set) the NavHost starts on
+  `Route.KeysWelcome` (22); closing it sets the flag. Then it starts on `Route.Welcome` when there is no active persona, otherwise on the current
   persona's start tab (`Persona.startTab()`: Picks with a goal, Channels without).
 - The current persona's start tab is the root of the back stack. Back from another tab returns
   there, then leaves the app.
 - Screens never navigate on a persona change. They only change data (create, switch, archive);
   `AppScaffold` sees the current persona's id change and clears the back stack to the new
   persona's start tab.
-- Full-screen routes (Welcome, Personas, CreatePersona, EditPersona(personaId),
-  ArchivedPersonas, Settings) hide the tabs and draw their own top bar.
+- Full-screen routes (KeysWelcome, KeyGuide(key), Welcome, Personas, CreatePersona,
+  EditPersona(personaId), ArchivedPersonas, Settings) hide the tabs and draw their own top bar.
 
 ### Where does it go?
 
@@ -288,8 +289,8 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
 - Every YouTube request goes through `QuotaInterceptor`: it refuses a request that would pass
   today's limit (never sent), otherwise `QuotaTracker` adds the call's cost to today's `quota_log`
   row (Pacific date, `America/Los_Angeles`) once a response arrives. The count is this phone's only;
-  the limit is shared by everyone using the key, so YouTube's 403 is the final word.
-- `YouTubeKeyInterceptor` adds the key only to `www.googleapis.com` requests. Thumbnails use a
+  phones that share one user's key share its limit, so YouTube's 403 is the final word.
+- `YouTubeKeyInterceptor` adds the user's key (from `SettingsStore`) only to `www.googleapis.com` requests. Thumbnails use a
   separate OkHttp client with no key. Errors never include URLs; the debug HTTP log redacts `key`.
 - Classic search: `search.list` (`part=id`, `type=video`, `videoEmbeddable=true`,
   `safeSearch=moderate`, `maxResults=50`, one `regionCode`) then one `videos.list` for details:
@@ -356,7 +357,8 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
 ## OpenAI
 
 - Called from `OpenAiDataSource` only, with the key from `SettingsStore`. No key ->
-  `AppError.NoOpenAiKey` (the Channels feed shows its no-key note; picks show screen 19).
+  `AppError.NoOpenAiKey` (the Channels feed shows its no-key note; picks show screen 19, which
+  since M9 is the shared missing-key screen for both keys).
 - The key: typed in Settings > OpenAI key, encrypted with Tink (AES-256-GCM, keyset wrapped by an
   Android Keystore master key) and saved in its own DataStore (`secure_settings`). It is sent only
   in the `Authorization` header to `api.openai.com`. "Test key" calls `GET /v1/models` (no tokens).
@@ -599,25 +601,27 @@ Build types (Milestone 9):
 | staging | `dev.aladins.focustube.staging` | debug key | Release settings (R8, not debuggable, profileable): R8 checks and performance numbers |
 | release | `dev.aladins.focustube` | release keystore | The real app on Aladin's and others' phones |
 Version: `versionName` in `defaultConfig`; `versionCode` = major x 10000 + minor x 100 + patch
-(1.0.0 = 10000). `AppSignature` (beside `YouTubeKeyInterceptor` in `data/remote/youtube/`) reads
-the running app's package name and certificate SHA-1 once for the key headers.
+(1.0.0 = 10000).
 
-- `local.properties`: `YOUTUBE_API_KEY=...` -> `buildConfigField` in `app/build.gradle.kts`.
-  If it is missing, debug builds print a clear warning and use an empty key (the app then shows
-  a "YouTube key missing" error); release builds fail with a clear message.
-- CI (GitHub Actions): no YouTube key. The repo is public, so CI builds with the empty-key
-  fallback, and the uploaded debug APK carries no key. CI also runs gitleaks over the full history.
+**Keys are the user's own (Milestone 9).** Both keys are typed in the app and stored encrypted in
+`SettingsStore` (Tink, `secure_settings`), the same way, through one shared code path (no second
+copy for the YouTube key). `YouTubeKeyInterceptor` reads the YouTube key from `SettingsStore`; no
+key -> `AppError.NoYouTubeKey` before any request is sent (nothing counted by `QuotaTracker`).
+Testing a YouTube key is one 1-unit call (counted). The release build has **no** key in
+`BuildConfig`. Debug and staging may use `local.properties` `YOUTUBE_API_KEY` only as a dev
+fallback when no key is saved (exact rule in the M9 plan); it never reaches a release build.
+- CI (GitHub Actions): no YouTube key. The repo is public, so CI builds with no key and the
+  uploaded debug APK carries none.
+  CI also runs gitleaks over the full history.
 - `.githooks/pre-commit` blocks commits whose staged diff looks like a key or adds a secret file,
   and runs gitleaks when installed. Enable per clone: `git config core.hooksPath .githooks`.
 - Release signing (Milestone 9): the release keystore lives outside the repo and is backed up by
   Aladin; `app/build.gradle.kts` reads its path and passwords from the git-ignored
   `keystore.properties`. Without that file a release build fails with a clear message. Losing the
   keystore means updates can no longer install over the app.
-- The built-in YouTube key is restricted in Google Cloud to Android apps (`dev.aladins.focustube`
-  with the release SHA-1; `dev.aladins.focustube.debug` and `.staging` with the debug SHA-1) and to
-  the YouTube Data API v3. This only stops casual misuse: the headers can be copied from the APK.
-  Plain REST calls must then send `X-Android-Package` and `X-Android-Cert`; `YouTubeKeyInterceptor`
-  adds them (the certificate read from the running app, not hard-coded).
+- No Google Cloud app restriction and no `X-Android-Package` / `X-Android-Cert` headers: with
+  no key in the APK there is nothing to protect that way (dropped 4 Dec 2026). The guide asks each
+  user to restrict their own key to the YouTube Data API v3.
 - `.gitignore` must include `local.properties`, `*.jks`, `*.keystore`, `keystore.properties`,
   `/screenshots/`, build outputs.
 - The OpenAI key is never in the build, tests, logs or git. Tests use a fake key string and
