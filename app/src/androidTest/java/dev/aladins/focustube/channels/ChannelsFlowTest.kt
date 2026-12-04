@@ -23,6 +23,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.debug.HiltTestActivity
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.ChannelQuery
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.ChannelRepository
@@ -169,7 +170,7 @@ class ChannelsFlowTest {
         assertEquals(0, openAi.scoringCalls)
 
         // The key is saved (in Settings), then the feed opens again: it sorts once.
-        runBlocking { store.setOpenAiKey("test-openai-key") }
+        runBlocking { store.setKey(ApiKey.OpenAi, "test-openai-key") }
         composeRule.onNodeWithText(text(R.string.tab_library)).performClick()
         composeRule.onNodeWithText(text(R.string.tab_channels)).performClick()
         waitFor(hasText(text(R.string.feed_section_new)))

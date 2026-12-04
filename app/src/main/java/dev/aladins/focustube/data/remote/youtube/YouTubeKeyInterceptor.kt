@@ -4,38 +4,25 @@ import java.io.IOException
 import okhttp3.Interceptor
 import okhttp3.Response
 
-/** Thrown before any request when the build has no YouTube key. */
-class MissingYouTubeKeyException : IOException("YouTube key missing")
+/** Thrown before any request is sent when no YouTube key is saved (so nothing is counted). */
+class NoYouTubeKeyException : IOException("No YouTube key")
 
 /**
- * Adds the YouTube key as the `key` query parameter, only for YouTube API requests, plus the
- * `X-Android-Package` and `X-Android-Cert` headers Google checks when the key is restricted to
- * Android apps (plain REST calls don't send them by themselves). [signature] is read on the first
- * request, off the main thread. Never logs the key; the debug-only HTTP logger redacts it.
+ * Adds the user's YouTube key as the `key` query parameter, only for YouTube API requests. [key]
+ * is read for each request on OkHttp's thread (never the main thread). Runs before the quota
+ * interceptor, so a missing key throws before anything is counted. Never logs the key; the
+ * debug-only HTTP logger redacts it.
  */
-class YouTubeKeyInterceptor(
-    private val apiKey: String,
-    private val host: String = YouTubeApi.HOST,
-    signature: () -> AppSignature? = { null }
-) : Interceptor {
-    private val signature by lazy(signature)
-
+class YouTubeKeyInterceptor(private val host: String = YouTubeApi.HOST, private val key: () -> String?) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.url.host != host) return chain.proceed(request)
-        if (apiKey.isBlank()) throw MissingYouTubeKeyException()
+        val apiKey = key()?.takeIf { it.isNotBlank() } ?: throw NoYouTubeKeyException()
         val url = request.url.newBuilder().setQueryParameter(KEY_PARAM, apiKey).build()
-        val builder = request.newBuilder().url(url)
-        signature?.let { app ->
-            builder.header(PACKAGE_HEADER, app.packageName)
-            app.certSha1?.let { builder.header(CERT_HEADER, it) }
-        }
-        return chain.proceed(builder.build())
+        return chain.proceed(request.newBuilder().url(url).build())
     }
 
     companion object {
         const val KEY_PARAM = "key"
-        const val PACKAGE_HEADER = "X-Android-Package"
-        const val CERT_HEADER = "X-Android-Cert"
     }
 }

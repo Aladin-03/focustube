@@ -5,17 +5,17 @@ sealed interface AppError {
     /** Offline, timeout or the connection dropped. */
     data object Network : AppError
 
-    /** YouTube's shared daily limit is used up (or would be by this request). */
+    /** The daily limit of this user's YouTube key is used up (or would be by this request). */
     data object QuotaExceeded : AppError
 
     /** Too little of today's YouTube limit is left to start a big job (a For you Refresh needs about 410 units). */
     data object NotEnoughQuota : AppError
 
-    /** The build has no YouTube key (local.properties). */
-    data object MissingYouTubeKey : AppError
+    /** No YouTube key saved in Settings. Raised before any request is sent, so nothing is counted. */
+    data object NoYouTubeKey : AppError
 
-    /** YouTube refused the key (invalid, API not enabled, or a restriction mismatch). */
-    data object KeyRejected : AppError
+    /** YouTube refused the key (invalid, deleted, API not enabled, or a restriction mismatch). */
+    data object YouTubeKeyRejected : AppError
 
     /** No OpenAI key saved in Settings (goal sorting needs one). */
     data object NoOpenAiKey : AppError

@@ -7,7 +7,10 @@ import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.remote.openai.dto.ChatMessage
 import dev.aladins.focustube.data.remote.openai.dto.ChatRequest
 import dev.aladins.focustube.data.remote.openai.dto.ResponseFormat
+import dev.aladins.focustube.data.settings.KeyStatus
 import dev.aladins.focustube.data.settings.SettingsStore
+import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.KeyCheck
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,7 +31,8 @@ import retrofit2.HttpException
 class OpenAiDataSource @Inject constructor(
     private val api: OpenAiApi,
     private val store: SettingsStore,
-    private val json: Json
+    private val json: Json,
+    private val keyStatus: KeyStatus
 ) {
     /** Checks the saved key with a free call. */
     suspend fun testKey(): AppResult<Unit> = withKey { auth ->
@@ -78,13 +82,16 @@ class OpenAiDataSource @Inject constructor(
     }
 
     private suspend fun <T> withKey(block: suspend (authorization: String) -> AppResult<T>): AppResult<T> {
-        val key = store.openAiKey()?.takeIf { it.isNotBlank() } ?: return AppResult.Failure(AppError.NoOpenAiKey)
+        val key = store.key(ApiKey.OpenAi)?.takeIf { it.isNotBlank() } ?: return AppResult.Failure(AppError.NoOpenAiKey)
         return try {
             block("Bearer $key")
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpException) {
-            AppResult.Failure(errorFor(e.code()))
+            val error = errorFor(e.code())
+            // Settings shows the key as failed as soon as any call finds out.
+            if (error == AppError.OpenAiKeyRejected) keyStatus.set(ApiKey.OpenAi, KeyCheck.Failed(error))
+            AppResult.Failure(error)
         } catch (_: IOException) {
             AppResult.Failure(AppError.Network)
         } catch (_: SerializationException) {

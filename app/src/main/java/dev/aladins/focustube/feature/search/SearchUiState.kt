@@ -2,6 +2,7 @@ package dev.aladins.focustube.feature.search
 
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RecentSearch
@@ -19,8 +20,11 @@ data class SearchUiState(
     val persona: Persona? = null,
     /** AI or Classic (the toggle), remembered per persona. */
     val mode: SearchMode = SearchMode.Classic,
-    /** A saved OpenAI key: without one AI mode shows "Add your OpenAI key". */
-    val hasKey: Boolean = true,
+    /**
+     * Keys this mode needs that aren't there (Classic: YouTube; AI: both). Without YouTube the
+     * missing-key screen (19) replaces the tab; without only OpenAI it replaces AI results.
+     */
+    val missingKeys: List<ApiKey> = emptyList(),
     /** The persona's regions (the chip and the region sheet). */
     val regions: List<Region> = emptyList(),
     val defaultRegions: List<Region> = Region.Defaults,
@@ -52,6 +56,11 @@ data class SearchUiState(
 ) {
     val isAi: Boolean get() = mode == SearchMode.Ai
 
+    val hasKeys: Boolean get() = missingKeys.isEmpty()
+
+    /** No YouTube key: neither mode can search, so screen 19 covers the whole tab. */
+    val needsYouTubeKey: Boolean get() = ApiKey.YouTube in missingKeys
+
     /** "Not for my goal" is offered only in personas with a goal. */
     val hasGoal: Boolean get() = !persona?.goal.isNullOrBlank()
 
@@ -61,7 +70,7 @@ data class SearchUiState(
     /** YouTube's daily limit is reached: show the banner, disable Refresh and More results. */
     val isLimitReached: Boolean get() = quota?.isExhausted == true || error == AppError.QuotaExceeded
 
-    val canRefresh: Boolean get() = saved != null && !isLoading && !isLimitReached && (!isAi || hasKey)
+    val canRefresh: Boolean get() = saved != null && !isLoading && !isLimitReached && hasKeys
 
     val canLoadMore: Boolean get() = !isAi && saved?.hasMore == true && !isLoadingMore && !isLimitReached
 }

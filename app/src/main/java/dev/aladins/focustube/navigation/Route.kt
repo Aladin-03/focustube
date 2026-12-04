@@ -1,5 +1,6 @@
 package dev.aladins.focustube.navigation
 
+import dev.aladins.focustube.domain.model.ApiKey
 import kotlinx.serialization.Serializable
 
 /**
@@ -24,9 +25,20 @@ sealed interface Route {
     @Serializable
     data object Library : Route
 
-    /** Full-screen Settings, opened from the gear in the top bar. */
+    /**
+     * Full-screen Settings, opened from the gear in the top bar. [openKey]: that key's sheet opens
+     * straight away (Add key on the missing-key screen, Paste your key in a guide).
+     */
     @Serializable
-    data object Settings : Route
+    data class Settings(val openKey: ApiKey? = null) : Route
+
+    /** 22: first open only, before 01: the two keys explained, with a paste field for each. */
+    @Serializable
+    data object KeysWelcome : Route
+
+    /** 23: how to get [key], step by step. */
+    @Serializable
+    data class KeyGuide(val key: ApiKey) : Route
 
     /** 01: first launch, create the first persona. */
     @Serializable

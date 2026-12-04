@@ -13,6 +13,7 @@ import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aladins.focustube.di.SecurePreferences
+import dev.aladins.focustube.domain.model.ApiKey
 import java.security.GeneralSecurityException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,7 +27,7 @@ import kotlinx.coroutines.withContext
  * [SettingsStore] encrypted with Tink (AES-256-GCM). Tink's keyset is itself encrypted by a master
  * key in the Android Keystore, so the key can't be read off the phone's storage. Only the
  * ciphertext is written to the separate `secure_settings` DataStore. If decryption ever fails
- * (e.g. the Keystore key was reset), the key counts as not set and the user types it again.
+ * (e.g. the Keystore key was reset), the key counts as not set and the user pastes it again.
  */
 @Singleton
 class TinkSettingsStore @Inject constructor(
@@ -44,12 +45,12 @@ class TinkSettingsStore @Inject constructor(
             .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
     }
 
-    override val hasOpenAiKey: Flow<Boolean> = dataStore.data.map { it[OPENAI_KEY] != null }
+    override fun hasKey(key: ApiKey): Flow<Boolean> = dataStore.data.map { it[key.preference] != null }
 
-    override suspend fun openAiKey(): String? = withContext(Dispatchers.IO) {
-        val stored = dataStore.data.first()[OPENAI_KEY] ?: return@withContext null
+    override suspend fun key(key: ApiKey): String? = withContext(Dispatchers.IO) {
+        val stored = dataStore.data.first()[key.preference] ?: return@withContext null
         try {
-            String(aead.decrypt(Base64.decode(stored, Base64.NO_WRAP), ASSOCIATED_DATA), Charsets.UTF_8)
+            String(aead.decrypt(Base64.decode(stored, Base64.NO_WRAP), key.associatedData), Charsets.UTF_8)
         } catch (_: GeneralSecurityException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -57,24 +58,33 @@ class TinkSettingsStore @Inject constructor(
         }
     }
 
-    override suspend fun setOpenAiKey(key: String) = withContext(Dispatchers.IO) {
+    override suspend fun setKey(key: ApiKey, value: String) = withContext(Dispatchers.IO) {
         val encrypted = Base64.encodeToString(
-            aead.encrypt(key.toByteArray(Charsets.UTF_8), ASSOCIATED_DATA),
+            aead.encrypt(value.toByteArray(Charsets.UTF_8), key.associatedData),
             Base64.NO_WRAP
         )
-        dataStore.edit { it[OPENAI_KEY] = encrypted }
+        dataStore.edit { it[key.preference] = encrypted }
         Unit
     }
 
-    override suspend fun clearOpenAiKey() {
-        dataStore.edit { it.remove(OPENAI_KEY) }
+    override suspend fun clearKey(key: ApiKey) {
+        dataStore.edit { it.remove(key.preference) }
     }
 
     private companion object {
-        val OPENAI_KEY = stringPreferencesKey("openai_key")
-        val ASSOCIATED_DATA = "focustube.openai_key".toByteArray(Charsets.UTF_8)
         const val KEYSET_NAME = "focustube_keyset"
         const val KEYSET_PREFS = "focustube_keyset_prefs"
         const val MASTER_KEY_URI = "android-keystore://focustube_master_key"
+
+        /** The preference name. `openai_key` is the name M5 used, so keys saved since then still load. */
+        private fun ApiKey.prefName(): String = when (this) {
+            ApiKey.YouTube -> "youtube_key"
+            ApiKey.OpenAi -> "openai_key"
+        }
+
+        val ApiKey.preference get() = stringPreferencesKey(prefName())
+
+        /** Ties each ciphertext to its key: a YouTube ciphertext can't be decrypted as the OpenAI key. */
+        val ApiKey.associatedData get() = "focustube.${prefName()}".toByteArray(Charsets.UTF_8)
     }
 }

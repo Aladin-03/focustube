@@ -4,6 +4,7 @@ import dev.aladins.focustube.data.remote.youtube.dto.ChannelListResponse
 import dev.aladins.focustube.data.remote.youtube.dto.PlaylistItemListResponse
 import dev.aladins.focustube.data.remote.youtube.dto.SearchListResponse
 import dev.aladins.focustube.data.remote.youtube.dto.VideoListResponse
+import okhttp3.ResponseBody
 import retrofit2.http.GET
 import retrofit2.http.Query
 
@@ -33,6 +34,13 @@ interface YouTubeApi {
         /** Makes YouTube report the embed size, which tells vertical (Shorts) from wide. */
         @Query("maxHeight") maxHeight: Int = 1000
     ): VideoListResponse
+
+    /**
+     * The cheapest call there is (1 unit): one video, its id only. Tests a key; the answer isn't
+     * read, only whether YouTube accepted the key.
+     */
+    @GET("videos")
+    suspend fun keyCheck(@Query("id") id: String, @Query("part") part: String = "id"): ResponseBody
 
     /** Channels whose names match [query] (100 units). */
     @GET("search")

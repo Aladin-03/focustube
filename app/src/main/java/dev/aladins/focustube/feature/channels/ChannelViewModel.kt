@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.Relevance
@@ -109,7 +110,7 @@ class ChannelViewModel @Inject constructor(
     )
 
     private val personaState =
-        combine(current, settings.observeHasOpenAiKey(), ::Pair).flatMapLatest { (persona, hasKey) ->
+        combine(current, settings.observeHasKey(ApiKey.OpenAi), ::Pair).flatMapLatest { (persona, hasKey) ->
             val goal = persona.goal?.takeIf { hasKey && it.isNotBlank() }
             combine(
                 channels.observeIsFollowed(persona.id, channelId),

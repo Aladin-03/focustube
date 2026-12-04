@@ -3,6 +3,7 @@ package dev.aladins.focustube.domain.usecase
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.repository.ChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.RelevanceRepository
@@ -69,6 +70,8 @@ class SyncChannelFeedUseCase @Inject constructor(
         locks.getOrPut(personaId) { Mutex() }.withLock {
             val persona = personas.observe(personaId).first() ?: return@withLock AppResult.Success(Unit)
             set(personaId, FeedSyncState())
+            // No YouTube key: skip quietly (nothing sent, nothing counted); the tab shows screen 19.
+            if (!settings.observeHasKey(ApiKey.YouTube).first()) return@withLock AppResult.Success(Unit)
 
             val missing = channels.withoutBackCatalog(personaId)
             if (missing.isNotEmpty()) {
@@ -80,7 +83,7 @@ class SyncChannelFeedUseCase @Inject constructor(
             }
 
             val goal = persona.goal?.takeIf { it.isNotBlank() }
-            val canScore = goal != null && settings.observeHasOpenAiKey().first()
+            val canScore = goal != null && settings.observeHasKey(ApiKey.OpenAi).first()
             if (canScore && !(automatic && personaId in autoScoringPaused) &&
                 relevance.countUnscored(personaId, goal!!) > 0
             ) {

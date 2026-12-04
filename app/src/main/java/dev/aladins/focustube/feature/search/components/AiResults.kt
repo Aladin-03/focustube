@@ -24,6 +24,8 @@ import dev.aladins.focustube.core.designsystem.components.ReasonBox
 import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.PickOptions
 import dev.aladins.focustube.core.ui.PickOptionsSheet
 import dev.aladins.focustube.core.ui.VideoLevelMeter
@@ -95,12 +97,11 @@ fun AiResultsList(state: SearchUiState, actions: SearchActions, now: Instant, mo
             }
         } else if (error != null && error != AppError.QuotaExceeded) {
             item {
-                val text = errorText(error)
-                InfoBox(
-                    text = text.line,
-                    icon = text.icon,
-                    actionLabel = stringResource(R.string.action_try_again),
-                    onAction = actions.onTryAgain,
+                ErrorInfoBox(
+                    error = error,
+                    onAddKey = actions.onAddKey,
+                    retryLabel = stringResource(R.string.action_try_again),
+                    onRetry = actions.onTryAgain,
                     modifier = boxPadding
                 )
             }

@@ -11,6 +11,7 @@ import dev.aladins.focustube.data.remote.youtube.dto.VideoListResponse
 import dev.aladins.focustube.testing.FakeYouTubeApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.ResponseBody
 
 /**
  * UI tests replace the OkHttp stack (where QuotaInterceptor lives) with [FakeYouTubeApi]. This
@@ -37,6 +38,11 @@ class QuotaCheckingYouTubeApi(private val fake: FakeYouTubeApi, private val trac
     ): SearchListResponse {
         spend(YouTubeCosts.SEARCH)
         return fake.search(query, regionCode, pageToken, part, type, videoEmbeddable, safeSearch, maxResults)
+    }
+
+    override suspend fun keyCheck(id: String, part: String): ResponseBody {
+        spend(YouTubeCosts.VIDEOS)
+        return fake.keyCheck(id, part)
     }
 
     override suspend fun videos(ids: String, part: String, maxHeight: Int): VideoListResponse {

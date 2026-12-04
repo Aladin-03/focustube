@@ -3,6 +3,7 @@ package dev.aladins.focustube.domain.usecase
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.HideRule
@@ -88,7 +89,7 @@ class RefreshPicksUseCase @Inject constructor(
     private suspend fun refresh(personaId: Long): AppResult<Unit> {
         val persona = personas.observe(personaId).first() ?: return AppResult.Failure(AppError.NotFound)
         val goal = persona.goal?.takeIf { it.isNotBlank() } ?: return AppResult.Failure(AppError.Unknown)
-        if (!settings.observeHasOpenAiKey().first()) return AppResult.Failure(AppError.NoOpenAiKey)
+        if (!settings.observeHasKey(ApiKey.OpenAi).first()) return AppResult.Failure(AppError.NoOpenAiKey)
         val goalHash = picks.goalHash(goal)
         val summary = feedback.summary(personaId)
 

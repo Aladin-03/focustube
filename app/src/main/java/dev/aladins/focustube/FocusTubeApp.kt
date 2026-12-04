@@ -39,21 +39,10 @@ class FocusTubeApp :
     override fun onCreate() {
         super.onCreate()
         DailyUploadsWorker.schedule(WorkManager.getInstance(this))
-        if (BuildConfig.DEBUG && BuildConfig.YOUTUBE_API_KEY.isBlank()) {
-            // Never log the key itself; only whether it is there.
-            Log.w(
-                TAG,
-                "YOUTUBE_API_KEY is missing from local.properties. YouTube features will show \"YouTube key missing\"."
-            )
-        }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient })) }
         .crossfade(true)
         .build()
-
-    private companion object {
-        const val TAG = "FocusTube"
-    }
 }

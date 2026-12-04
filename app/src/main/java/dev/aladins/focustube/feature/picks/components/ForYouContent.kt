@@ -45,6 +45,8 @@ import dev.aladins.focustube.core.designsystem.components.ThumbButton
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.PickOptions
 import dev.aladins.focustube.core.ui.PickOptionsSheet
 import dev.aladins.focustube.core.ui.RegionSheet
@@ -105,12 +107,11 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
         }
         state.error?.let { error ->
             item(key = "error") {
-                val text = errorText(error)
-                InfoBox(
-                    text = text.line,
-                    icon = text.icon,
-                    actionLabel = stringResource(R.string.action_try_again).takeIf { state.canRefresh },
-                    onAction = actions.onRefresh
+                ErrorInfoBox(
+                    error = error,
+                    onAddKey = actions.onAddKey,
+                    retryLabel = stringResource(R.string.action_try_again).takeIf { state.canRefresh },
+                    onRetry = actions.onRefresh
                 )
             }
         }

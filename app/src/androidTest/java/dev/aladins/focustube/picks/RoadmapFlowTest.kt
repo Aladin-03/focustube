@@ -15,6 +15,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.debug.HiltTestActivity
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.RoadmapRepository
@@ -63,7 +64,7 @@ class RoadmapFlowTest {
         hiltRule.inject()
         val persona =
             runBlocking {
-                store.setOpenAiKey("test-openai-key")
+                store.setKey(ApiKey.OpenAi, "test-openai-key")
                 guitar = personas.create("Guitar", "Learn fingerstyle guitar", listOf(Region("US")))
                 personas.setCurrent(guitar)
                 personas.observe(guitar).first()!!

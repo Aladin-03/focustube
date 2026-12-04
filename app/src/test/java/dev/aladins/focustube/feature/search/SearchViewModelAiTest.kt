@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.SearchMode
 import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
@@ -141,7 +142,27 @@ class SearchViewModelAiTest {
         assertEquals(SearchMode.Classic, vm.uiState.value.mode) // first time: no key -> Classic
         vm.onModeChange(SearchMode.Ai)
         search(vm, "travis picking")
-        assertFalse(vm.uiState.value.hasKey)
+        assertEquals(listOf(ApiKey.OpenAi), vm.uiState.value.missingKeys)
+        assertFalse(vm.uiState.value.needsYouTubeKey) // the toggle stays, with Use Classic search
+        assertEquals(0L, rig.api.unitsSpent)
+        assertEquals(0, rig.openAi.chatRequests.size)
+    }
+
+    @Test
+    fun withoutAYouTubeKeyNeitherModeSearches_andNothingIsSpent() = runTest {
+        val rig = PicksTestRig(folder.root, backgroundScope)
+        rig.settings.youTubeKey.value = null
+        val vm = screen(rig)
+        vm.onModeChange(SearchMode.Classic)
+        search(vm, "travis picking")
+        assertEquals(listOf(ApiKey.YouTube), vm.uiState.value.missingKeys)
+        assertTrue(vm.uiState.value.needsYouTubeKey)
+        vm.onModeChange(SearchMode.Ai)
+        search(vm, "travis picking")
+        assertEquals(listOf(ApiKey.YouTube), vm.uiState.value.missingKeys)
+        rig.settings.openAiKey.value = null
+        search(vm, "travis picking")
+        assertEquals(listOf(ApiKey.YouTube, ApiKey.OpenAi), vm.uiState.value.missingKeys)
         assertEquals(0L, rig.api.unitsSpent)
         assertEquals(0, rig.openAi.chatRequests.size)
     }

@@ -1,21 +1,20 @@
 package dev.aladins.focustube.di
 
-import android.content.Context
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
-import dev.aladins.focustube.BuildConfig
 import dev.aladins.focustube.data.remote.quota.QuotaInterceptor
 import dev.aladins.focustube.data.remote.quota.QuotaTracker
-import dev.aladins.focustube.data.remote.youtube.AppSignature
 import dev.aladins.focustube.data.remote.youtube.YouTubeApi
 import dev.aladins.focustube.data.remote.youtube.YouTubeKeyInterceptor
+import dev.aladins.focustube.data.settings.ApiKeys
+import dev.aladins.focustube.domain.model.ApiKey
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -67,11 +66,11 @@ object NetworkModule {
     @Singleton
     fun provideYouTubeClient(
         @PlainHttpClient plain: OkHttpClient,
-        @ApplicationContext context: Context,
+        keys: ApiKeys,
         tracker: QuotaTracker,
         @DebugInterceptors debugInterceptors: Set<@JvmSuppressWildcards Interceptor>
     ): OkHttpClient = plain.newBuilder()
-        .addInterceptor(YouTubeKeyInterceptor(BuildConfig.YOUTUBE_API_KEY) { AppSignature.of(context) })
+        .addInterceptor(YouTubeKeyInterceptor { runBlocking { keys.value(ApiKey.YouTube) } })
         .addInterceptor(QuotaInterceptor(tracker))
         .apply { debugInterceptors.forEach { addInterceptor(it) } }
         .build()

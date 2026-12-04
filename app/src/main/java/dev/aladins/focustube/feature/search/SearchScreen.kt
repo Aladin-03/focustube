@@ -53,11 +53,15 @@ import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
+import dev.aladins.focustube.core.ui.MissingKeyState
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.core.ui.RegionSheet
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SearchMode
@@ -82,7 +86,8 @@ data class SearchActions(
     val onToggleWatchLater: (String) -> Unit,
     val onModeChange: (SearchMode) -> Unit = {},
     val onTryAgain: () -> Unit = {},
-    val onOpenSettings: () -> Unit = {},
+    val onAddKey: (ApiKey) -> Unit = {},
+    val onHowToGet: (ApiKey) -> Unit = {},
     val onToggleComplete: (Video) -> Unit = {},
     val onThumbDown: (Video) -> Unit = {},
     val onNeverShowChannel: (Video) -> Unit = {},
@@ -114,6 +119,15 @@ fun SearchScreen(state: SearchUiState, query: TextFieldState, actions: SearchAct
     val snackbar = remember { SnackbarHostState() }
     UndoSnackbars(state, actions, snackbar)
 
+    if (state.needsYouTubeKey) {
+        MissingKeyState(
+            state.missingKeys,
+            actions.onAddKey,
+            actions.onHowToGet,
+            modifier.background(MaterialTheme.colorScheme.background)
+        )
+        return
+    }
     Box(modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
             Column(Modifier.padding(horizontal = spacing.screenHorizontal)) {
@@ -189,13 +203,11 @@ fun SearchScreen(state: SearchUiState, query: TextFieldState, actions: SearchAct
                             )
 
                         saved == null && error != null && error != AppError.QuotaExceeded -> {
-                            val text = errorText(error)
-                            EmptyState(
-                                title = text.title,
-                                message = text.message,
-                                icon = text.icon,
-                                actionLabel = stringResource(R.string.action_try_again),
-                                onAction = actions.onSearch
+                            ErrorEmptyState(
+                                error = error,
+                                onAddKey = actions.onAddKey,
+                                retryLabel = stringResource(R.string.action_try_again),
+                                onRetry = actions.onSearch
                             )
                         }
 
@@ -235,10 +247,9 @@ fun SearchScreen(state: SearchUiState, query: TextFieldState, actions: SearchAct
                                 }
                                 if (error != null && error != AppError.QuotaExceeded) {
                                     item {
-                                        val text = errorText(error)
-                                        InfoBox(
-                                            text = text.line,
-                                            icon = text.icon,
+                                        ErrorInfoBox(
+                                            error = error,
+                                            onAddKey = actions.onAddKey,
                                             modifier = Modifier.padding(
                                                 horizontal = spacing.screenHorizontal,
                                                 vertical = spacing.sm
@@ -327,15 +338,12 @@ private fun AiBody(
     val error = state.error
     Box(modifier) {
         when {
-            !state.hasKey ->
-                EmptyState(
-                    title = stringResource(R.string.picks_no_key_title),
-                    message = stringResource(R.string.search_ai_no_key_message),
-                    icon = FocusTubeIcons.Settings,
-                    actionLabel = stringResource(R.string.action_open_settings),
-                    onAction = actions.onOpenSettings,
-                    linkLabel = stringResource(R.string.action_use_classic_search),
-                    onLink = { actions.onModeChange(SearchMode.Classic) }
+            !state.hasKeys ->
+                MissingKeyState(
+                    state.missingKeys,
+                    actions.onAddKey,
+                    actions.onHowToGet,
+                    onUseClassic = { actions.onModeChange(SearchMode.Classic) }
                 )
 
             state.submittedQuery == null ->
@@ -364,13 +372,11 @@ private fun AiBody(
                 )
 
             saved == null && error != null -> {
-                val text = errorText(error)
-                EmptyState(
-                    title = text.title,
-                    message = text.message,
-                    icon = text.icon,
-                    actionLabel = stringResource(R.string.action_try_again),
-                    onAction = actions.onTryAgain
+                ErrorEmptyState(
+                    error = error,
+                    onAddKey = actions.onAddKey,
+                    retryLabel = stringResource(R.string.action_try_again),
+                    onRetry = actions.onTryAgain
                 )
             }
 

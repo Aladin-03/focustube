@@ -1,6 +1,7 @@
 package dev.aladins.focustube.feature.player
 
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
 
@@ -48,5 +49,7 @@ data class PlayerActions(
     /** Thumbs up or down (personas with a goal). */
     val onThumb: (Thumb) -> Unit,
     /** Opens the video's channel page. */
-    val onOpenChannel: (String) -> Unit
+    val onOpenChannel: (String) -> Unit,
+    /** Opens Settings at a key that's missing or was refused. */
+    val onAddKey: (ApiKey) -> Unit = {}
 )

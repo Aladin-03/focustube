@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -9,27 +10,23 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// The YouTube key comes from local.properties (git-ignored), or the YOUTUBE_API_KEY
-// environment variable. It is never committed. See README.md.
+// No key ships in the app: each user pastes their own YouTube and OpenAI keys (ARCHITECTURE "Keys are
+// the user's own"). Only the debug build reads local.properties (git-ignored) for a developer YouTube
+// key, its fallback when none is saved. Release and staging never read it and carry no key field.
 val localProperties =
     Properties().apply {
         val file = rootProject.file("local.properties")
         if (file.isFile) file.inputStream().use { load(it) }
     }
-val youtubeApiKey: String =
-    localProperties
-        .getProperty("YOUTUBE_API_KEY")
-        ?.trim()
-        .orEmpty()
-        .ifEmpty { providers.environmentVariable("YOUTUBE_API_KEY").orNull?.trim().orEmpty() }
+val devYouTubeKey: String = localProperties.getProperty("YOUTUBE_API_KEY")?.trim().orEmpty()
 
-if (youtubeApiKey.isEmpty()) {
-    logger.warn(
-        "WARNING: YOUTUBE_API_KEY is missing from local.properties. " +
-            "Debug builds use an empty key and YouTube features will show \"YouTube key missing\". " +
-            "Release builds will fail until the key is added."
-    )
-}
+// Release signing: the keystore lives outside the repo; its path and passwords are in the git-ignored
+// keystore.properties. Without that file only release packaging fails (see checkReleaseSigning).
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties =
+    Properties().apply {
+        if (keystorePropertiesFile.isFile) keystorePropertiesFile.inputStream().use { load(it) }
+    }
 
 /** The app's version. Bump it for every release. */
 val appVersion = "1.0.0"
@@ -55,13 +52,26 @@ android {
         versionName = appVersion
         versionCode = versionCodeOf(appVersion)
         testInstrumentationRunner = "dev.aladins.focustube.HiltTestRunner"
+    }
 
-        val escapedKey = youtubeApiKey.replace("\\", "\\\\").replace("\"", "\\\"")
-        buildConfigField("String", "YOUTUBE_API_KEY", "\"$escapedKey\"")
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.isFile) {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            val escapedKey = devYouTubeKey.replace("\\", "\\\\").replace("\"", "\\\"")
+            buildConfigField("String", "DEV_YOUTUBE_KEY", "\"$escapedKey\"")
+        }
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -105,21 +115,80 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
-// Release builds must carry a real key; debug builds only warn (see above).
-val checkYoutubeKey =
-    tasks.register("checkYoutubeKey") {
-        val hasKey = youtubeApiKey.isNotEmpty()
+// Without keystore.properties only release packaging fails, with a clear message (debug, staging and
+// the tests still build).
+val checkReleaseSigning =
+    tasks.register("checkReleaseSigning") {
+        val hasKeystore = keystorePropertiesFile.isFile
         doLast {
-            if (!hasKey) {
+            if (!hasKeystore) {
                 throw GradleException(
-                    "YOUTUBE_API_KEY is missing. Add YOUTUBE_API_KEY=... to local.properties before building a release."
+                    "keystore.properties is missing, so the release APK can't be signed. Create it in the " +
+                        "project root (storeFile, storePassword, keyAlias, keyPassword); see README.md."
                 )
             }
         }
     }
 tasks.matching {
-    it.name == "preReleaseBuild" || it.name == "preStagingBuild"
-}.configureEach { dependsOn(checkYoutubeKey) }
+    it.name == "validateSigningRelease" || it.name == "packageRelease"
+}.configureEach { dependsOn(checkReleaseSigning) }
+
+/**
+ * Fails if the APK of [variant] contains anything that looks like a key: an `AIza...` YouTube key, an
+ * `sk-...` OpenAI key, or any key value from local.properties. Prints only counts, never a match.
+ */
+fun registerNoKeyCheck(variant: String) {
+    val cap = variant.replaceFirstChar { it.uppercase() }
+    val check =
+        tasks.register("verify${cap}HasNoKey") {
+            val apkDir = layout.buildDirectory.dir("outputs/apk/$variant")
+            val buildConfig = layout.buildDirectory.dir("generated/source/buildConfig/$variant")
+            val secrets =
+                localProperties.stringPropertyNames()
+                    .filter { it.contains("KEY", ignoreCase = true) }
+                    .mapNotNull { localProperties.getProperty(it)?.trim()?.takeIf { v -> v.length >= 16 } }
+            doLast {
+                val apks = apkDir.get().asFile.walkTopDown().filter { it.extension == "apk" }.toList()
+                if (apks.isEmpty()) throw GradleException("No $variant APK found. Run assemble$cap first.")
+                // Only the debug build type has a key field (DEV_YOUTUBE_KEY); this build must have none.
+                val configs = buildConfig.get().asFile.walkTopDown().filter { it.name == "BuildConfig.java" }.toList()
+                if (configs.isEmpty()) throw GradleException("No $variant BuildConfig found.")
+                if (configs.any { Regex("\\bString\\s+\\w*KEY\\w*\\s*=").containsMatchIn(it.readText()) }) {
+                    throw GradleException("The $variant BuildConfig has a key field. Only debug may have one.")
+                }
+                val patterns = listOf(Regex("AIza[0-9A-Za-z_-]{30,}"), Regex("sk-[A-Za-z0-9_-]{20,}"))
+                var hits = 0
+                var entries = 0
+                apks.forEach { apk ->
+                    ZipFile(apk).use { zip ->
+                        zip.entries().asSequence().filterNot { it.isDirectory }.forEach { entry ->
+                            entries++
+                            val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                            // Dex and XML strings are ASCII/UTF-8; resources.arsc may hold UTF-16.
+                            val texts = listOf(String(bytes, Charsets.ISO_8859_1), String(bytes, Charsets.UTF_16LE))
+                            val found =
+                                texts.any { text ->
+                                    patterns.any { it.containsMatchIn(text) } ||
+                                        secrets.any { text.contains(it) }
+                                }
+                            if (found) {
+                                hits++
+                                logger.error("A key-like string is in ${apk.name}!${entry.name} (not printed).")
+                            }
+                        }
+                    }
+                }
+                if (hits > 0) throw GradleException("$hits file(s) in the $variant APK contain a key. Do not share it.")
+                logger.lifecycle(
+                    "verify${cap}HasNoKey: no key field in BuildConfig; ${apks.size} APK, $entries files scanned, " +
+                        "0 keys (checked AIza..., sk-... and ${secrets.size} local.properties key value(s))."
+                )
+            }
+        }
+    tasks.matching { it.name == "assemble$cap" }.configureEach { finalizedBy(check) }
+}
+registerNoKeyCheck("release")
+registerNoKeyCheck("staging")
 
 dependencies {
     implementation(libs.androidx.core.ktx)

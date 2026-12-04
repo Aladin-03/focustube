@@ -31,7 +31,8 @@ class MainActivity : ComponentActivity() {
             FocusTubeTheme {
                 val appState by appViewModel.uiState.collectAsStateWithLifecycle()
                 if (appState !is AppUiState.Loading) {
-                    AppScaffold(appState = appState)
+                    val hasYouTubeKey by appViewModel.hasYouTubeKey.collectAsStateWithLifecycle()
+                    AppScaffold(appState = appState, hasYouTubeKey = hasYouTubeKey)
                 }
             }
         }

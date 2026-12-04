@@ -47,8 +47,11 @@ import dev.aladins.focustube.core.designsystem.components.LimitBanner
 import dev.aladins.focustube.core.designsystem.components.META_SEPARATOR
 import dev.aladins.focustube.core.designsystem.components.SecondaryButton
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.errorText
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Video
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -58,6 +61,7 @@ import kotlin.time.Instant
 fun ChannelRoute(
     onBack: () -> Unit,
     onOpenVideo: (String) -> Unit,
+    onAddKey: (ApiKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChannelViewModel = hiltViewModel()
 ) {
@@ -75,7 +79,8 @@ fun ChannelRoute(
                 onUndo = viewModel::onUndo,
                 onUndoDismissed = viewModel::onUndoDismissed,
                 onToggleWatchLater = viewModel::onToggleWatchLater,
-                onToggleComplete = viewModel::onToggleComplete
+                onToggleComplete = viewModel::onToggleComplete,
+                onAddKey = onAddKey
             ),
         modifier = modifier
     )
@@ -92,7 +97,9 @@ data class ChannelActions(
     val onUndo: () -> Unit,
     val onUndoDismissed: () -> Unit,
     val onToggleWatchLater: (String) -> Unit,
-    val onToggleComplete: (Video) -> Unit
+    val onToggleComplete: (Video) -> Unit,
+    /** Opens Settings at a key that's missing or was refused. */
+    val onAddKey: (ApiKey) -> Unit = {}
 )
 
 /**
@@ -131,8 +138,7 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                 }
 
             channel == null -> {
-                val text = errorText(error ?: AppError.NotFound)
-                EmptyState(title = text.title, message = text.message, icon = text.icon)
+                ErrorEmptyState(error ?: AppError.NotFound, actions.onAddKey)
             }
 
             else ->
@@ -177,10 +183,9 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                                 )
                             }
                             state.error?.takeIf { it != AppError.QuotaExceeded }?.let { shown ->
-                                val text = errorText(shown)
-                                InfoBox(
-                                    text = text.line,
-                                    icon = text.icon,
+                                ErrorInfoBox(
+                                    error = shown,
+                                    onAddKey = actions.onAddKey,
                                     modifier = Modifier.padding(vertical = spacing.sm)
                                 )
                             }
@@ -219,10 +224,9 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                     }
                     state.moreError?.takeIf { it != AppError.QuotaExceeded }?.let { shown ->
                         item {
-                            val text = errorText(shown)
-                            InfoBox(
-                                text = text.line,
-                                icon = text.icon,
+                            ErrorInfoBox(
+                                error = shown,
+                                onAddKey = actions.onAddKey,
                                 modifier = Modifier.padding(horizontal = spacing.screenHorizontal)
                             )
                         }

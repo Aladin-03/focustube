@@ -38,8 +38,8 @@ class ErrorTextResTest {
     }
 
     private val allErrors = listOf(
-        AppError.Network, AppError.QuotaExceeded, AppError.NotEnoughQuota, AppError.MissingYouTubeKey,
-        AppError.KeyRejected, AppError.NoOpenAiKey, AppError.OpenAiKeyRejected, AppError.OpenAiBusy,
+        AppError.Network, AppError.QuotaExceeded, AppError.NotEnoughQuota, AppError.NoYouTubeKey,
+        AppError.YouTubeKeyRejected, AppError.NoOpenAiKey, AppError.OpenAiKeyRejected, AppError.OpenAiBusy,
         AppError.OpenAiBadResponse, AppError.NoResults, AppError.NotFound, AppError.Server(500), AppError.Unknown
     )
 

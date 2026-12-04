@@ -3,6 +3,7 @@ package dev.aladins.focustube.data.repository
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.remote.openai.prompts.ScoreVideosPrompt
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.ChannelQuery
 import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.testing.ChannelTestRig
@@ -122,7 +123,7 @@ class DefaultRelevanceRepositoryTest {
     @Test
     fun withoutAKeyNothingIsSent() = runTest {
         fred()
-        rig.store.clearOpenAiKey()
+        rig.store.clearKey(ApiKey.OpenAi)
         assertEquals(AppResult.Failure(AppError.NoOpenAiKey), repo.scoreUnscored(1, GOAL))
         assertEquals(0, openAi.scoringCalls)
     }

@@ -11,6 +11,7 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.HiddenSet
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.Persona
@@ -98,12 +99,16 @@ class SearchViewModel @Inject constructor(
 
     private val persona = personas.observeCurrent().filterNotNull()
 
-    private val hasKey = settings.observeHasOpenAiKey()
+    private val hasOpenAiKey = settings.observeHasKey(ApiKey.OpenAi)
+
+    /** Missing keys per mode: Classic needs YouTube, AI needs both. */
+    private val missingClassic = settings.observeMissingKeys(setOf(ApiKey.YouTube))
+    private val missingAi = settings.observeMissingKeys(setOf(ApiKey.YouTube, ApiKey.OpenAi))
 
     /** The mode used last, or at first AI for a persona with a goal and a key, otherwise Classic. */
     private val mode: Flow<SearchMode> =
         persona.flatMapLatest { p ->
-            combine(searches.observeMode(p.id), hasKey) { stored, key ->
+            combine(searches.observeMode(p.id), hasOpenAiKey) { stored, key ->
                 stored ?: if (!p.goal.isNullOrBlank() && key) SearchMode.Ai else SearchMode.Classic
             }
         }.distinctUntilChanged()
@@ -136,14 +141,14 @@ class SearchViewModel @Inject constructor(
             ),
             combine(submitted, saved, filter, ::Triple),
             combine(request, recent.onStart { emit(emptyList()) }, local, ::Triple),
-            combine(library, mode, hasKey, ::Triple),
+            combine(library, mode, combine(missingClassic, missingAi, ::Pair), ::Triple),
             ai
-        ) { (p, defaults, q), (key, savedSearch, filterValue), (req, rec, l), (marks, m, key2), extras ->
+        ) { (p, defaults, q), (key, savedSearch, filterValue), (req, rec, l), (marks, m, missing), extras ->
             val classic = buildState(p, defaults, q, key, savedSearch, filterValue, req, rec).copy(marks = marks)
             if (m == SearchMode.Classic) {
-                classic.copy(hasKey = key2)
+                classic.copy(missingKeys = missing.first)
             } else {
-                aiState(classic, key, savedSearch, extras, l).copy(mode = m, hasKey = key2)
+                aiState(classic, key, savedSearch, extras, l).copy(mode = m, missingKeys = missing.second)
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SearchUiState())
 
@@ -332,12 +337,12 @@ class SearchViewModel @Inject constructor(
         // A new search (AI or Classic) clears an AI network error; other errors stay until AI acts again.
         searchAi.clearError(personaId) { it == AppError.Network }
         submitted.value = key
+        // Without the keys a mode needs, the screen shows the missing-key screen (19); nothing runs.
         if (key.mode == SearchMode.Classic) {
-            run(isMore = false) { searches.search(key, refresh) }
+            if (missingClassic.first().isEmpty()) run(isMore = false) { searches.search(key, refresh) }
         } else {
             request.value = RequestState()
-            // Without a key the screen shows "Add your OpenAI key"; nothing runs.
-            if (hasKey.first()) searchAi.launch(key, refresh)
+            if (missingAi.first().isEmpty()) searchAi.launch(key, refresh)
         }
     }
 

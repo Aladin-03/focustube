@@ -54,15 +54,15 @@ fun errorTextRes(error: AppError): ErrorTextRes = when (error) {
         line = R.string.error_not_enough_quota_message
     )
 
-    AppError.MissingYouTubeKey -> ErrorTextRes(
-        R.string.error_key_missing_title,
-        R.string.error_key_missing_message,
+    AppError.NoYouTubeKey -> ErrorTextRes(
+        R.string.error_no_youtube_key_title,
+        R.string.error_no_youtube_key_message,
         FocusTubeIcons.Info
     )
 
-    AppError.KeyRejected -> ErrorTextRes(
-        R.string.error_key_rejected_title,
-        R.string.error_key_rejected_message,
+    AppError.YouTubeKeyRejected -> ErrorTextRes(
+        R.string.error_youtube_key_rejected_title,
+        R.string.error_youtube_key_rejected_message,
         FocusTubeIcons.Info
     )
 

@@ -5,12 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.aladins.focustube.domain.model.ApiKey
 
-/** Entry point for Settings, opened from the gear in the top bar. */
+/** Entry point for Settings, opened from the gear in the top bar, or at [openKey] from Add key. */
 @Composable
 fun SettingsRoute(
+    openKey: ApiKey?,
     onBack: () -> Unit,
     onOpenArchived: () -> Unit,
+    onHowToGet: (ApiKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -22,10 +25,12 @@ fun SettingsRoute(
                 onBack = onBack,
                 onDefaultRegionsApply = viewModel::onDefaultRegionsApply,
                 onOpenArchived = onOpenArchived,
-                onSaveOpenAiKey = viewModel::onSaveOpenAiKey,
-                onTestOpenAiKey = viewModel::onTestOpenAiKey,
-                onRemoveOpenAiKey = viewModel::onRemoveOpenAiKey
+                onSaveKey = viewModel::onSaveKey,
+                onTestKey = viewModel::onTestKey,
+                onRemoveKey = viewModel::onRemoveKey,
+                onHowToGet = onHowToGet
             ),
+        openKey = openKey,
         modifier = modifier
     )
 }

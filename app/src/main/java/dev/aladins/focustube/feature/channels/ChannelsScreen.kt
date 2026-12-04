@@ -37,9 +37,13 @@ import dev.aladins.focustube.core.designsystem.components.SegmentedTabs
 import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
+import dev.aladins.focustube.core.ui.MissingKeyState
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.dayHeaderText
 import dev.aladins.focustube.core.ui.errorText
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.domain.model.FeedMode
 import dev.aladins.focustube.domain.model.FeedSection
@@ -62,7 +66,9 @@ data class ChannelsActions(
     val onShowMoreBest: () -> Unit,
     val onFeedShown: () -> Unit,
     val onFeedHidden: () -> Unit,
-    val onOpenSettings: () -> Unit,
+    /** Opens Settings at a key (missing-key screen, the feed's note, a refused key). */
+    val onAddKey: (ApiKey) -> Unit,
+    val onHowToGet: (ApiKey) -> Unit,
     val onCheckNow: () -> Unit,
     val onOpenVideo: (String) -> Unit,
     val onOpenChannel: (String) -> Unit,
@@ -101,6 +107,15 @@ fun ChannelsScreen(state: ChannelsUiState, actions: ChannelsActions, modifier: M
         if (result == SnackbarResult.ActionPerformed) actions.onUndoComplete() else actions.onCompleteUndoDismissed()
     }
 
+    if (state.missingKeys.isNotEmpty()) {
+        MissingKeyState(
+            state.missingKeys,
+            actions.onAddKey,
+            actions.onHowToGet,
+            modifier.background(MaterialTheme.colorScheme.background)
+        )
+        return
+    }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
             SegmentedTabs(
@@ -167,10 +182,9 @@ private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
         val error = state.error
         if (error != null && error != AppError.QuotaExceeded) {
             item {
-                val text = errorText(error)
-                InfoBox(
-                    text = text.line,
-                    icon = text.icon,
+                ErrorInfoBox(
+                    error = error,
+                    onAddKey = actions.onAddKey,
                     modifier = Modifier.padding(horizontal = spacing.screenHorizontal)
                 )
             }
@@ -180,7 +194,7 @@ private fun Feed(state: ChannelsUiState, actions: ChannelsActions) {
                 InfoBox(
                     text = stringResource(R.string.feed_no_key_note),
                     actionLabel = stringResource(R.string.action_open_settings),
-                    onAction = actions.onOpenSettings,
+                    onAction = { actions.onAddKey(ApiKey.OpenAi) },
                     modifier = Modifier.padding(horizontal = spacing.screenHorizontal, vertical = spacing.xs)
                 )
             }

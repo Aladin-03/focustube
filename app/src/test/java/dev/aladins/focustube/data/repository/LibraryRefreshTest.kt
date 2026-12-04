@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.aladins.focustube.data.mapper.toEntity
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
 import dev.aladins.focustube.data.settings.AppPreferences
+import dev.aladins.focustube.data.settings.KeyStatus
 import dev.aladins.focustube.testing.FakeVideoDao
 import dev.aladins.focustube.testing.FakeYouTubeApi
 import kotlin.time.Clock
@@ -39,7 +40,18 @@ class LibraryRefreshTest {
     private val repository by lazy {
         val prefs =
             AppPreferences(PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("p.preferences_pb") })
-        DefaultVideoRepository(dao, YouTubeDataSource(api, Json { ignoreUnknownKeys = true }), clock, prefs)
+        DefaultVideoRepository(
+            dao,
+            YouTubeDataSource(
+                api,
+                Json {
+                    ignoreUnknownKeys = true
+                },
+                KeyStatus()
+            ),
+            clock,
+            prefs
+        )
     }
 
     @After

@@ -6,6 +6,7 @@ import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
 import dev.aladins.focustube.data.settings.AppPreferences
+import dev.aladins.focustube.data.settings.KeyStatus
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.SearchMode
@@ -48,7 +49,7 @@ class DefaultSearchRepositoryTest {
             transaction = DirectTransactionRunner,
             searchDao = searchDao,
             videoDao = videoDao,
-            youTube = YouTubeDataSource(api, json),
+            youTube = YouTubeDataSource(api, json, KeyStatus()),
             json = json,
             clock = object : Clock {
                 override fun now() = this@DefaultSearchRepositoryTest.now
@@ -58,7 +59,7 @@ class DefaultSearchRepositoryTest {
                     File(folder.root, "prefs.preferences_pb")
                 }
             ),
-            openAi = OpenAiDataSource(FakeOpenAiApi(), FakeSettingsStore(null), json)
+            openAi = OpenAiDataSource(FakeOpenAiApi(), FakeSettingsStore(null), json, KeyStatus())
         )
     }
 

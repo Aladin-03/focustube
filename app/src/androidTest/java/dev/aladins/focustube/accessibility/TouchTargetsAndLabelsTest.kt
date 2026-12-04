@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -21,6 +22,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.debug.HiltTestActivity
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.ChannelQuery
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.WatchProgress
@@ -75,9 +77,12 @@ class TouchTargetsAndLabelsTest {
     @Before
     fun setUp() {
         hiltRule.inject()
+    }
+
+    private fun showGuitar() {
         val persona =
             runBlocking {
-                store.setOpenAiKey("test-openai-key")
+                store.setKey(ApiKey.OpenAi, "test-openai-key")
                 personaId = personas.create("Guitar", "Learn fingerstyle guitar.", listOf(Region("US")))
                 personas.setCurrent(personaId)
                 channels.find(ChannelQuery.Handle("fred"))
@@ -117,6 +122,7 @@ class TouchTargetsAndLabelsTest {
 
     @Test
     fun everyControlOnTheMainScreensIsBigEnoughAndLabelled() {
+        showGuitar()
         // Picks: For you before the first batch, then with picks.
         waitFor(hasText(text(R.string.action_find_picks)))
         check("For you, no batch")
@@ -179,6 +185,34 @@ class TouchTargetsAndLabelsTest {
         waitFor(hasText(text(R.string.settings_title)))
         check("Settings")
 
+        // A key sheet and its guide.
+        composeRule.onNodeWithText(text(R.string.key_youtube)).performClick()
+        waitFor(hasText(text(R.string.key_youtube_explainer)))
+        check("YouTube key sheet")
+        composeRule.onNodeWithText(text(R.string.key_how_to_get)).performClick()
+        waitFor(hasText(text(R.string.guide_youtube_title)))
+        check("YouTube guide")
+        composeRule.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        waitFor(hasText(text(R.string.settings_title)))
+        composeRule.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+
+        // The missing-key screen (19): Picks without the OpenAI key.
+        runBlocking { store.clearKey(ApiKey.OpenAi) }
+        tab(R.string.tab_picks)
+        waitFor(hasText(text(R.string.missing_key_openai_title)))
+        check("Missing key")
+
+        assertTrue("Touch target or label problems:\n" + problems.distinct().joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    fun everyControlOnTheKeysWelcomeAndTheOpenAiGuideIsBigEnoughAndLabelled() {
+        composeRule.setContent { FocusTubeTheme { AppScaffold(appState = AppUiState.NeedsKeysIntro) } }
+        waitFor(hasText(text(R.string.keys_welcome_title)))
+        check("Keys welcome")
+        composeRule.onAllNodes(hasText(text(R.string.key_how_to_get)))[1].performScrollTo().performClick()
+        waitFor(hasText(text(R.string.guide_openai_title)))
+        check("OpenAI guide")
         assertTrue("Touch target or label problems:\n" + problems.distinct().joinToString("\n"), problems.isEmpty())
     }
 }

@@ -4,6 +4,7 @@ import dev.aladins.focustube.core.common.format.normalizeText
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.PlannedStage
@@ -127,7 +128,7 @@ class BuildRoadmapUseCase @Inject constructor(
     ): AppResult<Long> {
         val persona = personas.observe(personaId).first() ?: return AppResult.Failure(AppError.NotFound)
         val goal = persona.goal?.takeIf { it.isNotBlank() } ?: return AppResult.Failure(AppError.Unknown)
-        if (!settings.observeHasOpenAiKey().first()) return AppResult.Failure(AppError.NoOpenAiKey)
+        if (!settings.observeHasKey(ApiKey.OpenAi).first()) return AppResult.Failure(AppError.NoOpenAiKey)
         val key = normalizeText(topic) to regions
         val gathered =
             waitingForAssign.get(personaId, key)

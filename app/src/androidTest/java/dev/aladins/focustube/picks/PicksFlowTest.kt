@@ -19,6 +19,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.debug.HiltTestActivity
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.HiddenChannelRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
@@ -75,7 +76,7 @@ class PicksFlowTest {
         }
         val persona =
             runBlocking {
-                store.setOpenAiKey("test-openai-key")
+                store.setKey(ApiKey.OpenAi, "test-openai-key")
                 guitar = personas.create("Guitar", "Learn fingerstyle guitar.", listOf(Region("US")))
                 personas.setCurrent(guitar)
                 personas.observe(guitar).first()!!
@@ -126,10 +127,10 @@ class PicksFlowTest {
 
     @Test
     fun withoutAKeyPicksShowsTheKeyScreen() {
-        runBlocking { store.clearOpenAiKey() }
-        waitFor(hasText(text(R.string.picks_no_key_title)))
+        runBlocking { store.clearKey(ApiKey.OpenAi) }
+        waitFor(hasText(text(R.string.missing_key_openai_title)))
         composeRule.onNodeWithText(text(R.string.picks_tab_roadmap)).performClick()
-        waitFor(hasText(text(R.string.picks_no_key_title)))
+        waitFor(hasText(text(R.string.missing_key_openai_title)))
         assertEquals(0, openAi.chatRequests.size)
     }
 

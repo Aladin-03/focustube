@@ -69,6 +69,8 @@ import dev.aladins.focustube.core.designsystem.components.SecondaryButton
 import dev.aladins.focustube.core.designsystem.components.ThumbButton
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.WatchLaterPill
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.core.ui.videoMetaDetails
@@ -158,8 +160,7 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
             }
 
             state.error != null -> {
-                val text = errorText(state.error)
-                EmptyState(title = text.title, message = text.message, icon = text.icon, modifier = Modifier.weight(1f))
+                ErrorEmptyState(state.error, actions.onAddKey, Modifier.weight(1f))
             }
         }
 

@@ -43,6 +43,8 @@ import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.PickOptions
 import dev.aladins.focustube.core.ui.PickOptionsSheet
 import dev.aladins.focustube.core.ui.PickUndo
@@ -50,6 +52,7 @@ import dev.aladins.focustube.core.ui.RegionSheet
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.RoadmapStage
 import dev.aladins.focustube.domain.model.RoadmapVideo
 import dev.aladins.focustube.domain.model.Video
@@ -74,7 +77,9 @@ data class RoadmapActions(
     val onUndo: () -> Unit,
     val onUndoDismissed: () -> Unit,
     val onSameTopicNoteShown: () -> Unit,
-    val onDelete: () -> Unit
+    val onDelete: () -> Unit,
+    /** Opens Settings at a key that's missing or was refused. */
+    val onAddKey: (ApiKey) -> Unit = {}
 )
 
 /**
@@ -186,12 +191,11 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
                             )
                         }
                         state.error?.let { error ->
-                            val text = errorText(error)
-                            InfoBox(
-                                text = text.line,
-                                icon = text.icon,
-                                actionLabel = stringResource(R.string.action_try_again).takeIf { state.canRefresh },
-                                onAction = actions.onRefresh
+                            ErrorInfoBox(
+                                error = error,
+                                onAddKey = actions.onAddKey,
+                                retryLabel = stringResource(R.string.action_try_again).takeIf { state.canRefresh },
+                                onRetry = actions.onRefresh
                             )
                         }
                     }

@@ -17,8 +17,8 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Counts YouTube units this phone spends per Pacific day (quota_log) and refuses requests that
- * would pass the daily limit. The limit is shared by everyone using the key, so YouTube's own
- * 403 quotaExceeded is the final word: it marks today as used up.
+ * would pass the daily limit. The limit belongs to the user's own key; phones that share one key
+ * share its limit, so YouTube's own 403 quotaExceeded is the final word: it marks today as used up.
  */
 @Singleton
 class QuotaTracker @Inject constructor(private val dao: QuotaDao, private val clock: Clock) {

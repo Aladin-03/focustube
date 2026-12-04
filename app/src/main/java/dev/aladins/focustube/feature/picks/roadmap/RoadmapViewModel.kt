@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Roadmap
@@ -122,7 +123,11 @@ class RoadmapViewModel @Inject constructor(
                     }.onStart { emit(false) },
                     ::Pair
                 ),
-                combine(settings.observeHasOpenAiKey(), settings.observeDefaultRegions(), ::Pair),
+                combine(
+                    settings.observeMissingKeys(setOf(ApiKey.YouTube, ApiKey.OpenAi)).map { it.isEmpty() },
+                    settings.observeDefaultRegions(),
+                    ::Pair
+                ),
                 combine(local, delete.pending, ::Pair)
             ) { (hidden, collapsed), (marks, followed), (run, exhausted), (hasKey, defaults), (l, pending) ->
                 val mine = run.roadmapId == roadmapId

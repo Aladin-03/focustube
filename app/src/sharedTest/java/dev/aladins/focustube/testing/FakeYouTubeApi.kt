@@ -24,6 +24,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 /**
  * In-memory YouTube API for tests. Counts calls so tests can check the units spent.
@@ -99,6 +101,12 @@ class FakeYouTubeApi(private val pageSize: Int = 6, private val clock: Clock = C
             items = ids.map { SearchItem(SearchItemId(videoId = it)) },
             nextPageToken = if (page == 1) "$regionCode-token-2" else null
         )
+    }
+
+    override suspend fun keyCheck(id: String, part: String): ResponseBody {
+        failWith?.let { throw it }
+        videosCalls++
+        return "{}".toResponseBody()
     }
 
     override suspend fun videos(ids: String, part: String, maxHeight: Int): VideoListResponse {

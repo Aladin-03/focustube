@@ -50,9 +50,12 @@ import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.RegionSheet
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.RoadmapSummary
 import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import kotlin.time.Clock
@@ -61,6 +64,7 @@ import kotlin.time.Clock
 @Composable
 fun RoadmapListRoute(
     onOpenRoadmap: (OpenRoadmap) -> Unit,
+    onAddKey: (ApiKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: RoadmapListViewModel = hiltViewModel()
 ) {
@@ -77,6 +81,7 @@ fun RoadmapListRoute(
         onOpen = { onOpenRoadmap(OpenRoadmap(it, sameTopic = false)) },
         onUndoDelete = viewModel::onUndoDelete,
         onDeleteConfirmed = viewModel::onDeleteConfirmed,
+        onAddKey = onAddKey,
         modifier = modifier
     )
 }
@@ -94,7 +99,8 @@ fun RoadmapListContent(
     onOpen: (Long) -> Unit,
     onUndoDelete: (Long) -> Unit,
     onDeleteConfirmed: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddKey: (ApiKey) -> Unit = {}
 ) {
     val spacing = FocusTubeTheme.spacing
     val topic = rememberTextFieldState()
@@ -182,12 +188,11 @@ fun RoadmapListContent(
             }
             state.error?.let { error ->
                 item(key = "error") {
-                    val text = errorText(error)
-                    InfoBox(
-                        text = text.line,
-                        icon = text.icon,
-                        actionLabel = stringResource(R.string.action_try_again).takeIf { state.canBuild },
-                        onAction = { onBuild(topic.text.toString()) }
+                    ErrorInfoBox(
+                        error = error,
+                        onAddKey = onAddKey,
+                        retryLabel = stringResource(R.string.action_try_again).takeIf { state.canBuild },
+                        onRetry = { onBuild(topic.text.toString()) }
                     )
                 }
             }

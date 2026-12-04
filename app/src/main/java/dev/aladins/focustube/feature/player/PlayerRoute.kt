@@ -7,12 +7,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.aladins.focustube.domain.model.ApiKey
 
 /** Entry point for the player (14, 15). Saves progress when the screen stops (leaving or background). */
 @Composable
 fun PlayerRoute(
     onBack: () -> Unit,
     onOpenChannel: (String) -> Unit,
+    onAddKey: (ApiKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = hiltViewModel()
 ) {
@@ -31,7 +33,8 @@ fun PlayerRoute(
                 onToggleWatchLater = viewModel::onToggleWatchLater,
                 onToggleComplete = viewModel::onToggleComplete,
                 onThumb = viewModel::onThumb,
-                onOpenChannel = onOpenChannel
+                onOpenChannel = onOpenChannel,
+                onAddKey = onAddKey
             ),
         modifier = modifier
     )

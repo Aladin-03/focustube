@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Channel
 import dev.aladins.focustube.domain.model.FeedSectionContent
 import dev.aladins.focustube.domain.model.QuotaStatus
@@ -74,9 +75,10 @@ class ChannelsViewModel @Inject constructor(
     val uiState: StateFlow<ChannelsUiState> =
         combine(
             personas.observeCurrent().filterNotNull(),
-            settings.observeHasOpenAiKey(),
-            ::Pair
-        ).flatMapLatest { (persona, hasKey) ->
+            settings.observeHasKey(ApiKey.OpenAi),
+            settings.observeMissingKeys(setOf(ApiKey.YouTube)),
+            ::Triple
+        ).flatMapLatest { (persona, hasKey, missing) ->
             val goalMode = persona.hasGoal && hasKey
             combine(
                 combine(
@@ -107,6 +109,7 @@ class ChannelsViewModel @Inject constructor(
             ) { (feed, followed, lastChecked), (marks, sync), q, l ->
                 ChannelsUiState(
                     isLoading = false,
+                    missingKeys = missing,
                     personaName = persona.name,
                     tab = l.tab,
                     feed = feed,

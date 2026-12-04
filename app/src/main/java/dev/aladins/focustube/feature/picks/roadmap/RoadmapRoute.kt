@@ -6,12 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.aladins.focustube.domain.model.ApiKey
 
 /** Entry point for a saved roadmap (21). Leaves when it is deleted (the list offers Undo). */
 @Composable
 fun RoadmapRoute(
     onBack: () -> Unit,
     onOpenVideo: (String) -> Unit,
+    onAddKey: (ApiKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: RoadmapViewModel = hiltViewModel()
 ) {
@@ -37,7 +39,8 @@ fun RoadmapRoute(
                 onUndo = viewModel::onUndo,
                 onUndoDismissed = viewModel::onUndoDismissed,
                 onSameTopicNoteShown = viewModel::onSameTopicNoteShown,
-                onDelete = viewModel::onDelete
+                onDelete = viewModel::onDelete,
+                onAddKey = onAddKey
             ),
         modifier = modifier
     )
