@@ -104,14 +104,11 @@ class YouTubeDataSource @Inject constructor(
         val parsed = runCatching { json.decodeFromString<YouTubeErrorResponse>(body).error }.getOrNull()
         val reasons = parsed?.errors.orEmpty().map { it.reason } + parsed?.details.orEmpty().map { it.reason }
         return when {
-            reasons.any { it == "quotaExceeded" || it == "dailyLimitExceeded" } -> AppError.QuotaExceeded
+            reasons.any { it in YouTubeErrorReasons.QUOTA } -> AppError.QuotaExceeded
 
-            reasons.any { it in KEY_REASONS } -> AppError.YouTubeKeyRejected
-
-            code == 400 && parsed?.message.orEmpty().contains(
-                "API key",
-                ignoreCase = true
-            ) -> AppError.YouTubeKeyRejected
+            // "forbidden" is shown as a refused key too, but stays counted: YouTube uses it for other refusals.
+            YouTubeErrorReasons.isKeyRefusal(code, reasons, parsed?.message.orEmpty()) ||
+                reasons.any { it == "forbidden" } -> AppError.YouTubeKeyRejected
 
             code == 404 -> AppError.NotFound
 
@@ -122,18 +119,5 @@ class YouTubeDataSource @Inject constructor(
     private companion object {
         /** YouTube's first video ("Me at the zoo"): public since 2005, so it's always there to ask for. */
         const val TEST_VIDEO_ID = "jNQXAC9IVRw"
-
-        val KEY_REASONS =
-            setOf(
-                "keyInvalid",
-                "API_KEY_INVALID",
-                "accessNotConfigured",
-                "SERVICE_DISABLED",
-                "API_KEY_SERVICE_BLOCKED",
-                "API_KEY_HTTP_REFERRER_BLOCKED",
-                "API_KEY_ANDROID_APP_BLOCKED",
-                "ipRefererBlocked",
-                "forbidden"
-            )
     }
 }

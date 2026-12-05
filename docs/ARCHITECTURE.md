@@ -289,7 +289,9 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
 
 - Every YouTube request goes through `QuotaInterceptor`: it refuses a request that would pass
   today's limit (never sent), otherwise `QuotaTracker` adds the call's cost to today's `quota_log`
-  row (Pacific date, `America/Los_Angeles`) once a response arrives. The count is this phone's only;
+  row (Pacific date, `America/Los_Angeles`) once a response arrives. A request YouTube turns away
+  because of the key (400/403 with a key reason such as `keyInvalid` or `accessNotConfigured`, or a
+  400 about the API key; `YouTubeErrorReasons`) costs nothing, so it isn't counted. The count is this phone's only;
   phones that share one user's key share its limit, so YouTube's 403 is the final word.
 - `YouTubeKeyInterceptor` adds the user's key (from `SettingsStore`) only to `www.googleapis.com` requests. Thumbnails use a
   separate OkHttp client with no key. Errors never include URLs; the debug HTTP log redacts `key`.

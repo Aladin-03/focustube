@@ -1,6 +1,7 @@
 package dev.aladins.focustube.data.remote.quota
 
 import dev.aladins.focustube.data.remote.youtube.YouTubeApi
+import dev.aladins.focustube.data.remote.youtube.YouTubeErrorReasons
 import java.io.IOException
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -22,8 +23,9 @@ object YouTubeCosts {
 
 /**
  * Every YouTube request goes through here: refused if it would pass today's limit, otherwise
- * charged once a response arrives (YouTube charges failed requests too). A 403 quotaExceeded
- * marks today as used up.
+ * charged once a response arrives. YouTube charges failed requests too, except those it turns away
+ * because of the key (wrong key, API not enabled): those cost nothing, so they aren't counted. A
+ * 403 quotaExceeded marks today as used up.
  */
 class QuotaInterceptor(private val tracker: QuotaTracker, private val host: String = YouTubeApi.HOST) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -34,18 +36,21 @@ class QuotaInterceptor(private val tracker: QuotaTracker, private val host: Stri
         if (!tracker.canSpendBlocking(cost)) throw QuotaExceededException()
 
         val response = chain.proceed(request)
-        tracker.chargeBlocking(cost)
-        if (response.code == 403 && isQuotaError(response)) tracker.markExhaustedBlocking()
-        return response
-    }
-
-    private fun isQuotaError(response: Response): Boolean {
+        if (response.isSuccessful) {
+            tracker.chargeBlocking(cost)
+            return response
+        }
         val body = response.peekBody(PEEK_BYTES).string()
-        return QUOTA_REASONS.any { "\"$it\"" in body }
+        val reasons = REASON.findAll(body).map { it.groupValues[1] }.toList()
+        val message = MESSAGE.find(body)?.groupValues?.get(1).orEmpty()
+        if (!YouTubeErrorReasons.isKeyRefusal(response.code, reasons, message)) tracker.chargeBlocking(cost)
+        if (response.code == 403 && reasons.any { it in YouTubeErrorReasons.QUOTA }) tracker.markExhaustedBlocking()
+        return response
     }
 
     private companion object {
         const val PEEK_BYTES = 16_384L
-        val QUOTA_REASONS = listOf("quotaExceeded", "dailyLimitExceeded")
+        val REASON = Regex("\"reason\"\\s*:\\s*\"([^\"]+)\"")
+        val MESSAGE = Regex("\"message\"\\s*:\\s*\"([^\"]*)\"")
     }
 }
