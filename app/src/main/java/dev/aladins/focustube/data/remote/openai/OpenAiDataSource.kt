@@ -57,6 +57,7 @@ class OpenAiDataSource @Inject constructor(
                 model = OpenAiModels.DEFAULT,
                 messages = listOf(ChatMessage("system", system), ChatMessage("user", user)),
                 responseFormat = ResponseFormat("json_object"),
+                reasoningEffort = OpenAiModels.REASONING_EFFORT,
                 temperature = OpenAiModels.TEMPERATURE
             )
         var error: AppError = AppError.OpenAiBadResponse

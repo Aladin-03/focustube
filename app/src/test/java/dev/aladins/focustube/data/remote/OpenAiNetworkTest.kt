@@ -4,6 +4,7 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.remote.openai.OpenAiApi
 import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
+import dev.aladins.focustube.data.remote.openai.OpenAiModels
 import dev.aladins.focustube.data.settings.KeyStatus
 import dev.aladins.focustube.debug.redactedLoggingInterceptor
 import dev.aladins.focustube.domain.model.ApiKey
@@ -71,7 +72,7 @@ class OpenAiNetworkTest {
 
     @Test
     fun keyGoesOnlyInTheAuthorizationHeader() = runTest {
-        server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"id":"gpt-4.1-mini"}]}""").build())
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"id":"gpt-6-luna"}]}""").build())
         assertEquals(AppResult.Success(Unit), dataSource().testKey())
         val request = server.takeRequest()
         assertEquals("Bearer $KEY", request.headers["Authorization"])
@@ -117,7 +118,8 @@ class OpenAiNetworkTest {
         server.enqueue(chat("""{"ok":true}"""))
         dataSource().chatJson("system text", "user text", Answer.serializer())
         val sent = server.takeRequest().body!!.utf8()
-        assertTrue(sent, sent.contains("\"model\":\"gpt-4.1-mini\""))
+        assertTrue(sent, sent.contains("\"model\":\"${OpenAiModels.DEFAULT}\""))
+        assertTrue(sent, sent.contains("\"reasoning_effort\":\"${OpenAiModels.REASONING_EFFORT}\""))
         assertTrue(sent, sent.contains("\"response_format\":{\"type\":\"json_object\"}"))
         assertTrue(sent, sent.contains("\"temperature\":0.0"))
         assertFalse(sent.contains(KEY))

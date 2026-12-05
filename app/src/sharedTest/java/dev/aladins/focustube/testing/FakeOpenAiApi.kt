@@ -32,7 +32,7 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
     override suspend fun models(authorization: String): ResponseBody {
         check(authorization)
         modelCalls++
-        return """{"object":"list","data":[{"id":"gpt-4.1-mini","object":"model"}]}""".toResponseBody()
+        return """{"object":"list","data":[{"id":"gpt-6-luna","object":"model"}]}""".toResponseBody()
     }
 
     /** Scoring calls so far (one per batch of up to 50 videos, plus retries). */

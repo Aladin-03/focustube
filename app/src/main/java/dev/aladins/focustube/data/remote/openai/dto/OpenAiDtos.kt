@@ -9,6 +9,7 @@ data class ChatRequest(
     val model: String,
     val messages: List<ChatMessage>,
     @SerialName("response_format") val responseFormat: ResponseFormat,
+    @SerialName("reasoning_effort") val reasoningEffort: String,
     val temperature: Double
 )
 

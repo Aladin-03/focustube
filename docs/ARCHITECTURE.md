@@ -368,7 +368,10 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
 - Errors are mapped from the HTTP status only (401/403 -> `OpenAiKeyRejected`, 429 ->
   `OpenAiBusy`, others -> `Server`); error bodies are never read or shown, so a key echoed back in
   one can't leak. The debug HTTP log is BASIC level and redacts `Authorization`.
-- Model: `OpenAiModels.DEFAULT = "gpt-4.1-mini"` (one constant), temperature 0.
+- Model: `OpenAiModels.DEFAULT = "gpt-6-luna"` with `reasoning_effort: "none"` and temperature 0,
+  all in `OpenAiModels` (since Milestone 9; gpt-4.1-mini is deprecated). gpt-6-luna refuses
+  temperature 0 at any other effort. The model is part of the scores' goal hash, so a model change
+  makes saved scores get redone once.
 - Chat Completions with `response_format: json_object`, parsed with kotlinx.serialization.
   Invalid JSON -> one retry, then `OpenAiBadResponse`.
 - Prompts live in `data/remote/openai/prompts/` as functions that build the request text.
@@ -393,7 +396,8 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
 - Channel page sort "Best for your goal" uses the same scores (only shown when the persona has a
   goal, follows the channel and a key is saved).
 - Cost: about 3,000 prompt and 500 completion tokens per call of 50; a persona with 4 channels of
-  300 uploads is about 25 calls, roughly $0.05 at gpt-4.1-mini prices (Nov 2026).
+  300 uploads is about 25 calls, roughly $0.015 at gpt-6-luna prices ($0.10 / $0.50 per million
+  input / output tokens, Dec 2026).
 
 ## Picks: For you (RefreshPicksUseCase, Milestone 6)
 
@@ -455,7 +459,7 @@ stay, with tags).
 - Applying a different region choice on the Picks tab saves it on the persona and starts a Refresh.
 - Cost per Refresh: 4 searches (400 units) + about 8 detail calls = **about 408 units** (measured on
   the phone: 405-406), and 2 OpenAI calls (3 when the ranking is topped up) (measured: about 5,000 prompt and 450-900 completion
-  tokens, about $0.003 at gpt-4.1-mini prices).
+  tokens, about $0.001 at gpt-6-luna prices).
   "Show more" and reopening cost nothing.
 
 ## Picks: Roadmap (BuildRoadmapUseCase, Milestone 6.1)
