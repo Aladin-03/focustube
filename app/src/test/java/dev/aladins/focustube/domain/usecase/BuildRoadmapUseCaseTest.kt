@@ -141,6 +141,57 @@ class BuildRoadmapUseCaseTest {
         assertEquals(null, rig.buildRoadmap.observe(1).first().error)
     }
 
+    /** OpenAI plans only [names] (each searching "<topic> <stage>"); other calls answer as usual. */
+    private fun PicksTestRig.planOnly(vararg names: String) {
+        val good = openAi.answer
+        openAi.answer = { request ->
+            if (FakeOpenAiApi.isPlan(request)) {
+                val stages = names.joinToString(",") { """{"name":"$it","learn":"Learn $it","search":"licks $it"}""" }
+                """{"stages":[$stages]}"""
+            } else {
+                good(request)
+            }
+        }
+    }
+
+    @Test
+    fun aTwoStagePlanBuilds_withTwoSearches() = runTest {
+        val rig = rig()
+        rig.planOnly("Beginner", "Intermediate")
+        val id = rig.build("Learn blues guitar licks. Beginner.")
+        val roadmap = rig.roadmaps.observe(id).first()!!
+        assertEquals(listOf(StageName.Beginner, StageName.Intermediate), roadmap.stages.map { it.name })
+        assertEquals(2, rig.api.searchCalls)
+        assertEquals(1, rig.planCalls)
+    }
+
+    @Test
+    fun oneUsableStage_isTooFewStages_notABadAnswer_andSavesNothing() = runTest {
+        val rig = rig()
+        rig.planOnly("Beginner", "Beginner", "Expert") // a repeat and an unknown name don't count
+        assertEquals(AppResult.Failure(AppError.TooFewStages), rig.buildRoadmap(1, "Learn guitar", usGb))
+        assertEquals(2, rig.planCalls) // asked once more first
+        assertEquals(0L, rig.api.unitsSpent)
+        assertEquals(AppError.TooFewStages, rig.buildRoadmap.observe(1).first().error)
+        assertTrue(rig.roadmaps.observeSummaries(1).first().isEmpty())
+    }
+
+    @Test
+    fun anUnreadablePlanIsStillABadAnswer() = runTest {
+        val rig = rig()
+        val good = rig.openAi.answer
+        rig.openAi.answer = { request -> if (FakeOpenAiApi.isPlan(request)) "not json" else good(request) }
+        assertEquals(AppResult.Failure(AppError.OpenAiBadResponse), rig.buildRoadmap(1, "Learn guitar", usGb))
+    }
+
+    @Test
+    fun thePlanPromptStartsAtTheNamedLevel() {
+        val system = dev.aladins.focustube.data.remote.openai.prompts.PlanRoadmapPrompt.SYSTEM
+        assertTrue(system.contains("2 to 5 stages"))
+        assertTrue(system.contains("If the topic or goal names the learner's level, start at that level"))
+        assertEquals(2, dev.aladins.focustube.data.remote.openai.prompts.PlanRoadmapPrompt.VERSION)
+    }
+
     @Test
     fun tooLittleQuotaOrNoKey_refusesBeforeSpendingAnything() = runTest {
         val rig = rig()

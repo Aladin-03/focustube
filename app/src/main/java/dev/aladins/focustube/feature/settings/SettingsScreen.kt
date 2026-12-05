@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.BuildConfig
 import dev.aladins.focustube.R
+import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.designsystem.components.FtTextButton
 import dev.aladins.focustube.core.designsystem.components.FtTopBar
 import dev.aladins.focustube.core.designsystem.components.SettingsDivider
@@ -33,11 +34,16 @@ import dev.aladins.focustube.core.designsystem.components.Tag
 import dev.aladins.focustube.core.designsystem.components.TagStyle
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.KeySheet
+import dev.aladins.focustube.core.ui.KeyStatusText
 import dev.aladins.focustube.core.ui.RegionSheet
-import dev.aladins.focustube.core.ui.errorText
+import dev.aladins.focustube.core.ui.keyTexts
+import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.KeyCheck
+import dev.aladins.focustube.domain.model.KeySource
+import dev.aladins.focustube.domain.model.KeyState
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.Region
-import dev.aladins.focustube.feature.settings.components.OpenAiKeySheet
 import java.text.NumberFormat
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -50,20 +56,27 @@ data class SettingsActions(
     val onBack: () -> Unit,
     val onDefaultRegionsApply: (List<Region>) -> Unit,
     val onOpenArchived: () -> Unit,
-    val onSaveOpenAiKey: (String) -> Unit,
-    val onTestOpenAiKey: () -> Unit,
-    val onRemoveOpenAiKey: () -> Unit
+    val onSaveKey: (ApiKey, String) -> Unit,
+    val onTestKey: (ApiKey) -> Unit,
+    val onRemoveKey: (ApiKey) -> Unit,
+    val onHowToGet: (ApiKey) -> Unit
 )
 
 /**
- * Settings (17): AI (OpenAI key with Test and its status), Videos (default regions, YouTube daily
- * limit), Personas (archived, backup), version. The key is never shown, only whether it is saved.
+ * Settings (17): Keys (YouTube and OpenAI, each with Test and its status), Videos (default regions,
+ * YouTube daily limit), Personas (archived, backup), version. A key is never shown, only whether it
+ * is saved. [openKey] opens that key's sheet straight away (Add key on the missing-key screen).
  */
 @Composable
-fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    modifier: Modifier = Modifier,
+    openKey: ApiKey? = null
+) {
     val spacing = FocusTubeTheme.spacing
     var regionSheetOpen by rememberSaveable { mutableStateOf(false) }
-    var keySheetOpen by rememberSaveable { mutableStateOf(false) }
+    var keySheet by rememberSaveable { mutableStateOf(openKey) }
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         FtTopBar(title = stringResource(R.string.settings_title), onBack = actions.onBack)
         Column(
@@ -71,30 +84,10 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal, vertical = spacing.sm)
         ) {
-            SettingsGroup(label = stringResource(R.string.settings_group_ai)) {
-                SettingsRow(
-                    title = stringResource(R.string.settings_openai_key),
-                    value =
-                        if (state.hasOpenAiKey) {
-                            stringResource(R.string.settings_openai_key_saved)
-                        } else {
-                            stringResource(R.string.settings_openai_key_not_set)
-                        },
-                    onClick = { keySheetOpen = true }
-                )
-                if (state.hasOpenAiKey) {
-                    SettingsDivider()
-                    SettingsRow(
-                        title = stringResource(R.string.settings_openai_key_test),
-                        supporting = { KeyCheckText(state.keyCheck) },
-                        trailing = {
-                            FtTextButton(
-                                text = stringResource(R.string.action_test),
-                                onClick = actions.onTestOpenAiKey,
-                                enabled = state.keyCheck != KeyCheck.Checking
-                            )
-                        }
-                    )
+            SettingsGroup(label = stringResource(R.string.settings_group_keys)) {
+                ApiKey.entries.forEachIndexed { i, key ->
+                    if (i > 0) SettingsDivider()
+                    KeyRows(key, state.key(key), onOpen = { keySheet = key }, onTest = { actions.onTestKey(key) })
                 }
             }
             Spacer(Modifier.height(spacing.xxl))
@@ -144,41 +137,57 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             onDismiss = { regionSheetOpen = false }
         )
     }
-    if (keySheetOpen) {
-        OpenAiKeySheet(
-            hasKey = state.hasOpenAiKey,
+    keySheet?.let { key ->
+        KeySheet(
+            key = key,
+            hasKey = state.key(key).hasKey,
             onSave = {
-                keySheetOpen = false
-                actions.onSaveOpenAiKey(it)
+                keySheet = null
+                actions.onSaveKey(key, it)
             },
             onRemove = {
-                keySheetOpen = false
-                actions.onRemoveOpenAiKey()
+                keySheet = null
+                actions.onRemoveKey(key)
             },
-            onDismiss = { keySheetOpen = false }
+            onHowToGet = {
+                keySheet = null
+                actions.onHowToGet(key)
+            },
+            onDismiss = { keySheet = null }
         )
     }
 }
 
-/** "Key works" / "Checking…" / what went wrong / "Not tested yet". */
+/** One key: its row ("Saved" / "Not set" / "Developer key (debug build)") and, if there is one, its Test row. */
 @Composable
-private fun KeyCheckText(check: KeyCheck) {
-    val text =
-        when (check) {
-            KeyCheck.NotTested -> stringResource(R.string.settings_openai_key_not_tested)
-            KeyCheck.Checking -> stringResource(R.string.settings_openai_key_checking)
-            KeyCheck.Works -> stringResource(R.string.settings_openai_key_works)
-            is KeyCheck.Failed -> errorText(check.error).title
-        }
-    Text(
-        text = text,
-        style = FocusTubeTheme.typography.meta,
-        color = if (check is KeyCheck.Works) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        }
+private fun KeyRows(key: ApiKey, state: KeyState, onOpen: () -> Unit, onTest: () -> Unit) {
+    val texts = keyTexts(key)
+    SettingsRow(
+        title = stringResource(texts.name),
+        value =
+            stringResource(
+                when (state.source) {
+                    KeySource.Saved -> R.string.key_saved
+                    KeySource.Developer -> R.string.key_developer
+                    KeySource.None -> R.string.key_not_set
+                }
+            ),
+        onClick = onOpen
     )
+    if (state.hasKey) {
+        SettingsDivider()
+        SettingsRow(
+            title = stringResource(texts.test),
+            supporting = { KeyStatusText(key, state.check) },
+            trailing = {
+                FtTextButton(
+                    text = stringResource(R.string.action_test),
+                    onClick = onTest,
+                    enabled = state.check != KeyCheck.Checking
+                )
+            }
+        )
+    }
 }
 
 @Composable
@@ -221,10 +230,10 @@ private fun SettingsScreenPreview() {
             state = SettingsUiState(
                 quota = QuotaStatus(1240, 10_000, Instant.fromEpochMilliseconds(0), false),
                 archivedCount = 1,
-                hasOpenAiKey = true,
-                keyCheck = KeyCheck.Works
+                youTubeKey = KeyState(KeySource.Developer, KeyCheck.Works),
+                openAiKey = KeyState(KeySource.Saved, KeyCheck.Failed(AppError.OpenAiKeyRejected))
             ),
-            actions = SettingsActions({}, {}, {}, {}, {}, {})
+            actions = SettingsActions({}, {}, {}, { _, _ -> }, {}, {}, {})
         )
     }
 }

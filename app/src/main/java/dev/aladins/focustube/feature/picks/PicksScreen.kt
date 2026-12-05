@@ -22,7 +22,9 @@ import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.SegmentedTabs
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.MissingKeyState
 import dev.aladins.focustube.core.ui.PickUndo
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.feature.picks.components.ForYouContent
@@ -44,7 +46,8 @@ data class PicksActions(
     val onUndo: () -> Unit,
     val onUndoDismissed: () -> Unit,
     val onAddGoal: () -> Unit,
-    val onOpenSettings: () -> Unit,
+    val onAddKey: (ApiKey) -> Unit,
+    val onHowToGet: (ApiKey) -> Unit,
     val onOpenSearch: () -> Unit,
     /** Opens a saved roadmap (screen 21). */
     val onOpenRoadmap: (OpenRoadmap) -> Unit = {}
@@ -52,7 +55,7 @@ data class PicksActions(
 
 /**
  * Picks tab. No goal: screen 06, no tabs. Otherwise SegmentedTabs For you / Roadmap; without an
- * OpenAI key both views show screen 19; Roadmap shows the roadmap list (20).
+ * OpenAI or YouTube key both views show screen 19; Roadmap shows the roadmap list (20).
  */
 @Composable
 fun PicksScreen(state: PicksUiState, actions: PicksActions, modifier: Modifier = Modifier) {
@@ -98,18 +101,13 @@ fun PicksScreen(state: PicksUiState, actions: PicksActions, modifier: Modifier =
                     )
                 )
                 when {
-                    !state.hasKey ->
-                        EmptyState(
-                            title = stringResource(R.string.picks_no_key_title),
-                            message = stringResource(R.string.picks_no_key_message),
-                            icon = FocusTubeIcons.Settings,
-                            actionLabel = stringResource(R.string.action_open_settings),
-                            onAction = actions.onOpenSettings,
-                            linkLabel = stringResource(R.string.action_use_classic_search),
-                            onLink = actions.onOpenSearch
-                        )
+                    !state.hasKeys ->
+                        MissingKeyState(state.missingKeys, actions.onAddKey, actions.onHowToGet)
 
-                    state.view == PicksView.Roadmap -> RoadmapListRoute(onOpenRoadmap = actions.onOpenRoadmap)
+                    state.view == PicksView.Roadmap -> RoadmapListRoute(
+                        onOpenRoadmap = actions.onOpenRoadmap,
+                        onAddKey = actions.onAddKey
+                    )
 
                     else -> ForYouContent(state, actions)
                 }
@@ -120,7 +118,7 @@ fun PicksScreen(state: PicksUiState, actions: PicksActions, modifier: Modifier =
 }
 
 /** Callbacks that do nothing (previews and tests). */
-internal val NoPicksActions = PicksActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+internal val NoPicksActions = PicksActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
 @PreviewLightDark
 @Composable

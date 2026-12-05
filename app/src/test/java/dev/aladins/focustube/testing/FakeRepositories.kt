@@ -3,9 +3,12 @@ package dev.aladins.focustube.testing
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.local.entity.VideoEntity
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedSection
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.KeyCheck
+import dev.aladins.focustube.domain.model.KeySource
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.RecentSearch
@@ -22,10 +25,11 @@ import dev.aladins.focustube.domain.repository.VideoRepository
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** Settings in memory: default regions, the OpenAI key, collapsed feed sections per persona. */
+/** Settings in memory: default regions, both keys and their checks, collapsed feed sections per persona. */
 class FakeSettingsRepository(initial: List<Region> = Region.Defaults) : SettingsRepository {
     private val regions = MutableStateFlow(initial)
     val collapsed = MutableStateFlow<Map<Long, Set<FeedSection>>>(emptyMap())
@@ -37,20 +41,56 @@ class FakeSettingsRepository(initial: List<Region> = Region.Defaults) : Settings
     }
 
     val openAiKey = MutableStateFlow<String?>(null)
+
+    /** Starts with a key, as tabs did before keys were the user's own; tests of the no-key states clear it. */
+    val youTubeKey = MutableStateFlow<String?>("test-youtube-key")
+    val developerKey = MutableStateFlow(false)
     var keyTestResult: AppResult<Unit> = AppResult.Success(Unit)
+    val checks = MutableStateFlow<Map<ApiKey, KeyCheck>>(emptyMap())
+    val introSeen = MutableStateFlow(false)
+    val tested = mutableListOf<ApiKey>()
 
-    override fun observeHasOpenAiKey(): Flow<Boolean> = openAiKey.map { it != null }
+    private fun flowOf(key: ApiKey) = if (key == ApiKey.YouTube) youTubeKey else openAiKey
 
-    override suspend fun setOpenAiKey(key: String) {
-        openAiKey.value = key.trim()
+    override fun observeKeySource(key: ApiKey): Flow<KeySource> = combine(flowOf(key), developerKey) { saved, dev ->
+        when {
+            saved != null -> KeySource.Saved
+            key == ApiKey.YouTube && dev -> KeySource.Developer
+            else -> KeySource.None
+        }
     }
 
-    override suspend fun clearOpenAiKey() {
-        openAiKey.value = null
+    override fun observeKeyCheck(key: ApiKey): Flow<KeyCheck> = checks.map { it[key] ?: KeyCheck.NotTested }
+
+    override suspend fun saveAndTestKey(key: ApiKey, value: String) {
+        if (value.isBlank()) return
+        flowOf(key).value = value.trim()
+        testKey(key)
     }
 
-    override suspend fun testOpenAiKey(): AppResult<Unit> =
-        if (openAiKey.value == null) AppResult.Failure(AppError.NoOpenAiKey) else keyTestResult
+    override suspend fun testKey(key: ApiKey) {
+        tested += key
+        val result = if (flowOf(key).value == null && !(key == ApiKey.YouTube && developerKey.value)) {
+            AppResult.Failure(if (key == ApiKey.YouTube) AppError.NoYouTubeKey else AppError.NoOpenAiKey)
+        } else {
+            keyTestResult
+        }
+        checks.update {
+            it + (key to if (result is AppResult.Failure) KeyCheck.Failed(result.error) else KeyCheck.Works)
+        }
+    }
+
+    override suspend fun removeKey(key: ApiKey) {
+        flowOf(key).value = null
+        if (key == ApiKey.YouTube) developerKey.value = false
+        checks.update { it + (key to KeyCheck.NotTested) }
+    }
+
+    override fun observeKeysIntroSeen(): Flow<Boolean> = introSeen
+
+    override suspend fun setKeysIntroSeen() {
+        introSeen.value = true
+    }
 
     override fun observeCollapsedSections(personaId: Long): Flow<Set<FeedSection>> =
         collapsed.map { it[personaId].orEmpty() }

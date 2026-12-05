@@ -1,6 +1,7 @@
 package dev.aladins.focustube.feature.player
 
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
 
@@ -17,6 +18,10 @@ data class PlayerUiState(
     val hasEnded: Boolean = false,
     /** YouTube's player refused the video (not embeddable, removed...). */
     val isUnplayable: Boolean = false,
+    /** No internet: the player can't load, so the offline message covers it. */
+    val isOffline: Boolean = false,
+    /** Changes when the phone comes back online, so the player loads again (at [positionSeconds]). */
+    val playerKey: Int = 0,
     /** Where playback is (starts at the saved position for a video not yet watched). */
     val positionSeconds: Float = 0f,
     /** In the current persona's Watch later. */
@@ -44,5 +49,7 @@ data class PlayerActions(
     /** Thumbs up or down (personas with a goal). */
     val onThumb: (Thumb) -> Unit,
     /** Opens the video's channel page. */
-    val onOpenChannel: (String) -> Unit
+    val onOpenChannel: (String) -> Unit,
+    /** Opens Settings at a key that's missing or was refused. */
+    val onAddKey: (ApiKey) -> Unit = {}
 )

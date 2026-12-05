@@ -7,19 +7,23 @@ and not published on the Play Store. Built with Kotlin and Jetpack Compose.
 
 ## Setup
 
-Requirements: Android Studio (or JDK 17+ and the Android SDK with platform 37), and a YouTube Data
-API v3 key.
+Requirements: Android Studio (or JDK 17+ and the Android SDK with platform 37).
+
+**No key ships in the app.** Each user pastes their own YouTube Data API v3 key and (optionally)
+OpenAI key in the app: on first open, or in Settings > Keys. The app explains how to get each one.
 
 1. Clone the repository.
-2. Add your YouTube key to `local.properties` in the project root (this file is git-ignored and
-   must never be committed):
+2. Optional, for development: a developer YouTube key in `local.properties` in the project root
+   (git-ignored, never committed). Only the **debug** build reads it, as a fallback when no key is
+   saved in the app; staging and release builds never contain a key.
 
    ```
    YOUTUBE_API_KEY=your-key-here
    ```
 
-   Without a key, debug builds still work: Gradle prints a warning and YouTube features show
-   "YouTube key missing". Release builds fail until the key is set.
+   Removing the YouTube key in the debug app's Settings switches the developer key off, so the
+   "no key" screens can be seen. Switch it back on with
+   `adb shell am broadcast -n dev.aladins.focustube.debug/dev.aladins.focustube.debug.DebugKeysReceiver --es devkey on`.
 3. Turn on the secret check that runs before every commit:
 
    ```
@@ -36,7 +40,16 @@ API v3 key.
    ./gradlew spotlessApply       # format the code
    ```
 
-The OpenAI key is never part of the build: each user enters their own in the app's Settings.
+### Release builds
+
+A release APK is signed with a keystore kept outside the repo. Create `keystore.properties` in the
+project root (git-ignored, never committed) with four entries: `storeFile` (the keystore's absolute
+path), `storePassword`, `keyAlias` and `keyPassword`.
+
+Without it, only release packaging fails, with a message saying so. `./gradlew assembleRelease`
+then runs `verifyReleaseHasNoKey`, which fails if the APK contains anything that looks like a key.
+Publishing a version: see [RELEASING.md](RELEASING.md). APKs are attached to GitHub Releases, never
+committed.
 
 ## Docs
 

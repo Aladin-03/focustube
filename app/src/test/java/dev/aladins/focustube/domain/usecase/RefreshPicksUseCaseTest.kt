@@ -200,6 +200,49 @@ class RefreshPicksUseCaseTest {
     }
 
     @Test
+    fun theRegionTurnMovesOnlyWhenABatchIsSaved_everyFailureLeavesIt() = runTest {
+        val rig = rig()
+        val six = listOf("US", "GB", "DE", "FR", "ES", "IT").map(::Region)
+        rig.personas.setRegions(1, six)
+        rig.refresh(1)
+        assertEquals(listOf("US", "GB", "DE", "FR"), rig.api.searchedRegions)
+        val good = rig.openAi.answer
+
+        // Phrases unreadable (before any search).
+        rig.openAi.answer = { request -> if (FakeOpenAiApi.isPhrases(request)) "not json" else good(request) }
+        assertEquals(AppResult.Failure(AppError.OpenAiBadResponse), rig.refresh(1))
+        rig.openAi.answer = good
+        // Offline during the searches.
+        rig.api.failWith = IOException("offline")
+        assertEquals(AppResult.Failure(AppError.Network), rig.refresh(1))
+        rig.api.failWith = null
+        // Offline while fetching the details (after the searches ran).
+        val base = rig.api.videoFor
+        rig.api.videoFor = { throw IOException("offline") }
+        assertEquals(AppResult.Failure(AppError.Network), rig.refresh(1))
+        rig.api.videoFor = base
+        // Too little quota, and no key: refused before searching.
+        rig.quota.status.value = rig.quota.status.value.copy(usedToday = 9_590)
+        assertEquals(AppResult.Failure(AppError.NotEnoughQuota), rig.refresh(1))
+        rig.quota.status.value = rig.quota.status.value.copy(usedToday = 0)
+        rig.settings.openAiKey.value = null
+        assertEquals(AppResult.Failure(AppError.NoOpenAiKey), rig.refresh(1))
+        rig.settings.openAiKey.value = "test-openai-key"
+        // Ranking unreadable after a full search: the next full Refresh still starts at ES.
+        rig.openAi.answer = { request -> if (FakeOpenAiApi.isRank(request)) "not json" else good(request) }
+        assertEquals(AppResult.Failure(AppError.OpenAiBadResponse), rig.refresh(1))
+        assertEquals(listOf("ES", "IT", "US", "GB"), rig.api.searchedRegions.takeLast(4))
+        val searches = rig.api.searchCalls
+
+        // Try again only ranks (no searches) and saves: the turn moves on once.
+        rig.openAi.answer = good
+        assertEquals(AppResult.Success(Unit), rig.refresh(1))
+        assertEquals(searches, rig.api.searchCalls)
+        rig.refresh(1)
+        assertEquals(listOf("DE", "FR", "ES", "IT"), rig.api.searchedRegions.takeLast(4))
+    }
+
+    @Test
     fun aNetworkErrorMidwaySavesNothing() = runTest {
         val rig = rig()
         rig.refresh(1)

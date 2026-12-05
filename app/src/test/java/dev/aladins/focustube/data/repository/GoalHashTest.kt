@@ -8,9 +8,10 @@ class GoalHashTest {
     private val goal = "Learn rock songs and pentatonic soloing. Intermediate."
 
     @Test
-    fun forScoresIsUnchangedSince51_soSavedScoresStayValid() {
-        // The hash Milestone 5.1 saved on the phone for this goal (video_relevance.goal_hash).
-        assertEquals("d03e0dd7cbb9ad78", GoalHash.forScores(goal))
+    fun forScoresIsPinned_soSavedScoresOnlyGoStaleOnPurpose() {
+        // goal|v<prompt version>|<model>, as since Milestone 5.1. It was "d03e0dd7cbb9ad78" with
+        // gpt-4.1-mini; the switch to gpt-6-luna (Milestone 9) makes those scores get redone once.
+        assertEquals("4530f04ea1cbe201", GoalHash.forScores(goal))
     }
 
     @Test

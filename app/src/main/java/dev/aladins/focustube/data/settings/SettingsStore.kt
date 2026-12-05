@@ -1,20 +1,21 @@
 package dev.aladins.focustube.data.settings
 
+import dev.aladins.focustube.domain.model.ApiKey
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Secret settings, stored encrypted on the phone: the OpenAI key each user types in Settings.
- * The key never leaves this store except to go into the Authorization header of an OpenAI call,
- * and is never logged.
+ * Secret settings, stored encrypted on the phone: the YouTube and OpenAI keys each user pastes in
+ * the app. Both go through the same functions. A key never leaves this store except to go into a
+ * YouTube or OpenAI request, and is never logged.
  */
 interface SettingsStore {
-    /** Whether a key is saved (without reading it). */
-    val hasOpenAiKey: Flow<Boolean>
+    /** Whether [key] is saved (without reading it). */
+    fun hasKey(key: ApiKey): Flow<Boolean>
 
-    /** The saved key, or null if none (or it can no longer be decrypted). */
-    suspend fun openAiKey(): String?
+    /** The saved [key], or null if none (or it can no longer be decrypted). */
+    suspend fun key(key: ApiKey): String?
 
-    suspend fun setOpenAiKey(key: String)
+    suspend fun setKey(key: ApiKey, value: String)
 
-    suspend fun clearOpenAiKey()
+    suspend fun clearKey(key: ApiKey)
 }

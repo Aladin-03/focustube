@@ -45,7 +45,7 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.dayHeaderText
 import dev.aladins.focustube.core.ui.stoppedAtText
 import dev.aladins.focustube.core.ui.totalTimeText
-import dev.aladins.focustube.core.ui.videoMetaText
+import dev.aladins.focustube.core.ui.videoMetaDetails
 import dev.aladins.focustube.domain.model.HistoryEntry
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.model.WatchLaterItem
@@ -227,7 +227,8 @@ private fun LibraryRow(
 ) {
     VideoRow(
         title = video.title,
-        meta = videoMetaText(video, now),
+        channel = video.channelTitle,
+        meta = videoMetaDetails(video, now),
         thumbnailUrl = video.thumbnailUrl,
         durationSeconds = video.durationSeconds,
         progress = progress?.fraction,

@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.aladins.focustube.HangWatchRule
 import dev.aladins.focustube.data.local.database.FocusTubeDatabase
 import dev.aladins.focustube.data.local.entity.FeedbackEntity
 import dev.aladins.focustube.data.local.entity.HiddenChannelEntity
@@ -29,8 +30,12 @@ import org.junit.runner.RunWith
 class MigrationTest {
     private val dbName = "migration-test.db"
 
-    /** Outside the helper: once it has deleted the test database, Room's empty lock files go too. */
+    /** Outermost: a test that blocks fails after a minute with every thread's stack in logcat. */
     @get:Rule(order = 0)
+    val hangWatch = HangWatchRule()
+
+    /** Outside the helper: once it has deleted the test database, Room's empty lock files go too. */
+    @get:Rule(order = 1)
     val lockFiles = object : ExternalResource() {
         override fun after() {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -40,7 +45,7 @@ class MigrationTest {
         }
     }
 
-    @get:Rule(order = 1)
+    @get:Rule(order = 2)
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), FocusTubeDatabase::class.java)
 
     @Test

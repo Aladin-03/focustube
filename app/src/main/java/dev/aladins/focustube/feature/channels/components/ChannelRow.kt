@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.common.format.compactCount
 import dev.aladins.focustube.core.designsystem.components.ChannelAvatar
+import dev.aladins.focustube.core.designsystem.components.META_SEPARATOR
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
-import dev.aladins.focustube.core.ui.META_SEPARATOR
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.domain.model.Channel
 import kotlin.time.Instant

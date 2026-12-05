@@ -14,6 +14,7 @@ import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
 import dev.aladins.focustube.data.repository.DefaultChannelRepository
 import dev.aladins.focustube.data.repository.DefaultRelevanceRepository
+import dev.aladins.focustube.data.settings.KeyStatus
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.SettingsRepository
 import dev.aladins.focustube.domain.usecase.SyncChannelFeedUseCase
@@ -255,11 +256,11 @@ class ChannelTestRig(
         DefaultChannelRepository(
             dao = dao,
             videoDao = videoDao,
-            youTube = YouTubeDataSource(api, json),
+            youTube = YouTubeDataSource(api, json, KeyStatus()),
             transaction = DirectTransactionRunner,
             clock = clock
         )
-    val relevance = DefaultRelevanceRepository(relevanceDao, OpenAiDataSource(openAi, store, json), clock)
+    val relevance = DefaultRelevanceRepository(relevanceDao, OpenAiDataSource(openAi, store, json, KeyStatus()), clock)
 
     /** The feed sync over this rig's repositories; background runs go to [scope]. */
     fun sync(

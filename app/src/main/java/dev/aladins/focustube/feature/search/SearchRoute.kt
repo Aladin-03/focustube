@@ -5,12 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.aladins.focustube.domain.model.ApiKey
 
 /** Entry point for the Search tab (AI search 11, Classic search 12). */
 @Composable
 fun SearchRoute(
     onOpenVideo: (String) -> Unit,
-    onOpenSettings: () -> Unit,
+    onAddKey: (ApiKey) -> Unit,
+    onHowToGet: (ApiKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel()
 ) {
@@ -31,7 +33,8 @@ fun SearchRoute(
                 onToggleWatchLater = viewModel::onToggleWatchLater,
                 onModeChange = viewModel::onModeChange,
                 onTryAgain = viewModel::onTryAgain,
-                onOpenSettings = onOpenSettings,
+                onAddKey = onAddKey,
+                onHowToGet = onHowToGet,
                 onToggleComplete = viewModel::onToggleComplete,
                 onThumbDown = viewModel::onThumbDown,
                 onNeverShowChannel = viewModel::onNeverShowChannel,

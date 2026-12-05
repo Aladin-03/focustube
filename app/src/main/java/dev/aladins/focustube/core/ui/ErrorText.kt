@@ -8,16 +8,33 @@ import dev.aladins.focustube.R
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 
-/** What to show for an [AppError]: an icon, a title and what to do. */
-data class ErrorText(val title: String, val message: String, @DrawableRes val icon: Int)
+/**
+ * What to show for an [AppError]: an icon, a title and what to do. [line] is the one-line form for
+ * places where title and message share a line (InfoBox, snackbar, the Settings key test).
+ */
+data class ErrorText(val title: String, val message: String, @DrawableRes val icon: Int, val line: String)
 
-/** The resources behind an [ErrorText]: one mapping for every screen (and testable without a UI). */
-data class ErrorTextRes(@StringRes val title: Int, @StringRes val message: Int, @DrawableRes val icon: Int)
+/**
+ * The resources behind an [ErrorText]: one mapping for every screen (and testable without a UI).
+ * [line] is set only when "Title. Message" would repeat itself; it then replaces that one-line form.
+ */
+data class ErrorTextRes(
+    @StringRes val title: Int,
+    @StringRes val message: Int,
+    @DrawableRes val icon: Int,
+    @StringRes val line: Int? = null
+)
 
 /** Plain-language text for every [AppError] (copy style: what happened and what to do). */
 @Composable
-fun errorText(error: AppError): ErrorText =
-    errorTextRes(error).let { ErrorText(stringResource(it.title), stringResource(it.message), it.icon) }
+fun errorText(error: AppError): ErrorText = errorTextRes(error).let { res ->
+    val title = stringResource(res.title)
+    val message = stringResource(res.message)
+    ErrorText(title, message, res.icon, res.line?.let { stringResource(it) } ?: oneLine(title, message))
+}
+
+/** "Title. Message", without a double full stop when the title already ends with one. */
+fun oneLine(title: String, message: String): String = "${title.trimEnd().removeSuffix(".")}. $message"
 
 /** Which title, message and icon each [AppError] shows. Every screen goes through [errorText]. */
 fun errorTextRes(error: AppError): ErrorTextRes = when (error) {
@@ -29,21 +46,23 @@ fun errorTextRes(error: AppError): ErrorTextRes = when (error) {
 
     AppError.QuotaExceeded -> ErrorTextRes(R.string.limit_title, R.string.limit_message, FocusTubeIcons.Clock)
 
+    // One line: the message alone ("Not enough left today. Not enough of today's..." repeated itself).
     AppError.NotEnoughQuota -> ErrorTextRes(
         R.string.error_not_enough_quota_title,
         R.string.error_not_enough_quota_message,
-        FocusTubeIcons.Clock
+        FocusTubeIcons.Clock,
+        line = R.string.error_not_enough_quota_message
     )
 
-    AppError.MissingYouTubeKey -> ErrorTextRes(
-        R.string.error_key_missing_title,
-        R.string.error_key_missing_message,
+    AppError.NoYouTubeKey -> ErrorTextRes(
+        R.string.error_no_youtube_key_title,
+        R.string.error_no_youtube_key_message,
         FocusTubeIcons.Info
     )
 
-    AppError.KeyRejected -> ErrorTextRes(
-        R.string.error_key_rejected_title,
-        R.string.error_key_rejected_message,
+    AppError.YouTubeKeyRejected -> ErrorTextRes(
+        R.string.error_youtube_key_rejected_title,
+        R.string.error_youtube_key_rejected_message,
         FocusTubeIcons.Info
     )
 
@@ -59,15 +78,23 @@ fun errorTextRes(error: AppError): ErrorTextRes = when (error) {
         FocusTubeIcons.Info
     )
 
+    // One line: the message alone (it already starts with "OpenAI is busy").
     AppError.OpenAiBusy -> ErrorTextRes(
         R.string.error_openai_busy_title,
         R.string.error_openai_busy_message,
-        FocusTubeIcons.Clock
+        FocusTubeIcons.Clock,
+        line = R.string.error_openai_busy_message
     )
 
     AppError.OpenAiBadResponse -> ErrorTextRes(
         R.string.error_openai_bad_response_title,
         R.string.error_openai_bad_response_message,
+        FocusTubeIcons.Info
+    )
+
+    AppError.TooFewStages -> ErrorTextRes(
+        R.string.error_too_few_stages_title,
+        R.string.error_too_few_stages_message,
         FocusTubeIcons.Info
     )
 

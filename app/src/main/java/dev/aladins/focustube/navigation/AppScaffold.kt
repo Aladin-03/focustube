@@ -51,7 +51,8 @@ import dev.aladins.focustube.domain.model.Persona
  * screens, a navigation rail on the left from medium width up. Full-screen routes (Welcome,
  * Personas, Settings...) draw their own top bar and hide the tabs.
  *
- * Starts on Welcome when there is no persona ([AppUiState.NeedsWelcome]), otherwise on the
+ * Starts on the keys welcome on first open ([AppUiState.NeedsKeysIntro]), on Welcome when there is
+ * no persona ([AppUiState.NeedsWelcome]), otherwise on the
  * persona's start tab. Whenever the current persona changes (created, switched, or the current
  * one archived), the back stack is cleared and the new persona's start tab becomes its root.
  *
@@ -59,15 +60,21 @@ import dev.aladins.focustube.domain.model.Persona
  * stays in one place in the tree so screens keep their state when the bars appear or disappear.
  *
  * @param appState never [AppUiState.Loading]: the splash screen covers that.
+ * @param hasYouTubeKey false hides + on Channels (the missing-key screen covers that tab).
  */
 @Composable
 fun AppScaffold(
     appState: AppUiState,
     modifier: Modifier = Modifier,
+    hasYouTubeKey: Boolean = true,
     navController: NavHostController = rememberNavController()
 ) {
     val persona = (appState as? AppUiState.Ready)?.persona
-    val startDestination: Route = remember { persona?.startTab()?.route ?: Route.Welcome }
+    val startDestination: Route =
+        remember {
+            persona?.startTab()?.route
+                ?: if (appState == AppUiState.NeedsKeysIntro) Route.KeysWelcome else Route.Welcome
+        }
     var rootTab by rememberSaveable { mutableStateOf(persona?.startTab() ?: TopLevelDestination.PICKS) }
     var shownPersonaId by rememberSaveable { mutableStateOf(persona?.id) }
 
@@ -84,7 +91,8 @@ fun AppScaffold(
     val currentTab = currentDestination?.topLevelDestination()
     // Before the first destination is known, follow the start destination so bars don't flicker.
     val showTabs =
-        persona != null && (currentTab != null || (currentDestination == null && startDestination != Route.Welcome))
+        persona != null &&
+            (currentTab != null || (currentDestination == null && persona.startTab().route == startDestination))
     // A roadmap keeps the tabs (it belongs to Picks) but draws its own top bar.
     val ownTopBar = currentDestination?.hasRoute<Route.Roadmap>() == true
     // The player handles its own insets and goes edge to edge (full screen in landscape).
@@ -144,9 +152,9 @@ fun AppScaffold(
                         PersonaTopBar(
                             persona = persona,
                             onPersonaClick = { navController.navigate(Route.Personas) { launchSingleTop = true } },
-                            onSettingsClick = { navController.navigate(Route.Settings) { launchSingleTop = true } },
+                            onSettingsClick = { navController.openSettings() },
                             onAddChannel =
-                                if (currentTab == TopLevelDestination.CHANNELS) {
+                                if (currentTab == TopLevelDestination.CHANNELS && hasYouTubeKey) {
                                     { navController.navigate(Route.AddChannel) { launchSingleTop = true } }
                                 } else {
                                     null

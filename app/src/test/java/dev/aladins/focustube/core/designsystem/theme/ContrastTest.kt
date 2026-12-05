@@ -48,6 +48,25 @@ class ContrastTest {
         assertReadable("$theme pine on pineSoft", pine, pineSoft)
         assertReadable("$theme amberInk on amberSoft", amberInk, amberSoft)
         assertReadable("$theme amberTagInk on amberSoft", amberTagInk, amberSoft)
+        // Milestone 9: the rest of the pairs the screens use.
+        assertReadable("$theme ink on surface2 (reason box, sheets)", ink, surface2)
+        assertReadable("$theme pine on paper (links, Show more, Key works)", pine, paper)
+        assertReadable("$theme pine on surface (text buttons in cards and sheets)", pine, surface)
+        assertReadable("$theme pine on surface2 (selected icons in the reason box)", pine, surface2)
+        assertReadable("$theme amberInk on surface (field errors)", amberInk, surface)
+        assertReadable("$theme amberInk on paper (field error text)", amberInk, paper)
+    }
+
+    /** The duration badge: white mono text on the 80% scrim, over the worst case, a white thumbnail. */
+    @Test
+    fun durationBadgeIsReadableOverAWhiteThumbnail() {
+        val a = VideoScrim.alpha
+        val over = Color(
+            red = VideoScrim.red * a + (1 - a),
+            green = VideoScrim.green * a + (1 - a),
+            blue = VideoScrim.blue * a + (1 - a)
+        )
+        assertReadable("white on videoScrim over white", Color.White, over)
     }
 
     @Test

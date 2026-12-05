@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,12 +42,16 @@ import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.FtFilterChip
 import dev.aladins.focustube.core.designsystem.components.FtTextButton
 import dev.aladins.focustube.core.designsystem.components.FtTopBar
+import dev.aladins.focustube.core.designsystem.components.InfoBox
 import dev.aladins.focustube.core.designsystem.components.LimitBanner
+import dev.aladins.focustube.core.designsystem.components.META_SEPARATOR
 import dev.aladins.focustube.core.designsystem.components.SecondaryButton
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
-import dev.aladins.focustube.core.ui.META_SEPARATOR
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.errorText
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Video
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -56,6 +61,7 @@ import kotlin.time.Instant
 fun ChannelRoute(
     onBack: () -> Unit,
     onOpenVideo: (String) -> Unit,
+    onAddKey: (ApiKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChannelViewModel = hiltViewModel()
 ) {
@@ -73,7 +79,8 @@ fun ChannelRoute(
                 onUndo = viewModel::onUndo,
                 onUndoDismissed = viewModel::onUndoDismissed,
                 onToggleWatchLater = viewModel::onToggleWatchLater,
-                onToggleComplete = viewModel::onToggleComplete
+                onToggleComplete = viewModel::onToggleComplete,
+                onAddKey = onAddKey
             ),
         modifier = modifier
     )
@@ -90,7 +97,9 @@ data class ChannelActions(
     val onUndo: () -> Unit,
     val onUndoDismissed: () -> Unit,
     val onToggleWatchLater: (String) -> Unit,
-    val onToggleComplete: (Video) -> Unit
+    val onToggleComplete: (Video) -> Unit,
+    /** Opens Settings at a key that's missing or was refused. */
+    val onAddKey: (ApiKey) -> Unit = {}
 )
 
 /**
@@ -129,8 +138,7 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                 }
 
             channel == null -> {
-                val text = errorText(error ?: AppError.NotFound)
-                EmptyState(title = text.title, message = text.message, icon = text.icon)
+                ErrorEmptyState(error ?: AppError.NotFound, actions.onAddKey)
             }
 
             else ->
@@ -174,8 +182,17 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                                     modifier = Modifier.padding(vertical = spacing.sm)
                                 )
                             }
-                            Row(
+                            state.error?.takeIf { it != AppError.QuotaExceeded }?.let { shown ->
+                                ErrorInfoBox(
+                                    error = shown,
+                                    onAddKey = actions.onAddKey,
+                                    modifier = Modifier.padding(vertical = spacing.sm)
+                                )
+                            }
+                            // With large text a chip that doesn't fit moves to the next line.
+                            FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(spacing.sm),
                                 modifier = Modifier.padding(vertical = spacing.sm)
                             ) {
                                 FtFilterChip(stringResource(R.string.sort_newest), state.sort == UploadSort.Newest, {
@@ -204,6 +221,15 @@ private fun ChannelContent(state: ChannelUiState, actions: ChannelActions, now: 
                             onToggleComplete = { actions.onToggleComplete(video) },
                             level = state.relevance[video.id]?.level?.takeIf { state.sort == UploadSort.BestForGoal }
                         )
+                    }
+                    state.moreError?.takeIf { it != AppError.QuotaExceeded }?.let { shown ->
+                        item {
+                            ErrorInfoBox(
+                                error = shown,
+                                onAddKey = actions.onAddKey,
+                                modifier = Modifier.padding(horizontal = spacing.screenHorizontal)
+                            )
+                        }
                     }
                     if (channel.hasMoreUploads) {
                         item {

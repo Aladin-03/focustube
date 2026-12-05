@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,15 +62,18 @@ import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.components.EmptyState
 import dev.aladins.focustube.core.designsystem.components.FtButtonSize
 import dev.aladins.focustube.core.designsystem.components.FtTextButton
+import dev.aladins.focustube.core.designsystem.components.MetaText
 import dev.aladins.focustube.core.designsystem.components.PersonaAvatar
 import dev.aladins.focustube.core.designsystem.components.PrimaryButton
 import dev.aladins.focustube.core.designsystem.components.SecondaryButton
 import dev.aladins.focustube.core.designsystem.components.ThumbButton
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.WatchLaterPill
 import dev.aladins.focustube.core.ui.errorText
-import dev.aladins.focustube.core.ui.videoMetaText
+import dev.aladins.focustube.core.ui.videoMetaDetails
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.feature.player.components.CompleteAction
@@ -78,8 +84,8 @@ import kotlin.time.Clock
 /**
  * Player (14) and Short (15): back, "Watching as [persona]", the embedded player (16:9, or 9:16
  * for a Short), title, meta, description and the end mark. When the video ends, FocusTube's own
- * end state covers the player. Landscape (or the full-screen button) shows only the player.
- * Actions: Watch later and Channel (thumbs arrive with Milestone 6).
+ * end state covers the player. Landscape (or the full-screen button) shows only the player;
+ * otherwise the page is centred at the content width, as on every other screen.
  *
  * The player view stays in one place in the layout so rotating never restarts the video. A Short's
  * player shrinks (keeping 9:16) so Watch later, Complete and Channel are visible without scrolling.
@@ -98,7 +104,17 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
             modifier
                 .fillMaxSize()
                 .background(if (fullscreen) Color.Black else MaterialTheme.colorScheme.background)
-                .then(if (fullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
+                .then(
+                    if (fullscreen) {
+                        Modifier
+                    } else {
+                        // Like every other screen: centred and no wider than a phone on a tablet.
+                        Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .wrapContentWidth(Alignment.CenterHorizontally)
+                            .widthIn(max = FocusTubeTheme.spacing.contentMaxWidth)
+                    }
+                )
     ) {
         if (!fullscreen) PlayerHeader(personaName = state.personaName, onBack = actions.onBack)
 
@@ -144,8 +160,7 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
             }
 
             state.error != null -> {
-                val text = errorText(state.error)
-                EmptyState(title = text.title, message = text.message, icon = text.icon, modifier = Modifier.weight(1f))
+                ErrorEmptyState(state.error, actions.onAddKey, Modifier.weight(1f))
             }
         }
 
@@ -158,7 +173,7 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
     }
 }
 
-/** The embedded player with FocusTube's end and unplayable states over it, and the exit button in full screen. */
+/** The embedded player with FocusTube's end, unplayable and offline states over it, and the exit button in full screen. */
 @Composable
 private fun PlayerBox(
     state: PlayerUiState,
@@ -169,17 +184,19 @@ private fun PlayerBox(
 ) {
     var player by remember { mutableStateOf<YouTubePlayer?>(null) }
     Box(modifier) {
-        EmbeddedYouTubePlayer(
-            videoId = state.videoId,
-            startSeconds = state.positionSeconds,
-            startPlaying = !state.hasEnded,
-            onProgress = actions.onProgress,
-            onPaused = actions.onPaused,
-            onEnded = actions.onEnded,
-            onUnplayable = actions.onUnplayable,
-            onPlayer = { player = it },
-            modifier = Modifier.fillMaxSize()
-        )
+        key(state.playerKey) {
+            EmbeddedYouTubePlayer(
+                videoId = state.videoId,
+                startSeconds = state.positionSeconds,
+                startPlaying = !state.hasEnded,
+                onProgress = actions.onProgress,
+                onPaused = actions.onPaused,
+                onEnded = actions.onEnded,
+                onUnplayable = actions.onUnplayable,
+                onPlayer = { player = it },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         if (state.hasEnded) {
             EndState(
                 onReplay = {
@@ -189,7 +206,11 @@ private fun PlayerBox(
                 }
             )
         }
-        if (state.isUnplayable) UnplayableState()
+        if (state.isUnplayable) {
+            PlayerMessage(stringResource(R.string.player_unplayable))
+        } else if (state.isOffline && !state.hasEnded) {
+            PlayerMessage(stringResource(R.string.player_offline))
+        }
         if (fullscreen) {
             IconButton(
                 onClick = onExitFullscreen,
@@ -242,10 +263,10 @@ private fun VideoInfo(video: Video, state: PlayerUiState, actions: PlayerActions
         )
         Spacer(Modifier.height(FocusTubeTheme.spacing.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = videoMetaText(video, remember(video.id) { Clock.System.now() }),
-                style = FocusTubeTheme.typography.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            MetaText(
+                channel = video.channelTitle,
+                details = videoMetaDetails(video, remember(video.id) { Clock.System.now() }),
+                maxLines = Int.MAX_VALUE,
                 modifier = Modifier.weight(1f)
             )
             if (!state.isShort) {
@@ -369,14 +390,15 @@ private fun EndState(onReplay: () -> Unit) {
     }
 }
 
+/** A message covering the player: the video can't play here, or the phone is offline. */
 @Composable
-private fun UnplayableState() {
+private fun PlayerMessage(text: String) {
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = stringResource(R.string.player_unplayable),
+            text = text,
             style = FocusTubeTheme.typography.body,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

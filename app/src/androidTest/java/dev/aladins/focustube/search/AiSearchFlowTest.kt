@@ -17,6 +17,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.debug.HiltTestActivity
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.navigation.AppScaffold
@@ -59,7 +60,7 @@ class AiSearchFlowTest {
 
     private fun open(withKey: Boolean) {
         val persona = runBlocking {
-            if (withKey) store.setOpenAiKey("test-openai-key")
+            if (withKey) store.setKey(ApiKey.OpenAi, "test-openai-key")
             val id = personas.create("Guitar", "Learn fingerstyle guitar.", listOf(Region("US"), Region("GB")))
             personas.setCurrent(id)
             personas.observe(id).first()!!
@@ -118,8 +119,9 @@ class AiSearchFlowTest {
     fun withoutAKeyClassicIsFirst_aiAsksForTheKey_useClassicGoesBack() {
         open(withKey = false)
         composeRule.onNodeWithText(text(R.string.search_mode_ai)).performClick()
-        waitFor(hasText(text(R.string.picks_no_key_title)))
-        composeRule.onNodeWithText(text(R.string.action_open_settings)).assertExists()
+        waitFor(hasText(text(R.string.missing_key_openai_title)))
+        composeRule.onNodeWithText(text(R.string.missing_key_add)).assertExists()
+        composeRule.onNodeWithText(text(R.string.key_how_to_get)).assertExists()
         composeRule.onNodeWithText(text(R.string.action_use_classic_search)).performClick()
         waitFor(hasContentDescription(text(R.string.regions_chip_description, "US, UK")))
         waitFor(hasText(text(R.string.filter_shorts)))

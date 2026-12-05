@@ -43,6 +43,17 @@ class SyncChannelFeedUseCaseTest {
     }
 
     @Test
+    fun withoutAYouTubeKeyItSkipsQuietly_sendingAndCountingNothing() = runTest {
+        settings.youTubeKey.value = null
+        val units = api.unitsSpent
+        assertEquals(AppResult.Success(Unit), sync(1))
+        assertEquals(AppResult.Success(Unit), sync.runIfNeeded(1))
+        assertEquals(units, api.unitsSpent)
+        assertEquals(0, rig.openAi.scoringCalls)
+        assertNull(sync.observe(1).first().error)
+    }
+
+    @Test
     fun goalPersonaGetsItsBackCatalogAndScores_thenRunningAgainCostsNothing() = runTest {
         val units = api.unitsSpent
         assertEquals(AppResult.Success(Unit), sync(1))

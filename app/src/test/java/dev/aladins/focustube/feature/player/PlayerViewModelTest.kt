@@ -12,6 +12,7 @@ import dev.aladins.focustube.domain.usecase.SetThumbUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
 import dev.aladins.focustube.testing.FakeHistoryRepository
+import dev.aladins.focustube.testing.FakeNetworkMonitor
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeVideoRepository
 import dev.aladins.focustube.testing.FakeWatchLaterRepository
@@ -57,8 +58,11 @@ class PlayerViewModelTest {
         UndoCompleteUseCase(history),
         feedback,
         SetThumbUseCase(feedback),
-        CoroutineScope(UnconfinedTestDispatcher())
+        CoroutineScope(UnconfinedTestDispatcher()),
+        network
     )
+
+    private val network = FakeNetworkMonitor()
 
     private val longVideo = video("v1") // 664 s
     private val short = video("s1", isShort = true) // 45 s
@@ -228,6 +232,26 @@ class PlayerViewModelTest {
             assertFalse(expectMostRecentItem().isCompleted)
             assertTrue(history.getProgress(1, "v1")!!.isWatched)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun offlineCoversThePlayer_andBackOnlineLoadsItAgainWhereItWas() = runTest {
+        val videos = FakeVideoRepository(mapOf("v1" to longVideo))
+        val vm = viewModel(videos, "v1")
+        vm.uiState.test {
+            assertFalse(expectMostRecentItem().isOffline)
+            vm.onProgress(1f)
+            vm.onProgress(2f)
+            network.isOnline.value = false
+            val offline = expectMostRecentItem()
+            assertTrue(offline.isOffline)
+            val key = offline.playerKey
+            network.isOnline.value = true
+            val back = expectMostRecentItem()
+            assertFalse(back.isOffline)
+            assertEquals(key + 1, back.playerKey)
+            assertEquals(2f, back.positionSeconds)
         }
     }
 }

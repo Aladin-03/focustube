@@ -13,8 +13,8 @@ import java.util.Locale
 object GoalHash {
     /**
      * What a relevance score was made for: the goal, the scoring prompt's version and the model. A
-     * score with a different hash is for an older goal (or prompt) and gets redone. Unchanged
-     * since Milestone 5.1, so saved scores stay valid.
+     * score with a different hash is for an older goal, prompt or model and gets redone. The
+     * formula is unchanged since Milestone 5.1.
      */
     fun forScores(goal: String): String =
         digest("${normalizeText(goal)}|v${ScoreVideosPrompt.VERSION}|${OpenAiModels.DEFAULT}")

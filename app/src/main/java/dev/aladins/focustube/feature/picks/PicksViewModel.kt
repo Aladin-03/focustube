@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.HiddenSet
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.Pick
@@ -95,7 +96,7 @@ class PicksViewModel @Inject constructor(
 
     val uiState: StateFlow<PicksUiState> =
         combine(
-            combine(persona, settings.observeHasOpenAiKey(), settings.observeDefaultRegions(), ::Triple),
+            combine(persona, settings.observeMissingKeys(NEEDED_KEYS), settings.observeDefaultRegions(), ::Triple),
             batchView,
             combine(
                 refreshState,
@@ -105,15 +106,15 @@ class PicksViewModel @Inject constructor(
             ),
             marks,
             local
-        ) { (p, hasKey, defaults), view, (run, exhausted, savedView), m, l ->
+        ) { (p, missing, defaults), view, (run, exhausted, savedView), m, l ->
             val shown = PicksView.entries.firstOrNull { it.name == savedView } ?: PicksView.ForYou
-            state(p, hasKey, defaults, view, run, exhausted, m, l).copy(view = shown)
+            state(p, missing, defaults, view, run, exhausted, m, l).copy(view = shown)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PicksUiState())
 
     @Suppress("LongParameterList")
     private fun state(
         p: Persona,
-        hasKey: Boolean,
+        missing: List<ApiKey>,
         defaults: List<Region>,
         view: BatchView,
         run: PicksRefreshState,
@@ -127,7 +128,7 @@ class PicksViewModel @Inject constructor(
             isLoading = false,
             personaId = p.id,
             goal = p.goal,
-            hasKey = hasKey,
+            missingKeys = missing,
             regions = p.regions,
             defaultRegions = defaults,
             hasBatch = view.batch != null,
@@ -227,5 +228,8 @@ class PicksViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /** For you and Roadmap find videos on YouTube and choose them with OpenAI. */
+        val NEEDED_KEYS = setOf(ApiKey.YouTube, ApiKey.OpenAi)
     }
 }

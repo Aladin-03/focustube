@@ -2,6 +2,7 @@ package dev.aladins.focustube.feature.picks
 
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Thumb
@@ -19,7 +20,8 @@ data class PicksUiState(
     val isLoading: Boolean = true,
     val personaId: Long = 0,
     val goal: String? = null,
-    val hasKey: Boolean = true,
+    /** Keys this tab needs that aren't there (YouTube first); not empty: screen 19 replaces both views. */
+    val missingKeys: List<ApiKey> = emptyList(),
     val view: PicksView = PicksView.ForYou,
     val regions: List<Region> = emptyList(),
     val defaultRegions: List<Region> = Region.Defaults,
@@ -39,9 +41,11 @@ data class PicksUiState(
     val followedChannelIds: Set<String> = emptySet(),
     val undo: PickUndo? = null
 ) {
+    val hasKeys: Boolean get() = missingKeys.isEmpty()
+
     /** A persona without a goal sees screen 06 and no tabs. */
     val hasGoal: Boolean get() = !goal.isNullOrBlank()
 
     /** Refresh (and Find picks) can run now. */
-    val canRefresh: Boolean get() = hasKey && !isRefreshing && !isLimitReached
+    val canRefresh: Boolean get() = hasKeys && !isRefreshing && !isLimitReached
 }

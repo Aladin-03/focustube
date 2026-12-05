@@ -4,7 +4,11 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.remote.openai.OpenAiApi
 import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
+import dev.aladins.focustube.data.remote.openai.OpenAiModels
+import dev.aladins.focustube.data.settings.KeyStatus
 import dev.aladins.focustube.debug.redactedLoggingInterceptor
+import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.KeyCheck
 import dev.aladins.focustube.testing.FakeSettingsStore
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
@@ -32,6 +36,7 @@ class OpenAiNetworkTest {
     private val server = MockWebServer()
     private val json = Json { ignoreUnknownKeys = true }
     private val store = FakeSettingsStore(KEY)
+    private val keyStatus = KeyStatus()
     private val logLines = mutableListOf<String>()
 
     @Serializable
@@ -57,7 +62,7 @@ class OpenAiNetworkTest {
                 .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
                 .build()
                 .create(OpenAiApi::class.java)
-        return OpenAiDataSource(api, store, json)
+        return OpenAiDataSource(api, store, json, keyStatus)
     }
 
     private fun chat(content: String) = MockResponse.Builder().code(200).body(
@@ -67,7 +72,7 @@ class OpenAiNetworkTest {
 
     @Test
     fun keyGoesOnlyInTheAuthorizationHeader() = runTest {
-        server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"id":"gpt-4.1-mini"}]}""").build())
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"id":"gpt-6-luna"}]}""").build())
         assertEquals(AppResult.Success(Unit), dataSource().testKey())
         val request = server.takeRequest()
         assertEquals("Bearer $KEY", request.headers["Authorization"])
@@ -88,6 +93,8 @@ class OpenAiNetworkTest {
         }
         assertTrue(logLines.isNotEmpty())
         assertTrue("log: $logLines", logLines.none { it.contains(KEY) })
+        // Settings shows the key as failed as soon as a call finds out.
+        assertEquals(KeyCheck.Failed(AppError.OpenAiKeyRejected), keyStatus.current(ApiKey.OpenAi))
     }
 
     @Test
@@ -111,7 +118,8 @@ class OpenAiNetworkTest {
         server.enqueue(chat("""{"ok":true}"""))
         dataSource().chatJson("system text", "user text", Answer.serializer())
         val sent = server.takeRequest().body!!.utf8()
-        assertTrue(sent, sent.contains("\"model\":\"gpt-4.1-mini\""))
+        assertTrue(sent, sent.contains("\"model\":\"${OpenAiModels.DEFAULT}\""))
+        assertTrue(sent, sent.contains("\"reasoning_effort\":\"${OpenAiModels.REASONING_EFFORT}\""))
         assertTrue(sent, sent.contains("\"response_format\":{\"type\":\"json_object\"}"))
         assertTrue(sent, sent.contains("\"temperature\":0.0"))
         assertFalse(sent.contains(KEY))
@@ -119,11 +127,11 @@ class OpenAiNetworkTest {
 
     @Test
     fun noKeyMeansNoCall_andBusyAndServerErrorsAreMapped() = runTest {
-        store.clearOpenAiKey()
+        store.clearKey(ApiKey.OpenAi)
         assertEquals(AppResult.Failure(AppError.NoOpenAiKey), dataSource().testKey())
         assertEquals(0, server.requestCount)
 
-        store.setOpenAiKey(KEY)
+        store.setKey(ApiKey.OpenAi, KEY)
         server.enqueue(MockResponse.Builder().code(429).body("{}").build())
         assertEquals(AppResult.Failure(AppError.OpenAiBusy), dataSource().testKey())
         server.enqueue(MockResponse.Builder().code(503).body("{}").build())

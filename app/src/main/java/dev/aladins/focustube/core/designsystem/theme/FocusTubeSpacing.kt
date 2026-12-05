@@ -25,8 +25,10 @@ object FocusTubeSpacing {
     val touchTarget = 48.dp
 
     /**
-     * Smallest touch target DESIGN.md allows (44 dp), for two actions stacked at the end of a
-     * video row so the row keeps its height.
+     * Drawn size of the small icon actions (Watch later and Mark complete stacked at the end of a
+     * video row, thumbs, the roadmap's Done check, the player's pills), so a row keeps its height.
+     * Their touch area is still 48 dp (DESIGN.md): Compose extends it around the 44 dp drawing,
+     * which TouchTargetsAndLabelsTest checks on the phone.
      */
     val compactTouchTarget = 44.dp
 

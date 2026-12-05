@@ -1,6 +1,7 @@
 package dev.aladins.focustube.data.repository
 
 import dev.aladins.focustube.core.common.format.normalizeText
+import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.data.local.dao.RoadmapDao
 import dev.aladins.focustube.data.local.database.TransactionRunner
@@ -78,7 +79,8 @@ class DefaultRoadmapRepository @Inject constructor(
             system = PlanRoadmapPrompt.SYSTEM,
             user = PlanRoadmapPrompt.user(topic, goal, feedback),
             deserializer = PlanAnswer.serializer(),
-            isUsable = { planned(it, topic).size >= MIN_STAGES }
+            isUsable = { planned(it, topic).size >= MIN_STAGES },
+            unusable = AppError.TooFewStages
         )
         return when (answer) {
             is AppResult.Failure -> answer
@@ -208,7 +210,7 @@ class DefaultRoadmapRepository @Inject constructor(
     }
 
     private companion object {
-        const val MIN_STAGES = 3
+        const val MIN_STAGES = 2
         const val MAX_STAGES = 5
         const val MAX_PER_STAGE = 5
     }

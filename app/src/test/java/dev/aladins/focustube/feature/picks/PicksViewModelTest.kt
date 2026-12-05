@@ -1,6 +1,7 @@
 package dev.aladins.focustube.feature.picks
 
 import dev.aladins.focustube.core.ui.PickUndo
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.usecase.FollowChannelUseCase
@@ -88,14 +89,24 @@ class PicksViewModelTest {
     }
 
     @Test
-    fun goalLessAndKeyLessPersonas() = runTest {
+    fun goalLessAndKeyLessPersonas_picksNeedBothKeys_youTubeFirst() = runTest {
         val (rig, vm) = setUp()
         settle()
         assertTrue(vm.state().hasGoal)
-        assertTrue(vm.state().hasKey)
+        assertEquals(emptyList<ApiKey>(), vm.state().missingKeys)
         rig.settings.openAiKey.value = null
         settle()
-        assertFalse(vm.state().hasKey)
+        assertEquals(listOf(ApiKey.OpenAi), vm.state().missingKeys)
+        assertFalse(vm.state().canRefresh)
+        rig.settings.youTubeKey.value = null
+        settle()
+        assertEquals(listOf(ApiKey.YouTube, ApiKey.OpenAi), vm.state().missingKeys)
+        rig.settings.openAiKey.value = "test-openai-key"
+        settle()
+        assertEquals(listOf(ApiKey.YouTube), vm.state().missingKeys)
+        rig.settings.developerKey.value = true // a debug build's developer key counts as a key
+        settle()
+        assertEquals(emptyList<ApiKey>(), vm.state().missingKeys)
         rig.personas.setCurrent(2) // General, no goal
         settle()
         assertFalse(vm.state().hasGoal)

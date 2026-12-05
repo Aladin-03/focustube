@@ -16,7 +16,7 @@ Status: update this table as milestones finish.
 | 6 | AI picks: For you | Done |
 | 6.1 | AI picks: Roadmap | Done |
 | 7 | AI search (with 7.1 fix-ups) | Done |
-| 8 | Home page and persona delete | Not started |
+| 8 | Persona delete (home page moved to Later) | Done |
 | 9 | Polish and release | Not started |
 
 ## 1. Foundation
@@ -184,15 +184,15 @@ Added 3 Dec 2026, on the `m7-ai-search` branch before it merged.
 - A network error clears itself once the phone is back online (and on the next search).
 - A failed AI search doesn't move the region turn on; only a saved search does.
 
-## 8. Home page and persona delete
-Added 3 Dec 2026. Branch `m8-home-and-delete`, after Milestone 7 is merged.
+## 8. Persona delete
+Added 3 Dec 2026. Branch `m8-home-and-delete`, after Milestone 7 is merged. Built, tested and
+merged 3 Dec 2026. The home page changes were moved to "Later" (Aladin will describe them after
+using the app).
 **Scope:**
 - **Delete an archived persona for good:** Delete next to Restore on Archived personas (04),
   confirm dialog, `DeletePersonaUseCase` removing all of that persona's rows in one transaction,
   plus its `AppPreferences` keys and in-memory caches (see REQUIREMENTS "Personas" and
   ARCHITECTURE "Data model").
-- **Home page changes (Part B):** to be agreed with Aladin; gets its own plan later.
-Part A (delete) is built and merged first, on `m8-home-and-delete`.
 **Acceptance:**
 - Archive a test persona with channels, Watch later, History, a thumbs down, a hidden channel,
   For you picks, a roadmap and saved searches. Delete it from Archived: the dialog shows; Cancel
@@ -204,16 +204,62 @@ Part A (delete) is built and merged first, on `m8-home-and-delete`.
   persona also uses is still there.
 - A new persona can use the deleted persona's name. Force-stop and reopen: still gone, no crash.
 - Active personas show no Delete (archive first). The Settings link to Archived shows the same list.
-- (Home page acceptance checks added once agreed.)
 
 ## 9. Polish and release
-**Scope:** empty and error states everywhere,
-tablet layout (navigation rail on wide screens, content at comfortable width), accessibility pass
-(content descriptions, touch targets, contrast), performance check, signed release APK
-(keystore kept out of git), GitHub release.
-Small fixes noted 3 Dec 2026 (from 7.1):
-- For you Refresh moves the region turn before searching, so a failed Refresh still moves it. It
-  should move only when the batch is saved, as AI search and roadmaps do.
-- Where a screen shows the quota title and message on one line it repeats itself ("Not enough left
-  today. Not enough of today's YouTube limit left. …"). Shorten it so it reads once.
-**Acceptance:** works on Aladin's phone and tablet; release APK installs on a second phone.
+Planned 3 Dec 2026. Branch `m9-polish-release`, after Milestone 8 is merged.
+**Scope:**
+- **Small fixes:**
+  - For you Refresh moves the region turn before searching, so a failed Refresh still moves it.
+    Move it only when the batch is saved, as AI search and roadmaps do.
+  - Where a screen shows the quota title and message on one line it repeats itself ("Not enough
+    left today. Not enough of today's YouTube limit left. …"). Make it read once.
+  - A roadmap topic that ends in a level ("Learn blues guitar licks. Beginner.") fails with
+    "Couldn't read OpenAI's answer": OpenAI plans fewer than 3 stages and the build rejects it.
+    A narrow or level-bound topic must still build (fewer stages accepted, or the prompt asks for
+    stages within that level), and a real "too few stages" case gets its own clear message, not
+    "Couldn't read OpenAI's answer".
+  - Upgrade the Compose BOM to the newest stable (2026.12.00 or later), clearing the lint warning.
+- **Empty and error states everywhere:** every screen has a designed empty state, a loading state
+  and an error state (offline, quota, no key, OpenAI errors), using `EmptyState`, `InfoBox`,
+  `LimitBanner` and the shared error text. No blank screens, no raw exception text.
+- **Tablet layout:** navigation rail from 600 dp, content centred at `contentMaxWidth` (built and
+  checked at stop 1; from 5 Dec 2026 walks are on the phone only).
+- **Accessibility:** content descriptions on every icon button and on any thumbnail that is a
+  control on its own (thumbnails inside a row that already reads the title stay decorative, so
+  TalkBack doesn't read the title twice), touch targets at least 48 dp, contrast checked in light and dark (WCAG AA), font scale 200% doesn't break layouts.
+- **Performance:** cold start, list scrolling (Baseline Profile if it helps), no work on the main
+  thread, image sizes, R8 for the release build with the rules Retrofit, kotlinx.serialization,
+  Room, Hilt and Tink need.
+- **Bring your own YouTube key and key onboarding** (added 4 Dec 2026, replaces the Google Cloud
+  key restriction and the X-Android headers): no key in the release APK; YouTube key in Settings
+  next to the OpenAI key (encrypted, tested on save); the keys welcome screen on first open (22);
+  "How to get it" guides for both keys (23); the missing-key screen (19) on every tab that needs a
+  key, with How to get it / Add key. `AppSignature` and the header code from stop 1 are removed.
+- **Release:** a release keystore created outside the repo and backed up by Aladin off the Mac,
+  signing config read from a git-ignored `keystore.properties`, version name and code scheme, a
+  signed release APK with no key inside, a safe way to move Aladin's phone from the debug build to
+  the release build without losing data, and a GitHub release with the APK.
+**Acceptance:**
+- The four small fixes work (For you turn unchanged after a failed Refresh; quota line reads once;
+  "Learn blues guitar licks. Beginner." builds a roadmap; Compose BOM upgraded, lint clean).
+- Every screen's empty, loading and error states checked by hand in light and dark (screenshots).
+- TalkBack can reach and name every control on the main screens; font scale 200% works.
+- The release APK (R8 on) runs every main flow with no crash: For you, roadmap, AI and Classic
+  search, channels, player, Library, Settings, persona delete.
+- A fresh install of the release build shows the keys welcome screen; closing it leads to persona
+  creation; with no keys, Channels, Search and Picks show the missing-key screen and Library works.
+  How to get it opens the guide; Add key opens Settings at that key. A wrong key is caught on save.
+  With a pasted YouTube key, Channels and Classic search work; with both keys, Picks and AI search work.
+- The release APK contains no YouTube or OpenAI key (searched for `AIza` and `sk-`).
+- Aladin's phone ends up on the release build with all personas, channels, Watch later, History,
+  picks, roadmaps and searches intact (both keys typed again afterwards; say so first).
+- The release APK installs on a second phone. A GitHub release `v1.0.0` has the APK attached and
+  no secret in the repo or the release.
+
+## Later (not planned yet)
+- **Home page changes:** Aladin will describe them after using the app. They get their own plan.
+- v1.1: Summarize button in the player, Backup export / import.
+- **Picture guides:** screenshots in the two "How to get it" guides (cropped, nothing private
+  showing). v1 ships them as text only.
+- Siblings / parent PIN, landing page.
+- A sync backend, likely Firebase (also crash reports and analytics).

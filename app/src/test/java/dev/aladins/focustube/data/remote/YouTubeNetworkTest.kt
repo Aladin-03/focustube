@@ -7,7 +7,10 @@ import dev.aladins.focustube.data.remote.quota.QuotaTracker
 import dev.aladins.focustube.data.remote.youtube.YouTubeApi
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
 import dev.aladins.focustube.data.remote.youtube.YouTubeKeyInterceptor
+import dev.aladins.focustube.data.settings.KeyStatus
 import dev.aladins.focustube.debug.redactedLoggingInterceptor
+import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.KeyCheck
 import dev.aladins.focustube.testing.FakeQuotaDao
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -20,6 +23,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -36,6 +40,7 @@ class YouTubeNetworkTest {
     private val tracker = QuotaTracker(quotaDao, clock)
     private val json = Json { ignoreUnknownKeys = true }
     private val logLines = mutableListOf<String>()
+    private val keyStatus = KeyStatus()
 
     @Before
     fun setUp() = server.start()
@@ -43,11 +48,11 @@ class YouTubeNetworkTest {
     @After
     fun tearDown() = server.close()
 
-    private fun dataSource(key: String = FAKE_KEY): YouTubeDataSource {
+    private fun dataSource(key: String? = FAKE_KEY): YouTubeDataSource {
         val host = server.hostName
         val client =
             OkHttpClient.Builder()
-                .addInterceptor(YouTubeKeyInterceptor(key, host))
+                .addInterceptor(YouTubeKeyInterceptor(host) { key })
                 .addInterceptor(QuotaInterceptor(tracker, host))
                 .addInterceptor(redactedLoggingInterceptor { logLines += it })
                 .build()
@@ -58,7 +63,7 @@ class YouTubeNetworkTest {
                 .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
                 .build()
                 .create(YouTubeApi::class.java)
-        return YouTubeDataSource(api, json)
+        return YouTubeDataSource(api, json, keyStatus)
     }
 
     private fun ok(body: String) = MockResponse.Builder().code(200).body(body).build()
@@ -80,6 +85,43 @@ class YouTubeNetworkTest {
 
         source.videos(listOf("abc"))
         assertEquals(101L, today)
+    }
+
+    @Test
+    fun otherHostsNeverGetTheKey() {
+        server.enqueue(ok("ok"))
+        val client = OkHttpClient.Builder().addInterceptor(
+            YouTubeKeyInterceptor("youtube.example") {
+                FAKE_KEY
+            }
+        ).build()
+        client.newCall(okhttp3.Request.Builder().url(server.url("/other")).build()).execute().close()
+        assertNull(server.takeRequest().url.queryParameter("key"))
+    }
+
+    @Test
+    fun testingTheKeyIsOneVideosCallForAnIdOnly_countedAsOneUnit() = runTest {
+        // YouTube's real answer to part=id: items with only kind, etag and id.
+        server.enqueue(
+            ok(
+                """{"kind":"youtube#videoListResponse","items":[{"kind":"youtube#video","etag":"e","id":"jNQXAC9IVRw"}]}"""
+            )
+        )
+        assertEquals(AppResult.Success(Unit), dataSource().testKey())
+        val request = server.takeRequest()
+        assertEquals("videos", request.url.pathSegments.last())
+        assertEquals("id", request.url.queryParameter("part"))
+        assertEquals(1L, today)
+    }
+
+    @Test
+    fun aRefusedKeyMarksTheYouTubeKeyFailed_soSettingsShowsIt() = runTest {
+        server.enqueue(
+            error(400, """{"error":{"code":400,"message":"API key not valid.","errors":[{"reason":"keyInvalid"}]}}""")
+        )
+        dataSource().search("guitar", "US", null)
+        assertEquals(KeyCheck.Failed(AppError.YouTubeKeyRejected), keyStatus.current(ApiKey.YouTube))
+        assertEquals(KeyCheck.NotTested, keyStatus.current(ApiKey.OpenAi))
     }
 
     @Test
@@ -116,22 +158,74 @@ class YouTubeNetworkTest {
     }
 
     @Test
-    fun invalidKeyMapsToKeyRejected() = runTest {
+    fun invalidKeyMapsToYouTubeKeyRejected() = runTest {
         server.enqueue(
             error(
                 400,
                 """{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","errors":[{"reason":"badRequest"}]}}"""
             )
         )
-        assertEquals(AppResult.Failure(AppError.KeyRejected), dataSource().search("guitar", "US", null))
+        assertEquals(AppResult.Failure(AppError.YouTubeKeyRejected), dataSource().search("guitar", "US", null))
     }
 
     @Test
-    fun apiNotEnabledMapsToKeyRejected() = runTest {
+    fun apiNotEnabledMapsToYouTubeKeyRejected() = runTest {
         server.enqueue(
             error(403, """{"error":{"code":403,"message":"disabled","errors":[{"reason":"accessNotConfigured"}]}}""")
         )
-        assertEquals(AppResult.Failure(AppError.KeyRejected), dataSource().search("guitar", "US", null))
+        assertEquals(AppResult.Failure(AppError.YouTubeKeyRejected), dataSource().search("guitar", "US", null))
+    }
+
+    @Test
+    fun refusedKeysCostNothing_soTheCounterMatchesWhatYouTubeCharges() = runTest {
+        val refusals =
+            listOf(
+                error(
+                    400,
+                    """{"error":{"code":400,"message":"API key not valid.","errors":[{"reason":"keyInvalid"}]}}"""
+                ),
+                // Google's newer shape: the reason sits in details.
+                error(
+                    400,
+                    """{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.",""" +
+                        """"status":"INVALID_ARGUMENT","details":[{""" +
+                        """"@type":"type.googleapis.com/google.rpc.ErrorInfo",""" +
+                        """"reason":"API_KEY_INVALID","domain":"googleapis.com"}]}}"""
+                ),
+                // Only the message says it's the key.
+                error(400, """{"error":{"code":400,"message":"API key expired. Please renew the API key."}}"""),
+                error(
+                    403,
+                    """{"error":{"code":403,"message":"disabled","errors":[{"reason":"accessNotConfigured"}]}}"""
+                ),
+                error(
+                    403,
+                    """{"error":{"code":403,"message":"blocked","details":[{"reason":"API_KEY_ANDROID_APP_BLOCKED"}]}}"""
+                )
+            )
+        for (refusal in refusals) {
+            server.enqueue(refusal)
+            assertEquals(AppResult.Failure(AppError.YouTubeKeyRejected), dataSource().search("guitar", "US", null))
+        }
+        server.enqueue(refusals.first())
+        assertEquals(AppResult.Failure(AppError.YouTubeKeyRejected), dataSource().testKey())
+        assertEquals(refusals.size + 1, server.requestCount)
+        assertEquals(0L, today)
+    }
+
+    @Test
+    fun otherFailuresStayCounted_asYouTubeChargesThem() = runTest {
+        server.enqueue(error(503, "unavailable"))
+        dataSource().search("guitar", "US", null) // 100
+        server.enqueue(error(403, """{"error":{"code":403,"message":"no","errors":[{"reason":"forbidden"}]}}"""))
+        dataSource().search("guitar", "US", null) // 100: shown as a key problem, but YouTube charges it
+        server.enqueue(
+            error(400, """{"error":{"code":400,"message":"Bad token.","errors":[{"reason":"invalidPageToken"}]}}""")
+        )
+        dataSource().search("guitar", "US", "bad") // 100
+        server.enqueue(error(404, """{"error":{"code":404,"message":"gone","errors":[{"reason":"videoNotFound"}]}}"""))
+        dataSource().testKey() // 1
+        assertEquals(301L, today)
     }
 
     @Test
@@ -141,8 +235,11 @@ class YouTubeNetworkTest {
     }
 
     @Test
-    fun missingKeyIsNeverSent() = runTest {
-        assertEquals(AppResult.Failure(AppError.MissingYouTubeKey), dataSource(key = "").search("guitar", "US", null))
+    fun noKeyFailsBeforeAnythingIsSentOrCounted() = runTest {
+        for (key in listOf(null, "", "  ")) {
+            assertEquals(AppResult.Failure(AppError.NoYouTubeKey), dataSource(key = key).search("guitar", "US", null))
+            assertEquals(AppResult.Failure(AppError.NoYouTubeKey), dataSource(key = key).testKey())
+        }
         assertEquals(0, server.requestCount)
         assertEquals(0L, today)
     }

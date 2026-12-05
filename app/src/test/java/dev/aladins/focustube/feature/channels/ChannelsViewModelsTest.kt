@@ -3,6 +3,7 @@ package dev.aladins.focustube.feature.channels
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.ChannelFeed
 import dev.aladins.focustube.domain.model.ChannelQuery
 import dev.aladins.focustube.domain.model.FeedMode
@@ -88,6 +89,20 @@ class ChannelsViewModelsTest {
     private suspend fun follow(slug: String, vararg personaIds: Long) {
         rig.repository.find(ChannelQuery.Handle(slug))
         personaIds.forEach { rig.repository.follow(it, "UC_$slug") }
+    }
+
+    @Test
+    fun withoutAYouTubeKeyTheTabShowsTheMissingKeyScreen_andItsContentComesBackWithTheKey() = runTest {
+        follow("fred", 1)
+        myChannels().uiState.test {
+            assertEquals(emptyList<ApiKey>(), expectMostRecentItem().missingKeys)
+            settings.youTubeKey.value = null
+            val missing = expectMostRecentItem()
+            assertEquals(listOf(ApiKey.YouTube), missing.missingKeys)
+            assertEquals(listOf("Fred Channel"), missing.channels.map { it.title }) // nothing saved is lost
+            settings.youTubeKey.value = "test-youtube-key"
+            assertEquals(emptyList<ApiKey>(), expectMostRecentItem().missingKeys)
+        }
     }
 
     @Test
@@ -206,6 +221,24 @@ class ChannelsViewModelsTest {
             val best = expectMostRecentItem()
             assertEquals(UploadSort.BestForGoal, best.sort)
             assertEquals(Level.Beginner, best.relevance[best.uploads.first().id]?.level)
+        }
+    }
+
+    @Test
+    fun aFailedMoreUploadsIsShownByTheButton_notUnderTheHeader() = runTest {
+        follow("fred", 1)
+        val vm = channelPage()
+        vm.uiState.test {
+            assertTrue(expectMostRecentItem().canLoadMore)
+            api.failWith = java.io.IOException("offline")
+            vm.onLoadMore()
+            val failed = expectMostRecentItem()
+            assertEquals(dev.aladins.focustube.core.common.result.AppError.Network, failed.moreError)
+            assertNull(failed.error)
+            assertTrue(failed.canLoadMore) // the button tries again
+            api.failWith = null
+            vm.onLoadMore()
+            assertNull(expectMostRecentItem().moreError)
         }
     }
 

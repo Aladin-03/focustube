@@ -39,7 +39,7 @@ app/src/main/java/dev/aladins/focustube/
 │   │   ├── components/          # FtTopBar, FtBottomBar, PickCard, VideoRow, LevelMeter, Tag, ConfirmDialog...
 │   │   └── icons/               # FocusTubeIcons (one object listing every icon)
 │   ├── common/
-│   │   ├── result/              # AppResult / AppError (QuotaExceeded, NoOpenAiKey, Network...)
+│   │   ├── result/              # AppResult / AppError (QuotaExceeded, NoOpenAiKey, NoYouTubeKey, Network...)
 │   │   ├── time/                # PacificDay helper, "3 h ago" formatter (the clock is kotlin.time.Clock)
 │   │   ├── format/              # Duration, view count ("84K"), subscriber formatters
 │   │   ├── dispatchers/         # Injected coroutine dispatchers
@@ -86,7 +86,7 @@ app/src/main/java/dev/aladins/focustube/
 │                                #   videos, then score new uploads for personas with a goal
 │
 └── feature/                     # One package per area of the app
-    ├── onboarding/              # 01 Welcome
+    ├── onboarding/              # 01 Welcome, 22 Keys welcome, 23 Key guides (M9)
     ├── personas/                # 02 Personas, 03 Edit, 04 Archived
     ├── picks/                   # 05, 06, 07 (For you), 19; roadmap/ sub-package: 20, 21 (6.1)
     ├── channels/                # 08 Channels (Feed / Channels tabs), 09 Add channel, 10 Channel page
@@ -126,9 +126,9 @@ ViewModels are tested inside `HiltTestActivity` (debug build only).
 Debug-only code lives in `app/src/debug/`: the key-redacting HTTP logger, `HiltTestActivity`, and
 `DebugQuotaReceiver`, which simulates the daily limit from adb (only callers with the DUMP
 permission, i.e. the adb shell):
-`adb shell am broadcast -n dev.aladins.focustube/.debug.DebugQuotaReceiver --es state exhausted`
+`adb shell am broadcast -n dev.aladins.focustube.debug/dev.aladins.focustube.debug.DebugQuotaReceiver --es state exhausted`
 (or `--es state reset [--el units N]`). `DebugWorkReceiver` runs the daily uploads check now:
-`adb shell am broadcast -n dev.aladins.focustube/.debug.DebugWorkReceiver --es work uploads [--ez force true]`.
+`adb shell am broadcast -n dev.aladins.focustube.debug/dev.aladins.focustube.debug.DebugWorkReceiver --es work uploads [--ez force true]`.
 The real scheduled job shows in `adb shell dumpsys jobscheduler | grep focustube` (namespace
 `androidx.work.systemjobscheduler`, with its NET and BATNOTLOW constraints and next run time).
 Forcing it (`adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler
@@ -137,15 +137,17 @@ its period is due, so use `DebugWorkReceiver` to run the check now.
 
 ### Navigation and the current persona
 
-- The NavHost starts on `Route.Welcome` when there is no active persona, otherwise on the current
+- On first open (no persona exists and `keys_intro_seen` not set) the NavHost starts on
+  `Route.KeysWelcome` (22); closing it sets the flag. An install that already has personas never
+  sees 22 (the flag is set). Then it starts on `Route.Welcome` when there is no active persona, otherwise on the current
   persona's start tab (`Persona.startTab()`: Picks with a goal, Channels without).
 - The current persona's start tab is the root of the back stack. Back from another tab returns
   there, then leaves the app.
 - Screens never navigate on a persona change. They only change data (create, switch, archive);
   `AppScaffold` sees the current persona's id change and clears the back stack to the new
   persona's start tab.
-- Full-screen routes (Welcome, Personas, CreatePersona, EditPersona(personaId),
-  ArchivedPersonas, Settings) hide the tabs and draw their own top bar.
+- Full-screen routes (KeysWelcome, KeyGuide(key), Welcome, Personas, CreatePersona,
+  EditPersona(personaId), ArchivedPersonas, Settings) hide the tabs and draw their own top bar.
 
 ### Where does it go?
 
@@ -287,9 +289,11 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
 
 - Every YouTube request goes through `QuotaInterceptor`: it refuses a request that would pass
   today's limit (never sent), otherwise `QuotaTracker` adds the call's cost to today's `quota_log`
-  row (Pacific date, `America/Los_Angeles`) once a response arrives. The count is this phone's only;
-  the limit is shared by everyone using the key, so YouTube's 403 is the final word.
-- `YouTubeKeyInterceptor` adds the key only to `www.googleapis.com` requests. Thumbnails use a
+  row (Pacific date, `America/Los_Angeles`) once a response arrives. A request YouTube turns away
+  because of the key (400/403 with a key reason such as `keyInvalid` or `accessNotConfigured`, or a
+  400 about the API key; `YouTubeErrorReasons`) costs nothing, so it isn't counted. The count is this phone's only;
+  phones that share one user's key share its limit, so YouTube's 403 is the final word.
+- `YouTubeKeyInterceptor` adds the user's key (from `SettingsStore`) only to `www.googleapis.com` requests. Thumbnails use a
   separate OkHttp client with no key. Errors never include URLs; the debug HTTP log redacts `key`.
 - Classic search: `search.list` (`part=id`, `type=video`, `videoEmbeddable=true`,
   `safeSearch=moderate`, `maxResults=50`, one `regionCode`) then one `videos.list` for details:
@@ -356,14 +360,18 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
 ## OpenAI
 
 - Called from `OpenAiDataSource` only, with the key from `SettingsStore`. No key ->
-  `AppError.NoOpenAiKey` (the Channels feed shows its no-key note; picks show screen 19).
+  `AppError.NoOpenAiKey` (the Channels feed shows its no-key note; picks show screen 19, which
+  since M9 is the shared missing-key screen for both keys).
 - The key: typed in Settings > OpenAI key, encrypted with Tink (AES-256-GCM, keyset wrapped by an
   Android Keystore master key) and saved in its own DataStore (`secure_settings`). It is sent only
   in the `Authorization` header to `api.openai.com`. "Test key" calls `GET /v1/models` (no tokens).
 - Errors are mapped from the HTTP status only (401/403 -> `OpenAiKeyRejected`, 429 ->
   `OpenAiBusy`, others -> `Server`); error bodies are never read or shown, so a key echoed back in
   one can't leak. The debug HTTP log is BASIC level and redacts `Authorization`.
-- Model: `OpenAiModels.DEFAULT = "gpt-4.1-mini"` (one constant), temperature 0.
+- Model: `OpenAiModels.DEFAULT = "gpt-6-luna"` with `reasoning_effort: "none"` and temperature 0,
+  all in `OpenAiModels` (since Milestone 9; gpt-4.1-mini is deprecated). gpt-6-luna refuses
+  temperature 0 at any other effort. The model is part of the scores' goal hash, so a model change
+  makes saved scores get redone once.
 - Chat Completions with `response_format: json_object`, parsed with kotlinx.serialization.
   Invalid JSON -> one retry, then `OpenAiBadResponse`.
 - Prompts live in `data/remote/openai/prompts/` as functions that build the request text.
@@ -388,7 +396,8 @@ Daily limit: 10,000 units, resets at midnight Pacific. Costs (approximate, from 
 - Channel page sort "Best for your goal" uses the same scores (only shown when the persona has a
   goal, follows the channel and a key is saved).
 - Cost: about 3,000 prompt and 500 completion tokens per call of 50; a persona with 4 channels of
-  300 uploads is about 25 calls, roughly $0.05 at gpt-4.1-mini prices (Nov 2026).
+  300 uploads is about 25 calls, roughly $0.015 at gpt-6-luna prices ($0.10 / $0.50 per million
+  input / output tokens, Dec 2026).
 
 ## Picks: For you (RefreshPicksUseCase, Milestone 6)
 
@@ -450,14 +459,18 @@ stay, with tags).
 - Applying a different region choice on the Picks tab saves it on the persona and starts a Refresh.
 - Cost per Refresh: 4 searches (400 units) + about 8 detail calls = **about 408 units** (measured on
   the phone: 405-406), and 2 OpenAI calls (3 when the ranking is topped up) (measured: about 5,000 prompt and 450-900 completion
-  tokens, about $0.003 at gpt-4.1-mini prices).
+  tokens, about $0.001 at gpt-6-luna prices).
   "Show more" and reopening cost nothing.
 
 ## Picks: Roadmap (BuildRoadmapUseCase, Milestone 6.1)
 
 1. **Plan stages:** OpenAI (`PlanRoadmapPrompt`) gets the topic, the persona's goal and the feedback
-   summary and returns 3 to 5 stages in order, each `{name, learn_line, search_phrase}`, with names
-   from Intro, Beginner, Intermediate, Advanced, Pro.
+   summary and returns 2 to 5 stages in order (aim for 3 or more; `MIN_STAGES` = 2, Milestone 9),
+   each `{name, learn_line, search_phrase}`, with names from Intro, Beginner, Intermediate,
+   Advanced, Pro. A level named in the topic or goal is the first stage, then the levels after it
+   (`PlanRoadmapPrompt` VERSION 2). A readable answer with fewer than 2 known stages, after the
+   retry, is `AppError.TooFewStages` ("Couldn't split this into stages"); broken JSON stays
+   `OpenAiBadResponse`.
    Done before any YouTube unit is spent. Needs a key, a goal and enough units left (about 520,
    `NotEnoughQuota` otherwise).
 2. **Gather:** `CandidateRepository.search` with one phrase per stage (`maxResults=50`), `regionCode`
@@ -484,7 +497,7 @@ stay, with tags).
    open Picks view (For you / Roadmap) per persona.
 - Runs in `@ApplicationScope`, one build at a time per persona, with the same "keep the filtered
   candidates for Try again" rule as For you (an assign failure retries with 0 units).
-- Cost per build: 3 to 5 searches plus details (about 305 to 510 units) and 2 OpenAI calls.
+- Cost per build: 2 to 5 searches plus details (about 305 to 510 units) and 2 OpenAI calls.
 - Videos in a saved roadmap are kept like Watch later videos (never deleted by `removeStale`, details
   refreshed when older than 30 days).
 - Delete with Undo (`DeleteRoadmapUseCase`): Delete on the roadmap marks it pending and goes back;
@@ -588,13 +601,45 @@ no new copies of them.
 
 ## Secrets and build config
 
-- `local.properties`: `YOUTUBE_API_KEY=...` -> `buildConfigField` in `app/build.gradle.kts`.
-  If it is missing, debug builds print a clear warning and use an empty key (the app then shows
-  a "YouTube key missing" error); release builds fail with a clear message.
-- CI (GitHub Actions): no YouTube key. The repo is public, so CI builds with the empty-key
-  fallback, and the uploaded debug APK carries no key. CI also runs gitleaks over the full history.
+Build types (Milestone 9):
+| Build | App id | Signed with | For |
+| --- | --- | --- | --- |
+| debug | `dev.aladins.focustube.debug` | debug key | Development and on-device tests, with its own data (tests: `dev.aladins.focustube.debug.test`) |
+| staging | `dev.aladins.focustube.staging` | debug key | Release settings (R8, not debuggable, profileable): R8 checks and performance numbers |
+| release | `dev.aladins.focustube` | release keystore | The real app on Aladin's and others' phones; published as GitHub Releases (`RELEASING.md`) |
+| releaseMove | `dev.aladins.focustube` | release keystore | One-off helper, never shared: release but debuggable, so `run-as` can copy data into or out of the real app (`RELEASING.md`) |
+Version: `versionName` in `defaultConfig`; `versionCode` = major x 10000 + minor x 100 + patch
+(1.0.0 = 10000).
+
+**Keys are the user's own (Milestone 9).** Both keys are typed in the app and stored encrypted in
+`SettingsStore` (Tink, `secure_settings`), the same way, through one shared code path (no second
+copy for the YouTube key). `YouTubeKeyInterceptor` reads the YouTube key from `SettingsStore`; no
+key -> `AppError.NoYouTubeKey` before any request is sent (nothing counted by `QuotaTracker`).
+Testing a YouTube key is one 1-unit `videos.list` call (counted). Saving stores the key, then
+tests it; a rejected key stays saved with the error shown. `KeyStatus` (in memory) holds the last
+check per key and is updated by Settings, screen 22 and rejections during normal use
+(`YouTubeKeyRejected`, `OpenAiKeyRejected`: the tab says so with Open Settings; nothing retries).
+Without a YouTube key, `DailyUploadsWorker` and feed sync skip quietly.
+- **release and staging:** no key field in `BuildConfig`; `local.properties` is not read for a key.
+  `verifyReleaseHasNoKey` (after `assembleRelease`) scans the APK for `AIza`, `sk-` and the
+  `local.properties` values and fails if it finds any.
+- **debug only:** `BuildConfig.DEV_YOUTUBE_KEY` from `local.properties`, provided through
+  `src/debug/.../DevYouTubeKeyModule` (main code can't see it). Effective key = saved key, else
+  the dev key, unless `dev_key_off` is set. Removing the YouTube key in Settings sets `dev_key_off`,
+  so the no-key states show in debug; `DebugKeysReceiver` (`--es devkey on`) turns it back on.
+  Settings shows "Developer key (debug build)" while it's in use.
+- CI (GitHub Actions): no YouTube key. The repo is public, so CI builds with no key and the
+  uploaded debug APK carries none.
+  CI also runs gitleaks over the full history.
 - `.githooks/pre-commit` blocks commits whose staged diff looks like a key or adds a secret file,
   and runs gitleaks when installed. Enable per clone: `git config core.hooksPath .githooks`.
+- Release signing (Milestone 9): the release keystore lives outside the repo and is backed up by
+  Aladin; `app/build.gradle.kts` reads its path and passwords from the git-ignored
+  `keystore.properties`. Without that file a release build fails with a clear message. Losing the
+  keystore means updates can no longer install over the app.
+- No Google Cloud app restriction and no `X-Android-Package` / `X-Android-Cert` headers: with
+  no key in the APK there is nothing to protect that way (dropped 4 Dec 2026). The guide asks each
+  user to restrict their own key to the YouTube Data API v3.
 - `.gitignore` must include `local.properties`, `*.jks`, `*.keystore`, `keystore.properties`,
   `/screenshots/`, build outputs.
 - The OpenAI key is never in the build, tests, logs or git. Tests use a fake key string and

@@ -27,7 +27,7 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 
 /**
  * A centred message for screens with nothing to show: an icon block, a title, a short text, and
- * optionally a primary button and a text link below it.
+ * optionally a primary button, a secondary button and a text link below it.
  */
 @Composable
 fun EmptyState(
@@ -38,7 +38,9 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     linkLabel: String? = null,
-    onLink: (() -> Unit)? = null
+    onLink: (() -> Unit)? = null,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null
 ) {
     val spacing = FocusTubeTheme.spacing
     Column(
@@ -80,6 +82,10 @@ fun EmptyState(
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(spacing.xxl))
             PrimaryButton(text = actionLabel, onClick = onAction)
+        }
+        if (secondaryLabel != null && onSecondary != null) {
+            Spacer(Modifier.height(spacing.sm))
+            SecondaryButton(text = secondaryLabel, onClick = onSecondary)
         }
         if (linkLabel != null && onLink != null) {
             Spacer(Modifier.height(spacing.sm))

@@ -67,7 +67,7 @@ fun ArchivedPersonasScreen(
         scope.launch { snackbar.showSnackbar(deletedText) }
         actions.onDeletedShown()
     }
-    val errorMessage = state.error?.let { errorText(it) }?.let { it.title + ". " + it.message }
+    val errorMessage = state.error?.let { errorText(it).line }
     LaunchedEffect(state.error) {
         if (errorMessage == null) return@LaunchedEffect
         scope.launch { snackbar.showSnackbar(errorMessage) }

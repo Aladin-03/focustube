@@ -45,6 +45,8 @@ import dev.aladins.focustube.core.designsystem.components.ThumbButton
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ErrorEmptyState
+import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.PickOptions
 import dev.aladins.focustube.core.ui.PickOptionsSheet
 import dev.aladins.focustube.core.ui.RegionSheet
@@ -52,7 +54,7 @@ import dev.aladins.focustube.core.ui.VideoLevelMeter
 import dev.aladins.focustube.core.ui.WatchLaterPill
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
-import dev.aladins.focustube.core.ui.videoMetaText
+import dev.aladins.focustube.core.ui.videoMetaDetails
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.feature.picks.PicksActions
@@ -105,12 +107,11 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
         }
         state.error?.let { error ->
             item(key = "error") {
-                val text = errorText(error)
-                InfoBox(
-                    text = text.title + ". " + text.message,
-                    icon = text.icon,
-                    actionLabel = stringResource(R.string.action_try_again).takeIf { state.canRefresh },
-                    onAction = actions.onRefresh
+                ErrorInfoBox(
+                    error = error,
+                    onAddKey = actions.onAddKey,
+                    retryLabel = stringResource(R.string.action_try_again).takeIf { state.canRefresh },
+                    onRetry = actions.onRefresh
                 )
             }
         }
@@ -258,7 +259,8 @@ private fun PickItem(
     val video = pick.video
     PickCard(
         title = video.title,
-        meta = videoMetaText(video, now),
+        channel = video.channelTitle,
+        meta = videoMetaDetails(video, now),
         thumbnailUrl = video.thumbnailUrl,
         durationSeconds = video.durationSeconds,
         onClick = { actions.onOpenVideo(video.id) },

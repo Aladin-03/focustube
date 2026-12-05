@@ -2,6 +2,7 @@ package dev.aladins.focustube.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -14,8 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
- * Small, non-secret app preferences in a plain DataStore. (Secrets such as the OpenAI key go in
- * the encrypted SettingsStore instead.)
+ * Small, non-secret app preferences in a plain DataStore. (Secrets such as the YouTube and OpenAI
+ * keys go in the encrypted SettingsStore instead.)
  */
 @Singleton
 class AppPreferences @Inject constructor(private val dataStore: DataStore<Preferences>) {
@@ -24,6 +25,23 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
 
     suspend fun setCurrentPersonaId(id: Long) {
         dataStore.edit { it[CURRENT_PERSONA_ID] = id }
+    }
+
+    /** Whether the keys welcome (22) was closed or passed. It shows once, only before the first persona. */
+    val keysIntroSeen: Flow<Boolean> = dataStore.data.map { it[KEYS_INTRO_SEEN] == true }
+
+    suspend fun setKeysIntroSeen() {
+        dataStore.edit { it[KEYS_INTRO_SEEN] = true }
+    }
+
+    /**
+     * Debug builds only: the developer YouTube key is switched off (set when the YouTube key is
+     * removed in Settings, so the no-key screens can be seen; cleared by DebugKeysReceiver).
+     */
+    val devKeyOff: Flow<Boolean> = dataStore.data.map { it[DEV_KEY_OFF] == true }
+
+    suspend fun setDevKeyOff(off: Boolean) {
+        dataStore.edit { it[DEV_KEY_OFF] = off }
     }
 
     /** Default regions as stored ("US,GB,DE"), or null if never changed. */
@@ -154,5 +172,7 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         val CURRENT_PERSONA_ID = longPreferencesKey("current_persona_id")
         val DEFAULT_REGIONS = stringPreferencesKey("default_regions")
         val LIBRARY_REFRESHED_AT = longPreferencesKey("library_refreshed_at")
+        val KEYS_INTRO_SEEN = booleanPreferencesKey("keys_intro_seen")
+        val DEV_KEY_OFF = booleanPreferencesKey("dev_key_off")
     }
 }

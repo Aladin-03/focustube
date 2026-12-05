@@ -3,6 +3,9 @@ package dev.aladins.focustube.feature.settings
 import app.cash.turbine.test
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.KeyCheck
+import dev.aladins.focustube.domain.model.KeySource
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeQuotaRepository
@@ -41,28 +44,57 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun savingAKeyTestsIt_failuresShowTheError_andRemoveClearsIt() = runTest {
-        val settings = FakeSettingsRepository()
+    fun bothKeysSaveTestAndRemoveThroughTheSameCode() = runTest {
+        val settings = FakeSettingsRepository().apply { youTubeKey.value = null }
         val vm = SettingsViewModel(settings, FakeQuotaRepository(), FakePersonaRepository(listOf(persona(1, "Guitar"))))
         vm.uiState.test {
-            assertFalse(expectMostRecentItem().hasOpenAiKey)
-            vm.onSaveOpenAiKey("   ") // blank: ignored
-            assertEquals(null, settings.openAiKey.value)
+            for (key in ApiKey.entries) {
+                val stored = if (key == ApiKey.YouTube) settings.youTubeKey else settings.openAiKey
+                settings.keyTestResult = AppResult.Success(Unit)
+                assertFalse(vm.uiState.value.key(key).hasKey)
+                vm.onSaveKey(key, "   ") // blank: ignored
+                assertEquals(null, stored.value)
 
-            vm.onSaveOpenAiKey("  test-openai-key-1  ")
-            val saved = expectMostRecentItem()
-            assertTrue(saved.hasOpenAiKey)
-            assertEquals(KeyCheck.Works, saved.keyCheck)
-            assertEquals("test-openai-key-1", settings.openAiKey.value)
+                vm.onSaveKey(key, "  test-$key-1  ")
+                val saved = vm.uiState.value.key(key)
+                assertEquals(KeySource.Saved, saved.source)
+                assertEquals(KeyCheck.Works, saved.check)
+                assertEquals("test-$key-1", stored.value)
 
-            settings.keyTestResult = AppResult.Failure(AppError.OpenAiKeyRejected)
-            vm.onTestOpenAiKey()
-            assertEquals(KeyCheck.Failed(AppError.OpenAiKeyRejected), expectMostRecentItem().keyCheck)
+                // A key that fails stays saved, with the error shown.
+                val rejected = if (key == ApiKey.YouTube) AppError.YouTubeKeyRejected else AppError.OpenAiKeyRejected
+                settings.keyTestResult = AppResult.Failure(rejected)
+                vm.onSaveKey(key, "test-$key-wrong")
+                val wrong = vm.uiState.value.key(key)
+                assertTrue(wrong.hasKey)
+                assertEquals(KeyCheck.Failed(rejected), wrong.check)
 
-            vm.onRemoveOpenAiKey()
-            val removed = expectMostRecentItem()
-            assertFalse(removed.hasOpenAiKey)
-            assertEquals(KeyCheck.NotTested, removed.keyCheck)
+                vm.onTestKey(key) // the same result again: the state doesn't change
+
+                vm.onRemoveKey(key)
+                val removed = vm.uiState.value.key(key)
+                assertEquals(KeySource.None, removed.source)
+                assertEquals(KeyCheck.NotTested, removed.check)
+            }
+            assertEquals(
+                listOf(ApiKey.YouTube, ApiKey.YouTube, ApiKey.YouTube, ApiKey.OpenAi, ApiKey.OpenAi, ApiKey.OpenAi),
+                settings.tested
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun theDeveloperKeyShowsAsSuch_andRemovingItSwitchesItOff() = runTest {
+        val settings = FakeSettingsRepository().apply {
+            youTubeKey.value = null
+            developerKey.value = true
+        }
+        val vm = SettingsViewModel(settings, FakeQuotaRepository(), FakePersonaRepository(listOf(persona(1, "Guitar"))))
+        vm.uiState.test {
+            assertEquals(KeySource.Developer, expectMostRecentItem().youTubeKey.source)
+            vm.onRemoveKey(ApiKey.YouTube)
+            assertEquals(KeySource.None, expectMostRecentItem().youTubeKey.source)
         }
     }
 }

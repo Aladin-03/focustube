@@ -4,8 +4,10 @@
 
 patterns='AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{16,}|(store|key)Password[[:space:]]*[=:]'
 
-# Added lines only, without the +++ file headers.
-matches=$(git diff --cached -U0 --no-color | grep -E '^\+' | grep -vE '^\+\+\+ ' | grep -nE "$patterns")
+# Added lines only, without the +++ file headers. Allowed: the release signing config reading its
+# passwords from the git-ignored keystore.properties (app/build.gradle.kts).
+allowed='(store|key)Password = keystoreProperties\.getProperty\("(store|key)Password"\)$'
+matches=$(git diff --cached -U0 --no-color | grep -E '^\+' | grep -vE '^\+\+\+ ' | grep -vE "$allowed" | grep -nE "$patterns")
 if [ -n "$matches" ]; then
     echo "pre-commit: staged changes look like they contain a secret (API key or password)." >&2
     echo "Matched lines are not shown so nothing is echoed to the terminal." >&2

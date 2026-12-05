@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.components.FtButtonSize
 import dev.aladins.focustube.core.designsystem.components.InfoBox
+import dev.aladins.focustube.core.designsystem.components.LogoMark
 import dev.aladins.focustube.core.designsystem.components.PrimaryButton
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
@@ -81,22 +82,6 @@ fun WelcomeScreen(
             enabled = state.canCreate,
             size = FtButtonSize.Large,
             modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-/** FocusTube's mark: the launcher symbol, white on a pine circle. */
-@Composable
-private fun LogoMark() {
-    Box(
-        modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, FocusTubeTheme.shapes.pill),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(FocusTubeIcons.LogoMark),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(56.dp)
         )
     }
 }

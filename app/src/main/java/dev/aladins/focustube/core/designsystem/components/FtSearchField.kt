@@ -59,21 +59,25 @@ fun FtSearchField(
         Row(Modifier.padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             leading()
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
-                if (state.text.isEmpty()) {
-                    Text(text = placeholder, style = textStyle, color = scheme.onSurfaceVariant, maxLines = 1)
-                }
-                BasicTextField(
-                    state = state,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    inputTransformation = maxLength?.let { InputTransformation.maxLength(it) },
-                    textStyle = textStyle,
-                    cursorBrush = SolidColor(scheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    onKeyboardAction = { onSearch() },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            BasicTextField(
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                inputTransformation = maxLength?.let { InputTransformation.maxLength(it) },
+                textStyle = textStyle,
+                cursorBrush = SolidColor(scheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                onKeyboardAction = { onSearch() },
+                // The placeholder sits inside the field, so TalkBack reads it as the field's hint.
+                decorator = { innerTextField ->
+                    Box {
+                        if (state.text.isEmpty()) {
+                            Text(text = placeholder, style = textStyle, color = scheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        innerTextField()
+                    }
+                },
+                modifier = Modifier.weight(1f).padding(vertical = 14.dp)
+            )
             if (state.text.isNotEmpty()) {
                 IconButton(onClick = { state.clearText() }) {
                     Icon(

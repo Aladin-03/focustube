@@ -14,7 +14,9 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.repository.PersonaRepository
+import dev.aladins.focustube.domain.repository.SettingsRepository
 import dev.aladins.focustube.domain.repository.VideoRepository
 import dev.aladins.focustube.domain.usecase.CheckUploadsUseCase
 import dev.aladins.focustube.domain.usecase.SyncChannelFeedUseCase
@@ -25,7 +27,7 @@ import kotlinx.coroutines.flow.first
  * Once a day: checks channels followed by active personas for new uploads (skipping any checked
  * in the last 20 hours), scores the new uploads for personas with a goal and an OpenAI key, and
  * refreshes kept video details older than 30 days. Needs a network
- * connection and a battery that isn't low. Stops quietly at the daily limit (tomorrow's run
+ * connection and a battery that isn't low. Skips quietly without a YouTube key. Stops quietly at the daily limit (tomorrow's run
  * continues) and retries later after a network error.
  */
 @HiltWorker
@@ -35,9 +37,12 @@ class DailyUploadsWorker @AssistedInject constructor(
     private val checkUploads: CheckUploadsUseCase,
     private val videos: VideoRepository,
     private val personas: PersonaRepository,
-    private val syncFeed: SyncChannelFeedUseCase
+    private val syncFeed: SyncChannelFeedUseCase,
+    private val settings: SettingsRepository
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        // No YouTube key: nothing to check with. Skip quietly; tomorrow's run looks again.
+        if (!settings.observeHasKey(ApiKey.YouTube).first()) return Result.success()
         val force = inputData.getBoolean(KEY_FORCE, false)
         return when (val result = checkUploads(personaId = null, force = force)) {
             is AppResult.Success -> {

@@ -50,11 +50,11 @@ class DefaultRoadmapRepositoryTest {
     }
 
     @Test
-    fun fewerThanThreeUsableStagesIsAskedOnceMore_thenAnError() = runTest {
+    fun fewerThanTwoUsableStagesIsAskedOnceMore_thenTooFewStages() = runTest {
         val rig = rig()
         rig.openAi.answer =
             { """{"stages":[{"name":"Beginner","learn":"a","search":"x"},{"name":"Nope","learn":"b","search":"y"}]}""" }
-        assertEquals(AppResult.Failure(AppError.OpenAiBadResponse), rig.roadmaps.plan("t", "g", FeedbackSummary()))
+        assertEquals(AppResult.Failure(AppError.TooFewStages), rig.roadmaps.plan("t", "g", FeedbackSummary()))
         assertEquals(2, rig.openAi.chatRequests.size)
     }
 

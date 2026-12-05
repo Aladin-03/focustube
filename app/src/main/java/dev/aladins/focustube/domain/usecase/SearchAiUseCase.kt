@@ -3,6 +3,7 @@ package dev.aladins.focustube.domain.usecase
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.HideRule
@@ -113,7 +114,7 @@ class SearchAiUseCase @Inject constructor(
     @Suppress("ReturnCount")
     private suspend fun search(key: SearchKey): AppResult<Unit> {
         val persona = personas.observe(key.personaId).first() ?: return AppResult.Failure(AppError.NotFound)
-        if (!settings.observeHasOpenAiKey().first()) return AppResult.Failure(AppError.NoOpenAiKey)
+        if (!settings.observeHasKey(ApiKey.OpenAi).first()) return AppResult.Failure(AppError.NoOpenAiKey)
         if (key.query.isBlank()) return AppResult.Success(Unit)
         val goal = persona.goal?.takeIf { it.isNotBlank() }
         val cacheKey = Triple(key.normalizedQuery, key.regionsKey, goal?.let(searches::goalHash))

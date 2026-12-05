@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- ApiKey is a navigation argument. domain/ has no Android imports, so it can't carry @Keep;
+         proguard-rules.pro keeps it instead (staging crashed on open without that rule). -->
+    <issue id="MissingKeepAnnotation">
+        <ignore path="src/main/java/dev/aladins/focustube/domain/model/ApiKey.kt" />
+    </issue>
+</lint>

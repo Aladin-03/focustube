@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,16 +24,21 @@ import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 
 /**
- * A video in a list: 136x77 dp thumbnail on the left; title, [meta] and [tags] on the right, and
- * an optional [trailing] action (e.g. the Watch later bookmark, or the bookmark and Mark complete
- * stacked). Used by search, channels and the library.
+ * A video in a list, drawn as one [VideoCard]: 136x77 dp thumbnail on the left; title, meta
+ * ([channel] · [meta], see [MetaText]) and [tags] on the right, and an optional [trailing] action
+ * (e.g. the Watch later bookmark, or the bookmark and Mark complete stacked). [below] (a reason and
+ * ⋯) sits inside the same card under the row. Used by search, channels, the roadmap and the
+ * library. Cards keep the screen's 16 dp side margins, with 8 dp between them.
  *
- * The trailing slot never makes the row taller than its thumbnail: a slot taller than the
- * thumbnail is centred on it and reaches into the row's top and bottom padding.
+ * Tapping the thumbnail and text part ([onClick]) opens the video. The trailing slot never makes
+ * the row taller than its thumbnail: a slot taller than the thumbnail is centred on it and reaches
+ * into the card's padding. Its 48 dp buttons sit 4 dp from the card's edge, so their icons line up
+ * with the card's padding.
  */
 @Composable
 fun VideoRow(
     title: String,
+    channel: String?,
     meta: String,
     thumbnailUrl: String?,
     durationSeconds: Long?,
@@ -40,56 +46,77 @@ fun VideoRow(
     modifier: Modifier = Modifier,
     progress: Float? = null,
     tags: @Composable () -> Unit = {},
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    below: (@Composable () -> Unit)? = null
 ) {
     val spacing = FocusTubeTheme.spacing
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = spacing.screenHorizontal, vertical = spacing.sm)
-    ) {
-        Thumbnail(
-            url = thumbnailUrl,
-            durationSeconds = durationSeconds,
-            shape = FocusTubeTheme.shapes.thumbnailRow,
-            progress = progress,
-            modifier = Modifier.size(width = THUMBNAIL_WIDTH, height = THUMBNAIL_HEIGHT)
-        )
-        Spacer(Modifier.width(spacing.md))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = FocusTubeTheme.typography.videoTitleRow,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = meta,
-                style = FocusTubeTheme.typography.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                modifier = Modifier.padding(top = spacing.xs)
-            ) { tags() }
-        }
-        if (trailing != null) {
-            Box(
-                Modifier.padding(start = spacing.xs).layout { measurable, constraints ->
-                    val placeable = measurable.measure(
-                        constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+    val padding = videoRowCardPadding
+    VideoCard(modifier.padding(horizontal = spacing.screenHorizontal, vertical = spacing.xs)) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClick)
+                    .padding(
+                        start = padding,
+                        top = padding,
+                        end = if (trailing != null) spacing.xs else padding,
+                        bottom = if (below != null) spacing.sm else padding
                     )
-                    val height = minOf(placeable.height, THUMBNAIL_HEIGHT.roundToPx())
-                    layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
-                }
-            ) { trailing() }
+        ) {
+            RowContent(title, channel, meta, thumbnailUrl, durationSeconds, progress, tags, trailing)
         }
+        if (below != null) {
+            Box(Modifier.padding(start = padding, end = spacing.xs, bottom = spacing.sm)) { below() }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.RowContent(
+    title: String,
+    channel: String?,
+    meta: String,
+    thumbnailUrl: String?,
+    durationSeconds: Long?,
+    progress: Float?,
+    tags: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)?
+) {
+    val spacing = FocusTubeTheme.spacing
+    Thumbnail(
+        url = thumbnailUrl,
+        durationSeconds = durationSeconds,
+        shape = FocusTubeTheme.shapes.thumbnailRow,
+        progress = progress,
+        modifier = Modifier.size(width = THUMBNAIL_WIDTH, height = THUMBNAIL_HEIGHT)
+    )
+    Spacer(Modifier.width(spacing.md))
+    Column(Modifier.weight(1f)) {
+        Text(
+            text = title,
+            style = FocusTubeTheme.typography.videoTitleRow,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        MetaText(channel = channel, details = meta)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            modifier = Modifier.padding(top = spacing.xs)
+        ) { tags() }
+    }
+    if (trailing != null) {
+        Box(
+            Modifier.padding(start = spacing.xs).layout { measurable, constraints ->
+                val placeable = measurable.measure(
+                    constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                )
+                val height = minOf(placeable.height, THUMBNAIL_HEIGHT.roundToPx())
+                layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+            }
+        ) { trailing() }
     }
 }
 

@@ -14,6 +14,7 @@ import androidx.work.workDataOf
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.aladins.focustube.data.remote.quota.QuotaTracker
+import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.ChannelQuery
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.ChannelRepository
@@ -119,7 +120,7 @@ class DailyUploadsWorkerTest {
     @Test
     fun scoresNewUploadsForAGoalPersonaWithAKey_onlyTheNewOnes() = runBlocking {
         personas.update(personaId, "Guitar", "Learn with Fred")
-        store.setOpenAiKey("test-openai-key")
+        store.setKey(ApiKey.OpenAi, "test-openai-key")
         assertEquals(ListenableWorker.Result.success(), worker(force = true).doWork())
         assertEquals(1, openAi.scoringCalls) // the 12 saved uploads, one batch
 

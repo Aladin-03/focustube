@@ -12,6 +12,7 @@ import dev.aladins.focustube.data.repository.DefaultPicksRepository
 import dev.aladins.focustube.data.repository.DefaultRoadmapRepository
 import dev.aladins.focustube.data.repository.DefaultSearchRepository
 import dev.aladins.focustube.data.settings.AppPreferences
+import dev.aladins.focustube.data.settings.KeyStatus
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.usecase.ApplyNewVoiceQuotaUseCase
 import dev.aladins.focustube.domain.usecase.BuildPicksListUseCase
@@ -62,7 +63,7 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
     val feedbackDao = FakeFeedbackDao(channelRig.videoDao)
     val hiddenDao = FakeHiddenChannelDao(channelRig.dao)
     private val json = Json { ignoreUnknownKeys = true }
-    private val openAiSource = OpenAiDataSource(openAi, channelRig.store, json)
+    private val openAiSource = OpenAiDataSource(openAi, channelRig.store, json, KeyStatus())
     val preferences =
         AppPreferences(PreferenceDataStoreFactory.create(scope = scope) { File(folder, "picks.preferences_pb") })
     val picks =
@@ -76,7 +77,7 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
         )
     val candidates =
         DefaultCandidateRepository(
-            YouTubeDataSource(api, json),
+            YouTubeDataSource(api, json, KeyStatus()),
             channelRig.videoDao,
             channelRig.dao,
             DirectTransactionRunner,
@@ -114,7 +115,7 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
         DirectTransactionRunner,
         searchDao,
         channelRig.videoDao,
-        YouTubeDataSource(api, json),
+        YouTubeDataSource(api, json, KeyStatus()),
         json,
         clock,
         preferences,
