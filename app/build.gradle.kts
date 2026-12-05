@@ -66,7 +66,9 @@ android {
     }
 
     buildTypes {
+        // Its own app id, so development and on-device tests never touch the real (release) app.
         debug {
+            applicationIdSuffix = ".debug"
             val escapedKey = devYouTubeKey.replace("\\", "\\\\").replace("\"", "\\\"")
             buildConfigField("String", "DEV_YOUTUBE_KEY", "\"$escapedKey\"")
         }
@@ -84,6 +86,15 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
             isProfileable = true
+            matchingFallbacks += listOf("release")
+        }
+        // One-off helper, never shared: the release build signed with the release key but debuggable,
+        // so `adb run-as` can copy data into or out of the real app. Install it over the release app
+        // (same id and key, no uninstall), copy the data, then install the release APK over it again.
+        // See RELEASING.md "Moving data in or out of the release app".
+        create("releaseMove") {
+            initWith(getByName("release"))
+            isDebuggable = true
             matchingFallbacks += listOf("release")
         }
     }
@@ -130,7 +141,7 @@ val checkReleaseSigning =
         }
     }
 tasks.matching {
-    it.name == "validateSigningRelease" || it.name == "packageRelease"
+    it.name in setOf("validateSigningRelease", "packageRelease", "validateSigningReleaseMove", "packageReleaseMove")
 }.configureEach { dependsOn(checkReleaseSigning) }
 
 /**
@@ -189,6 +200,7 @@ fun registerNoKeyCheck(variant: String) {
 }
 registerNoKeyCheck("release")
 registerNoKeyCheck("staging")
+registerNoKeyCheck("releaseMove")
 
 dependencies {
     implementation(libs.androidx.core.ktx)

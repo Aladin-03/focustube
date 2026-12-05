@@ -126,9 +126,9 @@ ViewModels are tested inside `HiltTestActivity` (debug build only).
 Debug-only code lives in `app/src/debug/`: the key-redacting HTTP logger, `HiltTestActivity`, and
 `DebugQuotaReceiver`, which simulates the daily limit from adb (only callers with the DUMP
 permission, i.e. the adb shell):
-`adb shell am broadcast -n dev.aladins.focustube/.debug.DebugQuotaReceiver --es state exhausted`
+`adb shell am broadcast -n dev.aladins.focustube.debug/dev.aladins.focustube.debug.DebugQuotaReceiver --es state exhausted`
 (or `--es state reset [--el units N]`). `DebugWorkReceiver` runs the daily uploads check now:
-`adb shell am broadcast -n dev.aladins.focustube/.debug.DebugWorkReceiver --es work uploads [--ez force true]`.
+`adb shell am broadcast -n dev.aladins.focustube.debug/dev.aladins.focustube.debug.DebugWorkReceiver --es work uploads [--ez force true]`.
 The real scheduled job shows in `adb shell dumpsys jobscheduler | grep focustube` (namespace
 `androidx.work.systemjobscheduler`, with its NET and BATNOTLOW constraints and next run time).
 Forcing it (`adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler
@@ -604,9 +604,10 @@ no new copies of them.
 Build types (Milestone 9):
 | Build | App id | Signed with | For |
 | --- | --- | --- | --- |
-| debug | `dev.aladins.focustube.debug` (suffix added when Aladin's phone moves to release) | debug key | Development and on-device tests, with its own data |
+| debug | `dev.aladins.focustube.debug` | debug key | Development and on-device tests, with its own data (tests: `dev.aladins.focustube.debug.test`) |
 | staging | `dev.aladins.focustube.staging` | debug key | Release settings (R8, not debuggable, profileable): R8 checks and performance numbers |
-| release | `dev.aladins.focustube` | release keystore | The real app on Aladin's and others' phones |
+| release | `dev.aladins.focustube` | release keystore | The real app on Aladin's and others' phones; published as GitHub Releases (`RELEASING.md`) |
+| releaseMove | `dev.aladins.focustube` | release keystore | One-off helper, never shared: release but debuggable, so `run-as` can copy data into or out of the real app (`RELEASING.md`) |
 Version: `versionName` in `defaultConfig`; `versionCode` = major x 10000 + minor x 100 + patch
 (1.0.0 = 10000).
 

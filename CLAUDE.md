@@ -30,13 +30,15 @@ Aladin controls scope and quality. Every milestone, and every larger task, goes 
    clear messages.
 3. **Test it yourself before reporting.** Aladin's Android phone is connected to this Mac by USB.
    - `./gradlew lintDebug testDebugUnitTest` must pass.
-   - `./gradlew installDebug`, then launch the app on the phone with `adb`.
+   - `./gradlew installDebug`, then launch the app on the phone with `adb`. The debug build is its
+     own app (`dev.aladins.focustube.debug`); Aladin's real app is the release build
+     (`dev.aladins.focustube`). Development and tests never install over, clear or uninstall it.
    - Run the on-device tests when the milestone has UI or Room tests, **without ever uninstalling
-     the app** (an uninstall wipes the saved OpenAI key and all data): back up the app's files inside
+     an app** (an uninstall wipes the saved keys and all data): back up the debug app's files inside
      its storage, then `./gradlew installDebug installDebugAndroidTest` and
-     `adb shell am instrument -w dev.aladins.focustube.test/dev.aladins.focustube.HiltTestRunner`.
-     Never `connectedDebugAndroidTest` (it uninstalls when done). Afterwards Settings must still say
-     "Key works" for both keys. Tests delete any files they create on the phone.
+     `adb shell am instrument -w dev.aladins.focustube.debug.test/dev.aladins.focustube.HiltTestRunner`.
+     Never `connectedDebugAndroidTest` (it uninstalls when done). Afterwards the debug app's
+     Settings must still say "Key works" for both keys. Tests delete any files they create on the phone.
    - Walk the milestone's acceptance checks on the phone (phone only: no stop asks for a tablet).
      Take screenshots with `adb exec-out screencap -p > screenshots/<name>.png` (light and dark
      theme) and check them. Walks and screenshots are at 100% text only: no 200% font-scale checks.
@@ -81,6 +83,12 @@ Never skip or disable a test to make it pass. If a check cannot pass, say so in 
 - KDoc on every public class and on any function whose purpose is not obvious from its name.
 - Format with ktlint (via Spotless) before committing.
 
+## Releases
+
+Every version is published as a GitHub Release with the signed APK attached, never committed to git.
+Follow `RELEASING.md` (bump the version, build the signed release, `verifyReleaseHasNoKey`, tag
+`vX.Y.Z`, `gh release create`). Ask Aladin before pushing a tag or publishing a release.
+
 ## Commands
 
 ```
@@ -88,7 +96,7 @@ Never skip or disable a test to make it pass. If a check cannot pass, say so in 
 ./gradlew installDebug             # install on the connected phone
 ./gradlew testDebugUnitTest        # unit tests
 ./gradlew installDebug installDebugAndroidTest   # then run tests with am instrument (see above)
-adb shell am instrument -w dev.aladins.focustube.test/dev.aladins.focustube.HiltTestRunner
+adb shell am instrument -w dev.aladins.focustube.debug.test/dev.aladins.focustube.HiltTestRunner
 ./gradlew lintDebug                # Android lint
 ./gradlew spotlessApply            # format
 adb devices                        # check the phone is connected

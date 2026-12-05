@@ -23,7 +23,7 @@ OpenAI key in the app: on first open, or in Settings > Keys. The app explains ho
 
    Removing the YouTube key in the debug app's Settings switches the developer key off, so the
    "no key" screens can be seen. Switch it back on with
-   `adb shell am broadcast -n dev.aladins.focustube/.debug.DebugKeysReceiver --es devkey on`.
+   `adb shell am broadcast -n dev.aladins.focustube.debug/dev.aladins.focustube.debug.DebugKeysReceiver --es devkey on`.
 3. Turn on the secret check that runs before every commit:
 
    ```
@@ -48,6 +48,8 @@ path), `storePassword`, `keyAlias` and `keyPassword`.
 
 Without it, only release packaging fails, with a message saying so. `./gradlew assembleRelease`
 then runs `verifyReleaseHasNoKey`, which fails if the APK contains anything that looks like a key.
+Publishing a version: see [RELEASING.md](RELEASING.md). APKs are attached to GitHub Releases, never
+committed.
 
 ## Docs
 
