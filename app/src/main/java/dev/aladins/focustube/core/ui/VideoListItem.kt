@@ -32,7 +32,7 @@ import kotlin.time.Instant
  * and "Completed" tags, a thin progress bar if started, and the Watch later bookmark. With
  * [onToggleComplete] the Mark complete check sits under the bookmark (both drawn at 44 dp with a
  * 48 dp touch area, so the row keeps its height). A scored video shows its [level] with a LevelMeter. Roadmap rows add the "Watched"
- * and "New voice" tags, a [below] slot (the reason box) and ⋯ ([onMore]) beside it; AI search rows
+ * and "New voice" tags, a [below] slot (the reason) and ⋯ ([onMore]) beside it, inside the row's card; AI search rows
  * add "Your channel" ([isYourChannel]) and "New voice".
  */
 @Composable
@@ -54,29 +54,28 @@ fun VideoListItem(
 ) {
     val isCompleted = video.id in marks.completedIds
     val isWatched = marks.progress[video.id]?.isWatched == true
-    Column(modifier) {
-        VideoRow(
-            title = video.title,
-            channel = video.channelTitle,
-            meta = videoMetaDetails(video, now),
-            thumbnailUrl = video.thumbnailUrl,
-            durationSeconds = video.durationSeconds,
-            onClick = onOpen,
-            progress = marks.progress[video.id]?.fraction?.takeIf { it > 0f },
-            tags = {
-                if (level != null) VideoLevelMeter(level)
-                if (isYourChannel) VideoTag(R.string.tag_your_channel, TagStyle.YourChannel)
-                if (isNewVoice) VideoTag(R.string.tag_new_voice, TagStyle.NewVoice)
-                if (showWatchedTag && isWatched) VideoTag(R.string.tag_watched, TagStyle.Watched)
-                if (showShortTag && video.isShort) VideoTag(R.string.tag_short, TagStyle.Short)
-                if (isCompleted) VideoTag(R.string.tag_completed, TagStyle.Completed)
-            },
-            trailing = {
-                RowButtons(video.id in marks.savedIds, isCompleted, onToggleWatchLater, onToggleComplete)
-            }
-        )
-        if (below != null || onMore != null) BelowRow(below, onMore)
-    }
+    VideoRow(
+        title = video.title,
+        channel = video.channelTitle,
+        meta = videoMetaDetails(video, now),
+        thumbnailUrl = video.thumbnailUrl,
+        durationSeconds = video.durationSeconds,
+        onClick = onOpen,
+        progress = marks.progress[video.id]?.fraction?.takeIf { it > 0f },
+        tags = {
+            if (level != null) VideoLevelMeter(level)
+            if (isYourChannel) VideoTag(R.string.tag_your_channel, TagStyle.YourChannel)
+            if (isNewVoice) VideoTag(R.string.tag_new_voice, TagStyle.NewVoice)
+            if (showWatchedTag && isWatched) VideoTag(R.string.tag_watched, TagStyle.Watched)
+            if (showShortTag && video.isShort) VideoTag(R.string.tag_short, TagStyle.Short)
+            if (isCompleted) VideoTag(R.string.tag_completed, TagStyle.Completed)
+        },
+        trailing = {
+            RowButtons(video.id in marks.savedIds, isCompleted, onToggleWatchLater, onToggleComplete)
+        },
+        modifier = modifier,
+        below = if (below != null || onMore != null) ({ BelowRow(below, onMore) }) else null
+    )
 }
 
 @Composable
@@ -103,14 +102,10 @@ private fun RowButtons(
     }
 }
 
-/** Under the row: the [below] slot (a reason box) and ⋯. */
+/** Under the row, inside the same card: the [below] slot (the reason) and ⋯. */
 @Composable
 private fun BelowRow(below: (@Composable () -> Unit)?, onMore: (() -> Unit)?) {
-    val spacing = FocusTubeTheme.spacing
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = spacing.screenHorizontal, end = spacing.xs)
-    ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { below?.invoke() }
         if (onMore != null) {
             IconButton(onClick = onMore) {

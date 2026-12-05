@@ -15,8 +15,8 @@ tokens only, never hex values.
 | Token | Light | Dark | Used for |
 | --- | --- | --- | --- |
 | paper (background) | `#F4F5F1` | `#0E1412` | Screen background |
-| surface | `#FFFFFF` | `#161E1B` | Bottom bar, cards, inputs, sheets |
-| surface2 | `#EBEEE8` | `#1E2824` | Reason box, segmented control track, icon buttons |
+| surface | `#FFFFFF` | `#161E1B` | Bottom bar, cards (every video card), inputs, sheets |
+| surface2 | `#EBEEE8` | `#1E2824` | Segmented control track, icon buttons, info boxes, Short tag |
 | line (outline) | `#DCE0D9` | `#2A3531` | Borders, dividers |
 | ink (onBackground) | `#16201C` | `#E5ECE8` | Main text |
 | muted (onSurfaceVariant) | `#5B6761` | `#9BA9A2` | Meta text, inactive icons |
@@ -50,7 +50,7 @@ Bundle the fonts as resources (all are on Google Fonts under the SIL Open Font L
 
 ## Shape and spacing
 
-- Thumbnails: 16 dp corners (large), 12 dp (rows). Cards and settings groups: 18 dp. Sheets: 18 dp top corners.
+- Thumbnails: 16 dp corners (large), 12 dp (rows). Cards (video cards included) and settings groups: 18 dp. Sheets: 18 dp top corners.
 - Chips, buttons, tabs pills, search field: fully rounded.
 - Touch targets at least 48 dp (Milestone 9). Spacing on a 4 dp grid; screen side padding 16-20 dp.
 - Primary button height 56 dp (onboarding) / 48 dp elsewhere.
@@ -69,9 +69,10 @@ Build each once, use everywhere.
 | `LevelMeter` | Three small rising bars (4×7, 4×10, 4×13 dp) + level word. Filled bars in pine, the rest meterOff. Beginner = 1, Intermediate = 2, Advanced = 3. Shown on goal-scored rows in the Channels feed (New and Best for your goal) and on the channel page. `core/ui/VideoLevelMeter` maps a video's level to it. |
 | `Tag` | Small uppercase label, 6 dp corners: "New voice" (amber), "Short" (surface2 / muted), "Your channel" (pineSoft / pine), "Coming later". "Watched" (pineSoft / pine) marks a watched video in the Library. "Completed" (pineSoft / pine) marks a video the user marked complete. |
 | `Thumbnail` | Rounded image with duration badge (mono, videoScrim) and optional progress bar (pine) along the bottom. |
-| `PickCard` | Large thumbnail, title (+ New voice tag), meta, reason box (surface2) with LevelMeter, action row: thumbs up, thumbs down, "Later", more (⋯). Thumbs up given = filled pine icon (accessibility state "Selected"). |
-| `VideoRow` | 136×77 dp thumbnail left, title / meta / tags right. Used in channels, search, library. |
-| `ReasonBox` | surface2 box with optional LevelMeter + one-line reason. |
+| `PickCard` | One `VideoCard`: large 16:9 thumbnail (16 dp corners, inset by the card padding), title (+ New voice tag), meta, the reason (LevelMeter + one line, straight on the card), action row (48 dp buttons reaching the card edge so their icons line up with the 12 dp padding): thumbs up, thumbs down, "Later", more (⋯). Thumbs up given = filled pine icon (accessibility state "Selected"). |
+| `VideoCard` | The card every video sits in, so its thumbnail, text, reason and actions read as one unit: surface (`#FFFFFF` on paper in light, `#161E1B` on `#0E1412` in dark), 18 dp corners, inner padding 12 dp on picks and 10 dp on rows (so row text keeps its width at 200%), no shadow, no border; clipped so ripples stay inside. Only PickCard and VideoRow use it. |
+| `VideoRow` | One `VideoCard`: 136×77 dp thumbnail (12 dp corners) left, title (2 lines, ellipsis) / meta / tags right, optional trailing buttons (48 dp touch, 4 dp from the card edge; never make the row taller than the thumbnail) and an optional `below` part (reason and ⋯) inside the same card. Cards keep the 16 dp screen margins, with 8 dp between cards. Tapping the thumbnail and text part opens the video. Used in channels, search, roadmap, library. |
+| `ReasonBox` | Optional LevelMeter + one-line reason (ink, body). No box or tint of its own: it sits straight on the video card, so the card is the only container. |
 | `StatusLine` | Mono uppercase muted line ("SAVED 3 H AGO") + optional Refresh icon button. |
 | `LimitBanner` | amberSoft box, clock icon, title + explanation. |
 | `EmptyState` | Illustration block, title, text, primary button, optional text link. |
@@ -80,7 +81,7 @@ Build each once, use everywhere.
 | `CollapsibleSection` | Section header (section style title + chevron up/down) that collapses its rows. Heading semantics, state "Expanded" / "Collapsed". Used for the Channels feed sections and roadmap stages. Optional `leading` slot (the roadmap's Done check), `subtitle` line ("what you'll learn") and `isMuted` (a done stage's title in muted); without them it looks exactly as in the feed. |
 | `InfoBox` | surface2 box with an info icon and text, optional text action ("Open Settings"). |
 | `TogglePill` | Outlined pill with icon + label that fills pineSoft when on. The player's Watch later and Complete buttons. |
-| `VideoListItem` (`core/ui`) | A VideoRow with the Watch later bookmark (and Mark complete under it), Short / Completed tags and progress. Optional for roadmap rows: "Watched" and "New voice" tags, a `below` slot (the ReasonBox) and ⋯ (`onMore`) beside it. |
+| `VideoListItem` (`core/ui`) | A VideoRow with the Watch later bookmark (and Mark complete under it), Short / Completed tags and progress. Optional for roadmap rows: "Watched" and "New voice" tags, a `below` slot (the ReasonBox) and ⋯ (`onMore`) beside it, inside the row's card. |
 | `MarkCompleteButton` (`core/ui`) | Outlined check circle (not complete) / filled pine check circle (complete), 48 dp touch target. Sits under the Watch later bookmark at the end of feed and channel-page rows; the two stack vertically, centred on the thumbnail height. |
 
 Watch later toggle: an outlined bookmark (not saved) / filled pine bookmark (saved) at the end of search rows; in the player a pill "Watch later" button that turns pineSoft when saved.
@@ -110,7 +111,7 @@ The approved wireframes number the screens; keep these names in code.
 | 13 | Region filter sheet | Country checkboxes, + Add a country, Reset to defaults, Apply. |
 | 14 | Player | Back, "Watching as [persona]" chip, 16:9 player, title, channel row + Channel button, actions (for a persona with a goal: icon-only ThumbButtons "Helpful" and "Not for my goal" first; then Watch later and Complete TogglePills and Channel, wrapping onto a second line when needed; a Short's player shrinks so all of them stay on screen), description card, end mark "That's it. Nothing plays next." Leave room for a Summarize action (later). |
 | 15 | Player, Short | Same screen with a tall 9:16 video, at most 560 dp tall and shrunk further when needed so the title, meta and actions (Watch later, Complete, Channel) are on screen without scrolling (phone and tablet, portrait). |
-| 16 | Library | SegmentedTabs Watch later (n) / History. Watch later: "4 VIDEOS · 1 H 12 MIN" status line, newest first. History: day headers (Today, Yesterday, "Mon 24 Nov"), newest first, "Clear history" (asks first, no Undo). Rows: VideoRow with progress bar and a "Watched" tag or "Stopped at 6:50"; a completed video also shows a "Completed" tag and an "Undo complete" text button. Swipe left to remove (surface2 background, delete icon) with an Undo snackbar. |
+| 16 | Library | SegmentedTabs Watch later (n) / History. Watch later: "4 VIDEOS · 1 H 12 MIN" status line, newest first. History: day headers (Today, Yesterday, "Mon 24 Nov"), newest first, "Clear history" (asks first, no Undo). Rows: VideoRow cards with progress bar and a "Watched" tag or "Stopped at 6:50"; a completed video also shows a "Completed" tag and an "Undo complete" text button. Swipe left to remove (the card slides off a surface2 background with a delete icon) with an Undo snackbar. |
 | 17 | Settings | Keys group (M9): YouTube key row and OpenAI key row, each "Saved" / "Not set", opening the same key sheet (masked field, Save and test, Remove key, "How to get it" link) with status "Key works" or the error; a Test row per key, Videos group (default regions, YouTube daily limit with progress bar and reset time), Personas group (Archived, Backup "Coming later"), version footer. |
 | 18 | Daily limit reached | LimitBanner on top of the saved content; refresh greyed out. |
 | 19 | Missing key (M9: YouTube or OpenAI) | EmptyState "You haven't added your YouTube key" / "...your OpenAI key" / "...your YouTube and OpenAI keys", one line on what it unlocks ("Channels and Search need it." / "AI picks and AI search need it."), PrimaryButton "Add key" (opens Settings at that key) and SecondaryButton "How to get it" (opens the guide, 23). AI search adds a "Use Classic search" text button when only OpenAI is missing. Shown on Channels, Search and Picks (under the For you / Roadmap tabs). One shared component, the key passed in. |
