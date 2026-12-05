@@ -39,7 +39,7 @@ Aladin controls scope and quality. Every milestone, and every larger task, goes 
      "Key works" for both keys. Tests delete any files they create on the phone.
    - Walk the milestone's acceptance checks on the phone (phone only: no stop asks for a tablet).
      Take screenshots with `adb exec-out screencap -p > screenshots/<name>.png` (light and dark
-     theme) and check them.
+     theme) and check them. Walks and screenshots are at 100% text only: no 200% font-scale checks.
    - Watch `adb logcat` for crashes and errors while testing. Fix anything you find.
 4. **Report.** What was built, test results, screenshots, anything that differs from the plan,
    and anything Aladin should try by hand.
