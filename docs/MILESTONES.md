@@ -222,8 +222,8 @@ Planned 3 Dec 2026. Branch `m9-polish-release`, after Milestone 8 is merged.
 - **Empty and error states everywhere:** every screen has a designed empty state, a loading state
   and an error state (offline, quota, no key, OpenAI errors), using `EmptyState`, `InfoBox`,
   `LimitBanner` and the shared error text. No blank screens, no raw exception text.
-- **Tablet layout:** navigation rail from 600 dp, content centred at `contentMaxWidth`, player and
-  sheets checked in portrait and landscape.
+- **Tablet layout:** navigation rail from 600 dp, content centred at `contentMaxWidth` (built and
+  checked at stop 1; from 5 Dec 2026 walks are on the phone only).
 - **Accessibility:** content descriptions on every icon button and on any thumbnail that is a
   control on its own (thumbnails inside a row that already reads the title stay decorative, so
   TalkBack doesn't read the title twice), touch targets at least 48 dp, contrast checked in light and dark (WCAG AA), font scale 200% doesn't break layouts.
@@ -243,7 +243,6 @@ Planned 3 Dec 2026. Branch `m9-polish-release`, after Milestone 8 is merged.
 - The four small fixes work (For you turn unchanged after a failed Refresh; quota line reads once;
   "Learn blues guitar licks. Beginner." builds a roadmap; Compose BOM upgraded, lint clean).
 - Every screen's empty, loading and error states checked by hand in light and dark (screenshots).
-- On the tablet: rail, centred content, player and sheets look right in both orientations.
 - TalkBack can reach and name every control on the main screens; font scale 200% works.
 - The release APK (R8 on) runs every main flow with no crash: For you, roadmap, AI and Classic
   search, channels, player, Library, Settings, persona delete.
@@ -260,5 +259,7 @@ Planned 3 Dec 2026. Branch `m9-polish-release`, after Milestone 8 is merged.
 ## Later (not planned yet)
 - **Home page changes:** Aladin will describe them after using the app. They get their own plan.
 - v1.1: Summarize button in the player, Backup export / import.
+- **Picture guides:** screenshots in the two "How to get it" guides (cropped, nothing private
+  showing). v1 ships them as text only.
 - Siblings / parent PIN, landing page.
 - A sync backend, likely Firebase (also crash reports and analytics).

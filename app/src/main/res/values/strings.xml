@@ -357,17 +357,16 @@
     <string name="guide_openai_open">Open OpenAI</string>
     <string name="guide_paste">Paste your key</string>
     <string name="guide_step_number">Step %1$d</string>
-    <string name="guide_youtube_step_1">Sign in to Google Cloud and create a project. Any name works, for example \"FocusTube\".</string>
-    <string name="guide_youtube_step_2">Open the YouTube Data API v3 page and tap Enable.</string>
-    <string name="guide_youtube_step_3">Go to APIs &amp; Services, then Credentials, then Create credentials, then API key.</string>
+    <string name="guide_youtube_step_1">Sign in at console.cloud.google.com and create a project. Any name works, for example \"FocusTube\".</string>
+    <string name="guide_youtube_step_2">Open the YouTube Data API v3 page, check that your new project is selected at the top, and tap Enable.</string>
+    <string name="guide_youtube_step_3">Open Credentials, tap Create credentials, then API key.</string>
     <string name="guide_youtube_step_4">Tap Edit API key. Under API restrictions choose Restrict key, tick only YouTube Data API v3, and save.</string>
     <string name="guide_youtube_step_5">Copy the key, then paste it here.</string>
     <string name="guide_youtube_cost">Free, no billing needed. Each key gets 10,000 units a day; a For you refresh uses about 410. Phones that share one key share its limit.</string>
-    <string name="guide_openai_step_1">Sign in or sign up on OpenAI\'s platform. Under Settings, then Billing, add prepaid credit ($5 is the smallest amount and plenty to start).</string>
-    <string name="guide_openai_step_2">Enter the amount and confirm.</string>
+    <string name="guide_openai_step_1">Sign in or sign up at platform.openai.com.</string>
+    <string name="guide_openai_step_2">Under Settings, then Billing, add prepaid credit. $5 is the smallest amount and plenty to start.</string>
     <string name="guide_openai_step_3">Under API keys, tap Create new secret key and name it \"FocusTube\".</string>
     <string name="guide_openai_step_4">Copy the key (OpenAI shows it only once), then paste it here.</string>
-    <string name="guide_openai_cost">Pay as you go from your credit. A For you refresh, a roadmap or an AI search costs about a fifth of a cent.</string>
+    <string name="guide_openai_cost">Pay as you go from your credit. A For you refresh, a roadmap or an AI search costs well under a tenth of a cent.</string>
     <string name="guide_open_page">Open this page</string>
-    <string name="guide_picture_description">Screenshot of this step</string>
 </resources>

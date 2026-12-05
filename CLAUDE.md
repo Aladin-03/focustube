@@ -37,8 +37,9 @@ Aladin controls scope and quality. Every milestone, and every larger task, goes 
      `adb shell am instrument -w dev.aladins.focustube.test/dev.aladins.focustube.HiltTestRunner`.
      Never `connectedDebugAndroidTest` (it uninstalls when done). Afterwards Settings must still say
      "Key works" for both keys. Tests delete any files they create on the phone.
-   - Walk the milestone's acceptance checks on the phone. Take screenshots with
-     `adb exec-out screencap -p > screenshots/<name>.png` (light and dark theme) and check them.
+   - Walk the milestone's acceptance checks on the phone (phone only: no stop asks for a tablet).
+     Take screenshots with `adb exec-out screencap -p > screenshots/<name>.png` (light and dark
+     theme) and check them.
    - Watch `adb logcat` for crashes and errors while testing. Fix anything you find.
 4. **Report.** What was built, test results, screenshots, anything that differs from the plan,
    and anything Aladin should try by hand.

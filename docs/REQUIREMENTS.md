@@ -242,8 +242,8 @@ time: AI for a persona with a goal and a saved key, otherwise Classic).
   before the first persona exists (an updated or restored install never sees it).
 - **Saving a key** stores it, then tests it. A key that fails stays saved with the error shown
   ("YouTube didn't accept this key…"); offline shows "Not tested yet".
-- **"How to get it" guides** (one per key): short numbered steps with pictures (screenshots with
-  no real key or account visible), a button that opens the right web page, and a note on cost.
+- **"How to get it" guides** (one per key): short numbered text steps (no pictures in v1), links
+  to the right web pages (console.cloud.google.com, platform.openai.com/api-keys), and a note on cost.
   The YouTube guide suggests restricting the key to the YouTube Data API v3.
 - **Missing key on a tab:** the tab shows "You haven't added your YouTube key" (or OpenAI key,
   or both) with a short line on what it unlocks and two buttons: **How to get it** (opens the

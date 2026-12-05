@@ -1,8 +1,6 @@
 package dev.aladins.focustube.feature.onboarding.guide
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,14 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.Dp
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.components.FtButtonSize
 import dev.aladins.focustube.core.designsystem.components.FtTextButton
@@ -34,8 +28,8 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.domain.model.ApiKey
 
 /**
- * How to get a key (23): title, the button that opens the right web page, numbered steps (one line
- * and a picture each, some with their own page), the cost note, and "Paste your key". Stateless.
+ * How to get a key (23): title, the button that opens the right web page, numbered text steps
+ * (some with their own page), the cost note, and "Paste your key". Stateless.
  */
 @Composable
 fun KeyGuideScreen(
@@ -59,7 +53,7 @@ fun KeyGuideScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             guide.steps.forEachIndexed { i, step ->
-                Spacer(Modifier.height(spacing.xxl))
+                Spacer(Modifier.height(spacing.xl))
                 StepItem(number = i + 1, step = step, onOpenPage = onOpenPage)
             }
             Spacer(Modifier.height(spacing.xxl))
@@ -94,17 +88,6 @@ private fun StepItem(number: Int, step: GuideStep, onOpenPage: (String) -> Unit)
     step.link?.let { url ->
         FtTextButton(text = stringResource(R.string.guide_open_page), onClick = { onOpenPage(url) })
     }
-    Spacer(Modifier.height(spacing.sm))
-    Image(
-        painter = painterResource(step.picture),
-        contentDescription = stringResource(R.string.guide_picture_description),
-        contentScale = ContentScale.FillWidth,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(FocusTubeTheme.shapes.card)
-                .border(Dp.Hairline, MaterialTheme.colorScheme.outline, FocusTubeTheme.shapes.card)
-    )
 }
 
 @PreviewLightDark
