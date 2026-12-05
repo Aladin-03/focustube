@@ -17,7 +17,7 @@ Status: update this table as milestones finish.
 | 6.1 | AI picks: Roadmap | Done |
 | 7 | AI search (with 7.1 fix-ups) | Done |
 | 8 | Persona delete (home page moved to Later) | Done |
-| 9 | Polish and release | Not started |
+| 9 | Polish and release | Done |
 
 ## 1. Foundation
 **Scope:** Gradle project (version catalog, Kotlin, Compose, Hilt, KSP, Spotless/ktlint), app id
@@ -206,7 +206,8 @@ using the app).
 - Active personas show no Delete (archive first). The Settings link to Archived shows the same list.
 
 ## 9. Polish and release
-Planned 3 Dec 2026. Branch `m9-polish-release`, after Milestone 8 is merged.
+Planned 3 Dec 2026. Branch `m9-polish-release`, after Milestone 8 is merged. Built, tested and
+merged 5 Dec 2026; released as `v1.0.0` (GitHub Release). Aladin's phone moved to the release build.
 **Scope:**
 - **Small fixes:**
   - For you Refresh moves the region turn before searching, so a failed Refresh still moves it.
