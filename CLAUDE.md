@@ -89,6 +89,9 @@ Every version is published as a GitHub Release with the signed APK attached, nev
 Follow `RELEASING.md` (bump the version, build the signed release, `verifyReleaseHasNoKey`, tag
 `vX.Y.Z`, `gh release create`). Ask Aladin before pushing a tag or publishing a release.
 
+The `staging` build (R8, release settings, next to the real app) is not used routinely: run it once
+on the R8 build before each release APK (decided 14 Dec 2026).
+
 ## Commands
 
 ```
