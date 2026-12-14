@@ -24,7 +24,7 @@ class BuildProgressReporter(
 
     fun step(step: BuildStep, total: Int = 0) = send(current.at(step, total), force = true)
 
-    fun count(done: Int, total: Int) = send(current.count(done, total), force = done >= total)
+    fun count(done: Int, total: Int) = send(current.count(done, total), force = done >= total || total != current.total)
 
     /** Caption reading: [done] of [total], and whether captions are paused. */
     fun reading(done: Int, total: Int, paused: Boolean) = send(

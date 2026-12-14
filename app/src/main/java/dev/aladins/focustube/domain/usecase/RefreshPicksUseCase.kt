@@ -141,7 +141,7 @@ class RefreshPicksUseCase @Inject constructor(
             val context = JudgeContext.ForYou(goal)
             val judged = judgeRanked(personaId, context, toJudge, fresh.size, progress, freshFirst = fresh)
             val firstRank = batch.picks.filter { it.page < shown }.maxOfOrNull { it.rank + 1 } ?: 0
-            val placed = applyNewVoice(judged + later)
+            val placed = applyNewVoice(judged + later, canMoveUp = ::wasJudged)
             picks.replacePages(
                 batchId,
                 fromPage = shown,
@@ -180,6 +180,9 @@ class RefreshPicksUseCase @Inject constructor(
             states.update { it + (personaId to state) }
         }
 
+    /** After judging, only judged picks (or ones tried) may be moved up a page by the New voice quota. */
+    private fun wasJudged(pick: RankedPick) = pick.contentChecked != null
+
     private fun ApplyNewVoiceQuotaUseCase.Placed.toPick(rank: Int, page: Int) =
         Pick(pick.candidate.video, rank, page, pick.reason, pick.level, isNewVoice, pick.contentChecked)
 
@@ -214,7 +217,7 @@ class RefreshPicksUseCase @Inject constructor(
         // A first New voice pass on the title order, so page 1's small creators are among those judged.
         val titleOrder = applyNewVoice(ranked).map { it.pick }
         val judged = judgeRanked(personaId, JudgeContext.ForYou(goal), titleOrder.take(JUDGED), CAPTIONS, progress)
-        val placed = applyNewVoice(judged + titleOrder.drop(JUDGED))
+        val placed = applyNewVoice(judged + titleOrder.drop(JUDGED), canMoveUp = ::wasJudged)
         val batch =
             PickBatch(
                 id = 0,

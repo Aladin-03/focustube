@@ -87,7 +87,7 @@ class DefaultCaptionRepository @Inject constructor(
         }
         val reading = CaptionReading(found, made, paused = denied || budget.isBlocked)
         if (BuildConfig.DEBUG) {
-            Log.d(
+            Log.i(
                 LOG_TAG,
                 "BUILD videos=${unique.size} first=${first.size} saved=${savedIds.size} downloads=$made " +
                     "captions=${found.size} paused=${reading.paused} blocked=${budget.isBlocked}"
