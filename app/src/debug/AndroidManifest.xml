@@ -12,6 +12,10 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
         <receiver
+            android:name=".debug.DebugCaptionsReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <receiver
             android:name=".debug.DebugWorkReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
