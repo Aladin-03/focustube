@@ -8,9 +8,12 @@ import dev.aladins.focustube.domain.repository.CaptionRepository
 
 /**
  * [CaptionRepository] that "downloads" auto captions for the first `downloads` videos asked for
- * (none while [paused]), and records what each build asked.
+ * (none while [paused]), and records what each build asked. [sourceFor] can make a video one
+ * without caption tracks (its description comes back instead).
  */
 class FakeCaptionRepository(var paused: Boolean = false) : CaptionRepository {
+    var sourceFor: (Video) -> CaptionSource = { CaptionSource.Auto }
+
     /** Per read: the video ids asked for and the downloads allowed. */
     val reads = mutableListOf<Pair<List<String>, Int>>()
     var staleRemoved = 0
@@ -25,8 +28,9 @@ class FakeCaptionRepository(var paused: Boolean = false) : CaptionRepository {
         onProgress(first.size, first.size, paused)
         if (paused) return CaptionReading(emptyMap(), 0, paused = true)
         val captions = first.associate {
-            it.id to
-                VideoCaptions(it.id, CaptionSource.Auto, "en", "en", "said in ${it.id}")
+            val source = sourceFor(it)
+            val text = if (source == CaptionSource.Description) "described ${it.id}" else "said in ${it.id}"
+            it.id to VideoCaptions(it.id, source, "en", "en", text)
         }
         return CaptionReading(captions, captions.size, paused = false)
     }

@@ -96,6 +96,14 @@ class FakeSettingsRepository(initial: List<Region> = Region.Defaults) : Settings
     override fun observeCollapsedSections(personaId: Long): Flow<Set<FeedSection>> =
         collapsed.map { it[personaId].orEmpty() }
 
+    val chaptersCollapsed = MutableStateFlow(false)
+
+    override fun observeChaptersCollapsed(): Flow<Boolean> = chaptersCollapsed
+
+    override suspend fun setChaptersCollapsed(collapsed: Boolean) {
+        chaptersCollapsed.value = collapsed
+    }
+
     override suspend fun setSectionCollapsed(personaId: Long, section: FeedSection, collapsed: Boolean) =
         this.collapsed.update { m ->
             val now = m[personaId].orEmpty()

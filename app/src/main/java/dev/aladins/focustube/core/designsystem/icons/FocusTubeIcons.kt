@@ -29,6 +29,9 @@ object FocusTubeIcons {
     /** Content languages chip (v1.1). */
     @DrawableRes val Translate = R.drawable.ic_translate
 
+    /** Summarize in the player (v1.1). */
+    @DrawableRes val Summarize = R.drawable.ic_summarize
+
     @DrawableRes val Edit = R.drawable.ic_edit
 
     @DrawableRes val Info = R.drawable.ic_info

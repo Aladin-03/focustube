@@ -142,7 +142,8 @@ fun AppNavHost(navController: NavHostController, startDestination: Route, modifi
             PlayerRoute(
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onOpenChannel = { id -> navController.navigate(Route.Channel(id)) { launchSingleTop = true } },
-                onAddKey = { key -> navController.openSettings(key) }
+                onAddKey = { key -> navController.openSettings(key) },
+                onHowToGet = { key -> navController.openKeyGuide(key) }
             )
         }
         composable<Route.AddChannel> {

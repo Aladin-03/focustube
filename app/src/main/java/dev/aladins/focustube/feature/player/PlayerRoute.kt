@@ -15,6 +15,7 @@ fun PlayerRoute(
     onBack: () -> Unit,
     onOpenChannel: (String) -> Unit,
     onAddKey: (ApiKey) -> Unit,
+    onHowToGet: (ApiKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = hiltViewModel()
 ) {
@@ -34,7 +35,12 @@ fun PlayerRoute(
                 onToggleComplete = viewModel::onToggleComplete,
                 onThumb = viewModel::onThumb,
                 onOpenChannel = onOpenChannel,
-                onAddKey = onAddKey
+                onAddKey = onAddKey,
+                onHowToGet = onHowToGet,
+                onSeek = viewModel::onSeek,
+                onToggleChapters = viewModel::onToggleChapters,
+                onSummarize = viewModel::onSummarize,
+                onDismissSummary = viewModel::onDismissSummary
             ),
         modifier = modifier
     )

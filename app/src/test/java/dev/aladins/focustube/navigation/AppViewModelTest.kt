@@ -1,12 +1,12 @@
 package dev.aladins.focustube.navigation
 
-import dev.aladins.focustube.domain.repository.SummaryRepository
 import dev.aladins.focustube.testing.ChannelTestRig
 import dev.aladins.focustube.testing.FakeCaptionRepository
 import dev.aladins.focustube.testing.FakeContentScoreRepository
 import dev.aladins.focustube.testing.FakePersonaRepository
 import dev.aladins.focustube.testing.FakeSearchRepository
 import dev.aladins.focustube.testing.FakeSettingsRepository
+import dev.aladins.focustube.testing.FakeSummaryRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
 import dev.aladins.focustube.testing.PicksTestRig
 import dev.aladins.focustube.testing.fakeChannelRepository
@@ -35,9 +35,7 @@ class AppViewModelTest {
         settings,
         FakeCaptionRepository(),
         FakeContentScoreRepository(),
-        object : SummaryRepository {
-            override suspend fun removeStale() = Unit
-        }
+        FakeSummaryRepository()
     )
 
     @Test

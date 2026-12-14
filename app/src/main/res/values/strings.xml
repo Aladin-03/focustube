@@ -144,6 +144,21 @@
     <string name="player_end">That\'s it. Nothing plays next.</string>
     <string name="action_replay">Replay</string>
     <string name="player_description">Description</string>
+    <!-- Summarize (v1.1, sheet 25) -->
+    <string name="summary_action">Summarize</string>
+    <string name="summary_title">Summary</string>
+    <string name="summary_reading">Reading the video…</string>
+    <string name="summary_writing">Writing the summary…</string>
+    <string name="summary_captions_paused">Captions paused by YouTube, using the description</string>
+    <string name="summary_from_captions">From the captions</string>
+    <string name="summary_from_description">From the description (no captions)</string>
+    <string name="summary_for_beginners">For: beginners</string>
+    <string name="summary_for_intermediate">For: intermediate</string>
+    <string name="summary_for_advanced">For: advanced</string>
+    <!-- Chapters (v1.1, card 26) -->
+    <string name="chapters_title">Chapters</string>
+    <plurals name="chapters_count"><item quantity="one">%1$d chapter</item><item quantity="other">%1$d chapters</item></plurals>
+    <string name="chapter_jump">Jump to %1$s, %2$s</string>
     <string name="action_show_more">Show more</string>
     <string name="action_show_less">Show less</string>
     <string name="player_unplayable">This video can\'t be played in FocusTube.</string>
@@ -228,7 +243,7 @@
 
     <!-- 10 Channel page -->
     <string name="error_no_openai_key_title">You haven\'t added your OpenAI key</string>
-    <string name="error_no_openai_key_message">AI picks and AI search need it. Add it in Settings.</string>
+    <string name="error_no_openai_key_message">AI picks, AI search and Summarize need it. Add it in Settings.</string>
     <string name="error_openai_key_rejected_title">OpenAI didn\'t accept your key</string>
     <string name="error_openai_key_rejected_message">Check it in Settings.</string>
     <string name="error_too_few_stages_title">Couldn\'t split this into stages</string>

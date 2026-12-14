@@ -727,12 +727,16 @@ most there).
   least 3, in rising order, each at least 10 s long. Otherwise there are no chapters. The same
   parser feeds the description fallback for judging and Summarize (no second copy).
 - The player shows them when there are any; tapping one calls the player's `seekTo` and plays.
-  The current chapter is worked out from the playback position (already tracked for History).
-  0 units, no network.
+  The current chapter is worked out from the playback position (already tracked for History), so
+  it is right from a resumed start and after rotation or full screen. The card's collapsed state
+  is app-wide (`chapters_collapsed` in `AppPreferences`). 0 units, no network.
 
 ### Summarize (`SummarizeVideoUseCase`)
-- Player action. Gets the saved captions (or reads them now), then one OpenAI call
-  (`SummarizePrompt`, VERSION): `{points: [4-6 strings], level, source}`. English output.
+- Player action. Gets the saved captions, or makes one download within `CaptionBudget` (it counts,
+  and a block is respected: then the description and chapters, and the sheet says "Captions paused
+  by YouTube, using the description"), then one OpenAI call (`SummarizePrompt`, VERSION):
+  `{points: [4-6 strings], level}`; the source (captions or description) is known, not asked.
+  English output. An answer with fewer than 4 usable points is a bad response (Try again).
 - Saved in `video_summary` (video_id key, prompt version, source, created_at); same 30-day rule.
   Videos with a summary are not deleted while it is under 30 days old.
 - No OpenAI key -> `AppError.NoOpenAiKey` (the sheet shows the missing-key screen for OpenAI).

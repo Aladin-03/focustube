@@ -1,6 +1,7 @@
 package dev.aladins.focustube.domain.usecase
 
 import dev.aladins.focustube.domain.model.Chapter
+import dev.aladins.focustube.domain.model.currentIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,5 +40,31 @@ class ParseChaptersUseCaseTest {
         assertEquals("0:00", ParseChaptersUseCase.format(0))
         assertEquals("12:05", ParseChaptersUseCase.format(725))
         assertEquals("1:02:30", ParseChaptersUseCase.format(3750))
+    }
+
+    @Test
+    fun hoursAndTimesAfterTheTitle() {
+        val description = "Full course\nIntro 0:00:00\nOpen chords - 0:10:00\nBarre chords | 1:05:30\nLinks below"
+        assertEquals(
+            listOf(Chapter(0, "Intro"), Chapter(600, "Open chords"), Chapter(3930, "Barre chords")),
+            parse(description)
+        )
+    }
+
+    @Test
+    fun noTimestampsOrAnEmptyDescription_meanNoChapters() {
+        assertTrue(parse("").isEmpty())
+        assertTrue(parse("Learn the G chord today.\nSubscribe for more!").isEmpty())
+    }
+
+    @Test
+    fun theCurrentChapterIsTheLastOneStartedAtThePosition() {
+        val chapters = listOf(Chapter(0, "A"), Chapter(60, "B"), Chapter(180, "C"))
+        assertEquals(0, chapters.currentIndex(0f))
+        assertEquals(0, chapters.currentIndex(59.9f))
+        assertEquals(1, chapters.currentIndex(60f))
+        // A resumed video: right from its start position.
+        assertEquals(2, chapters.currentIndex(400f))
+        assertEquals(-1, emptyList<Chapter>().currentIndex(30f))
     }
 }

@@ -2,8 +2,12 @@ package dev.aladins.focustube.feature.player
 
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.Chapter
+import dev.aladins.focustube.domain.model.SummaryStep
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
+import dev.aladins.focustube.domain.model.VideoSummary
+import dev.aladins.focustube.domain.model.currentIndex
 
 /** Everything the player (14, 15) shows. */
 data class PlayerUiState(
@@ -31,9 +35,30 @@ data class PlayerUiState(
     /** The persona has a goal: the thumbs show (they teach its picks). */
     val canRate: Boolean = false,
     /** The persona's thumb on this video, if any. */
-    val thumb: Thumb? = null
+    val thumb: Thumb? = null,
+    /** The video's chapters, read from its description (v1.1, card 26); empty when it has none. */
+    val chapters: List<Chapter> = emptyList(),
+    /** The Chapters card is collapsed (remembered app-wide). */
+    val chaptersCollapsed: Boolean = false,
+    /** The Summarize run of this video (v1.1, sheet 25): null before the first tap. */
+    val summary: SummaryState? = null,
+    /** The summary sheet is open. */
+    val isSummaryOpen: Boolean = false
 ) {
     val isShort: Boolean get() = video?.isShort == true
+
+    /** The chapter playing now (from the position the player reports), or -1. */
+    val currentChapter: Int get() = chapters.currentIndex(positionSeconds)
+}
+
+/** Where Summarize is: working (with its step, and whether YouTube paused captions), done, or failed. */
+sealed interface SummaryState {
+    data class Working(val step: SummaryStep, val captionsPaused: Boolean = false) : SummaryState
+
+    data class Ready(val summary: VideoSummary) : SummaryState
+
+    /** [AppError.NoOpenAiKey] shows the missing-key screen; anything else Try again. */
+    data class Failed(val error: AppError) : SummaryState
 }
 
 /** Everything the player screen can report or ask for. */
@@ -51,5 +76,14 @@ data class PlayerActions(
     /** Opens the video's channel page. */
     val onOpenChannel: (String) -> Unit,
     /** Opens Settings at a key that's missing or was refused. */
-    val onAddKey: (ApiKey) -> Unit = {}
+    val onAddKey: (ApiKey) -> Unit = {},
+    /** Opens the guide for getting a key (from the summary sheet's missing-key screen). */
+    val onHowToGet: (ApiKey) -> Unit = {},
+    /** A chapter was tapped: the player jumps to [Float] seconds (the screen seeks the player itself). */
+    val onSeek: (Float) -> Unit = {},
+    /** Collapses or opens the Chapters card. */
+    val onToggleChapters: () -> Unit = {},
+    /** Opens the summary sheet, starting Summarize unless it is done or running (also Try again). */
+    val onSummarize: () -> Unit = {},
+    val onDismissSummary: () -> Unit = {}
 )

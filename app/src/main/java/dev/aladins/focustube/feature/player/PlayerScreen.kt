@@ -74,10 +74,13 @@ import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.WatchLaterPill
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.core.ui.videoMetaDetails
+import dev.aladins.focustube.domain.model.Chapter
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
+import dev.aladins.focustube.feature.player.components.ChaptersCard
 import dev.aladins.focustube.feature.player.components.CompleteAction
 import dev.aladins.focustube.feature.player.components.EmbeddedYouTubePlayer
+import dev.aladins.focustube.feature.player.components.SummarySheet
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 
@@ -98,7 +101,26 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
 
     FullscreenEffects(fullscreen = fullscreen, forceLandscape = forcedFullscreen && !state.isShort)
 
+    // Held here (not in the player box) so a chapter row can seek; rotation keeps it (configChanges).
+    var player by remember { mutableStateOf<YouTubePlayer?>(null) }
+    val jump: (Chapter) -> Unit = { chapter ->
+        val seconds = chapter.startSeconds.toFloat()
+        actions.onSeek(seconds)
+        player?.seekTo(seconds)
+        player?.play()
+    }
+
     val video = state.video
+    if (video != null && state.isSummaryOpen && state.summary != null) {
+        SummarySheet(
+            videoTitle = video.title,
+            state = state.summary,
+            onRetry = actions.onSummarize,
+            onAddKey = actions.onAddKey,
+            onHowToGet = actions.onHowToGet,
+            onDismiss = actions.onDismissSummary
+        )
+    }
     Column(
         modifier =
             modifier
@@ -128,12 +150,19 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
                         ShortPlayerLayout(
                             viewport = viewport,
                             player = {
-                                PlayerBox(state, actions, fullscreen = false, onExitFullscreen = {
-                                }, Modifier.fillMaxSize())
+                                PlayerBox(
+                                    state = state,
+                                    actions = actions,
+                                    player = player,
+                                    onPlayer = { player = it },
+                                    fullscreen = false,
+                                    onExitFullscreen = {},
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             },
                             info = { VideoInfo(video, state, actions, onFullscreen = {}) }
                         )
-                        DescriptionAndEnd(video)
+                        DescriptionAndEnd(video, state, actions, jump)
                     }
                 }
 
@@ -145,6 +174,8 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
                     PlayerBox(
                         state = state,
                         actions = actions,
+                        player = player,
+                        onPlayer = { player = it },
                         fullscreen = fullscreen,
                         onExitFullscreen = { forcedFullscreen = false },
                         modifier = if (fullscreen) {
@@ -167,7 +198,7 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
         if (!fullscreen && video != null && !state.isShort) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 VideoInfo(video, state, actions, onFullscreen = { forcedFullscreen = true })
-                DescriptionAndEnd(video)
+                DescriptionAndEnd(video, state, actions, jump)
             }
         }
     }
@@ -178,11 +209,12 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
 private fun PlayerBox(
     state: PlayerUiState,
     actions: PlayerActions,
+    player: YouTubePlayer?,
+    onPlayer: (YouTubePlayer) -> Unit,
     fullscreen: Boolean,
     onExitFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var player by remember { mutableStateOf<YouTubePlayer?>(null) }
     Box(modifier) {
         key(state.playerKey) {
             EmbeddedYouTubePlayer(
@@ -193,7 +225,7 @@ private fun PlayerBox(
                 onPaused = actions.onPaused,
                 onEnded = actions.onEnded,
                 onUnplayable = actions.onUnplayable,
-                onPlayer = { player = it },
+                onPlayer = onPlayer,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -307,15 +339,31 @@ private fun VideoInfo(video: Video, state: PlayerUiState, actions: PlayerActions
                 onClick = { actions.onOpenChannel(video.channelId) },
                 size = FtButtonSize.Regular
             )
+            SecondaryButton(
+                text = stringResource(R.string.summary_action),
+                onClick = actions.onSummarize,
+                size = FtButtonSize.Regular,
+                leadingIcon = FocusTubeIcons.Summarize
+            )
         }
         Spacer(Modifier.height(FocusTubeTheme.spacing.md))
     }
 }
 
-/** The description card and the end mark under the actions. */
+/** The Chapters card (when there are chapters), the description card and the end mark under the actions. */
 @Composable
-private fun DescriptionAndEnd(video: Video) {
+private fun DescriptionAndEnd(video: Video, state: PlayerUiState, actions: PlayerActions, onJump: (Chapter) -> Unit) {
     Column(Modifier.padding(horizontal = FocusTubeTheme.spacing.screenHorizontal)) {
+        if (state.chapters.isNotEmpty()) {
+            ChaptersCard(
+                chapters = state.chapters,
+                current = state.currentChapter,
+                isCollapsed = state.chaptersCollapsed,
+                onToggle = actions.onToggleChapters,
+                onJump = onJump
+            )
+            Spacer(Modifier.height(FocusTubeTheme.spacing.md))
+        }
         if (video.description.isNotBlank()) DescriptionCard(video.description)
         Text(
             text = stringResource(R.string.player_end),
