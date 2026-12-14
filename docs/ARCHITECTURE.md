@@ -45,7 +45,8 @@ app/src/main/java/dev/aladins/focustube/
 │   │   ├── dispatchers/         # Injected coroutine dispatchers
 │   │   └── network/             # NetworkMonitor: Flow<Boolean> of "online now" (7.1; clears network errors)
 │   └── ui/                      # UI shared by 2+ features that isn't a design-system component:
-│                                #   PersonaFormFields (Welcome + Create/edit), UiState helpers
+│                                #   PersonaFormFields (Welcome + Create/edit), UiState helpers,
+│                                #   LanguageSheet (v1.1: For you + AI search)
 │
 ├── domain/                      # Business rules: plain Kotlin, no Android imports
 │   ├── model/                   # Persona, Channel, Video, Pick, PickBatch, Level, Region...
@@ -62,6 +63,7 @@ app/src/main/java/dev/aladins/focustube/
 │   ├── remote/
 │   │   ├── youtube/             # YouTubeApi (Retrofit), dto/, YouTubeDataSource, YouTubeKeyInterceptor
 │   │   ├── openai/              # OpenAiApi (Retrofit), dto/, OpenAiDataSource, prompts/
+│   │   ├── captions/            # CaptionReader, CaptionClient, dto/ (v1.1: reads caption tracks, no key, no units)
 │   │   └── quota/               # QuotaTracker + QuotaInterceptor (counts YouTube units)
 │   ├── settings/                # AppPreferences (plain DataStore: current persona, default
 │   │                            #   regions, collapsed feed sections); SettingsStore /
@@ -77,6 +79,7 @@ app/src/main/java/dev/aladins/focustube/
 │   ├── SettingsModule.kt        # DataStore(s)
 │   ├── SecureSettingsModule.kt  # The encrypted DataStore and SettingsStore
 │   ├── OpenAiModule.kt          # OpenAI's own OkHttp client (60 s read timeout) and OpenAiApi
+│   ├── CaptionsModule.kt        # The caption reader's own OkHttp client (no key, no quota; v1.1)
 │   ├── TimeModule.kt            # kotlin.time.Clock and ZoneId (tests use fixed ones)
 │   ├── CoroutinesModule.kt      # @ApplicationScope: writes that must finish after a screen closes
 │   └── DispatchersModule.kt
@@ -91,7 +94,7 @@ app/src/main/java/dev/aladins/focustube/
     ├── picks/                   # 05, 06, 07 (For you), 19; roadmap/ sub-package: 20, 21 (6.1)
     ├── channels/                # 08 Channels (Feed / Channels tabs), 09 Add channel, 10 Channel page
     ├── search/                  # 11 AI search, 12 Classic search, 13 Region sheet
-    ├── player/                  # 14, 15
+    ├── player/                  # 14, 15; summary/ sub-package: 25 Summary sheet (v1.1)
     ├── library/                 # 16
     └── settings/                # 17
 ```
@@ -204,21 +207,24 @@ Add each library to the version catalog in the milestone that first uses it.
 | --- | --- | --- |
 | persona | Each persona (since v1) | id, name, goal?, regions ("US,GB,DE"), created_at, archived_at? |
 | video | Every video shown anywhere (since v2) | youtube_id, title, channel_id, channel_title, duration_sec, published_at, view_count?, is_short, description, thumbnail_url?, fetched_at |
-| search_cache | A saved search (since v2) | id, persona_id, query, query_normalized, mode (CLASSIC/AI), regions (sorted), region_order, pages_loaded, page_tokens (JSON per region), created_at, last_used_at, goal_hash? (v8, AI only: the goal it was ranked for). Unique: persona + query_normalized + mode + regions |
-| search_result | A video in a saved search (since v2) | cache_id (deleted with its search), video_id, rank, reason?, level? (AI), is_new_voice (v8, default false; small creator when ranked). "Your channel" is not stored: it is worked out live from the persona's channel list |
+| search_cache | A saved search (since v2) | id, persona_id, query, query_normalized, mode (CLASSIC/AI), regions (sorted), region_order, pages_loaded, page_tokens (JSON per region), created_at, last_used_at, goal_hash? (v8, AI only: the goal it was ranked for), languages (v1.1, default "en"). Unique: persona + query_normalized + mode + regions + languages |
+| search_result | A video in a saved search (since v2) | cache_id (deleted with its search), video_id, rank, reason?, level? (AI), is_new_voice (v8, default false; small creator when ranked). lang? and content_checked (v1.1). "Your channel" is not stored: it is worked out live from the persona's channel list |
 | quota_log | YouTube units this phone spent (since v2) | pacific_date, units_used |
 | channel | Every channel the app has seen (since v4) | youtube_id, title, handle?, avatar_url?, subscriber_count?, video_count?, uploads_playlist_id, uploads_next_token?, last_checked_at?, fetched_at, back_catalog_at? (v5) |
 | persona_channel | Persona follows channel (since v4) | persona_id + channel_id (key), added_at. Each persona has its own list; a channel in two lists is two rows |
 | video_relevance | How well a video fits a persona's goal (since v5) | persona_id + video_id (key), goal_hash, score (0-100), level? (BEGINNER/INTERMEDIATE/ADVANCED), scored_at |
 | channel_upload | A channel's uploads (since v4) | channel_id + video_id (key), published_at. Details are in `video` |
 | channel_search | A saved channel name search (since v4) | query_normalized (key), channel_ids, created_at. Reused 30 days |
-| pick_batch | One Refresh of For you (v6) | id, persona_id, created_at, regions, goal_hash, phrases (JSON). The last 3 per persona are kept |
-| pick | A video in a batch (v6) | batch_id + video_id (key, deleted with its batch), rank, page (0, 1, 2), reason, level, is_new_voice |
+| pick_batch | One Refresh of For you (v6) | id, persona_id, created_at, regions, goal_hash, phrases (JSON), languages (v1.1, default "en"). The last 3 per persona are kept |
+| pick | A video in a batch (v6) | batch_id + video_id (key, deleted with its batch), rank, page (0, 1, 2), reason, level, is_new_voice, lang? and content_checked (v1.1) |
 | feedback | Thumbs (v6) | persona_id + video_id (key), channel_id, type (UP/DOWN), at. A new thumb replaces the old one; undo deletes the row |
 | hidden_channel | Never show this channel (v6) | persona_id + channel_id (key), at |
-| roadmap | A saved roadmap (v7, 6.1) | id, persona_id, topic, topic_normalized, regions, created_at, built_at. Unique: persona + topic_normalized |
+| roadmap | A saved roadmap (v7, 6.1) | id, persona_id, topic, topic_normalized, regions, created_at, built_at, languages (v1.1, default "en"). Unique: persona + topic_normalized |
 | roadmap_stage | A stage (v7) | roadmap_id + position (key, deleted with its roadmap), name (INTRO/BEGINNER/INTERMEDIATE/ADVANCED/PRO), learn_line, done_at? |
-| roadmap_video | A video choice in a stage (v7) | roadmap_id + video_id (key), stage_position, rank, reason, is_new_voice (small creator when built) |
+| roadmap_video | A video choice in a stage (v7) | roadmap_id + video_id (key), stage_position, rank, reason, is_new_voice (small creator when built), lang? and content_checked (v1.1) |
+| video_caption | Trimmed captions of a video (v1.1) | video_id (key), source (MANUAL/AUTO/DESCRIPTION/NONE), language?, text, fetched_at. Never the whole transcript |
+| content_score | How a video's content fits a goal or search (v1.1) | persona_id + video_id + context_hash (key), fit, delivers, level?, reason, languages ("hi,en"), scored_at |
+| video_summary | A Summarize result (v1.1) | video_id (key), prompt_version, source, points (JSON), level?, created_at |
 | watch_later | Watch later (since v3) | persona_id + video_id (key), added_at. Saving again keeps the date |
 | history | History (since v3) | persona_id + video_id (key, one row per video), last_watched_at, position_sec, duration_sec, is_watched (never goes back), watched_at?, completed_at? (v5) |
 
@@ -259,6 +265,9 @@ via `PersonaRepository.delete`) refuses a persona that is missing or not archive
    (`CandidateCache` entries), `SyncChannelFeedUseCase` (plus its auto-scoring paused set),
    `DefaultRelevanceRepository`'s lock and `DeleteRoadmapUseCase`'s pending roadmap ids.
    A new per-persona preference key must be added to `clearPersona`.
+   v1.1 (Room v9): `content_score` is a 10th persona table (foreign key to `persona`, in the named
+   list), and `picks_langs_` / `roadmap_langs_` / `search_langs_` join the persona keys. `video_caption` and
+   `video_summary` are shared caches, not touched here.
 Shared caches (`video`, `channel`, `channel_upload`, `channel_search`, `quota_log`) are not touched
 here; `removeStale` drops what nobody uses any more on a later start. No schema change: Room stays
 on v8.
@@ -565,6 +574,114 @@ no new copies of them.
   that already has a saved copy costs nothing).
 - Cost per AI search: 1 to 2 searches + about 2 to 4 detail calls (**about 105 to 210 units**) and
   **1 OpenAI call** (about 4,000 prompt and 600 completion tokens, about $0.002).
+
+## Captions and content judging (v1.1, Milestone 10)
+
+Agreed 14 Dec 2026. For you, roadmaps and AI search read the captions of the videos they are
+about to show and let OpenAI judge the content (roadmaps added at Aladin's request: it matters
+most there).
+
+### Caption reader (`data/remote/captions/`)
+- Own small Kotlin reader, the same route as the Python library youtube-transcript-api (MIT,
+  read for the approach only; no code copied, no new dependency). **Not NewPipe Extractor**
+  (GPL-3 would force the repo's licence).
+- Route (stop 1 checks the library's current source first, since YouTube changes it): read the
+  watch page for the Innertube API key, `POST /youtubei/v1/player` with an Android client context,
+  take `captions.playerCaptionsTracklistRenderer.captionTracks` (`baseUrl`, `languageCode`,
+  `kind = "asr"` for auto-generated), then fetch the chosen track's `baseUrl` and parse the timed
+  text (XML or `fmt=json3`). Client name and version live in one constant (`CaptionClient`).
+- Its own OkHttp client (`di/CaptionsModule.kt`): no YouTube key, no `QuotaInterceptor` (these
+  calls cost no units), 15 s timeout, the same debug logger. The user's keys are never sent to
+  these hosts.
+- **Track choice (`PickCaptionTrackUseCase`, pure Kotlin):** manual before auto; the video's own
+  language (the `asr` track's language is the spoken one) before English; otherwise the first
+  track. Returns the spoken language too (used by content languages).
+- **Errors** map to `CaptionResult.None` (no tracks), `Blocked` (empty body, 429, PO token asked
+  for, unreadable answer) or `Network`. None of them is shown as an error: the caller falls back.
+  After a `Blocked`, the reader rests for 1 hour (in memory), so a broken route doesn't slow
+  every Refresh.
+- **Trim (`TrimCaptionsUseCase`, pure Kotlin):** the first ~1,500 words, plus 3 samples of ~150
+  words from about 40%, 65% and 90% of the length, joined with "[…]". No captions: the description
+  (first 1,500 characters) and its chapter lines.
+- **Saved:** `video_caption` (one row per video, trimmed text only, never the whole transcript).
+  Kept and removed by the same 30-day rule as `video` rows (`removeStale`).
+- Reads run in parallel, at most 4 at a time.
+
+### Content judging (`JudgeContentUseCase`)
+- Input: the persona's goal (For you), the topic plus the stage name and learn line (Roadmap) or
+  the query plus goal (AI search), the feedback summary,
+  and per video its candidate line (as today) plus the trimmed captions and their source
+  (MANUAL / AUTO / DESCRIPTION).
+- `JudgeContentPrompt` (with a `VERSION`), gpt-6-luna as everywhere (`OpenAiModels`). Videos are
+  sent in groups of 8 per call, groups in parallel (so 2 calls for 16, 3 for 20). Each answer:
+  `{n, fit 0-100, delivers 0-100, level, reason, languages}`. `delivers` = does the content deliver
+  what the title promises (clickbait check). Invalid JSON -> one retry, then that group falls back.
+- **Score:** `content_score = fit`, capped at 30 when `delivers < 40`. Videos under 40 are dropped
+  from the list. The rest are ordered by content score (ties: title rank).
+- **Saved:** `content_score` (persona_id + video_id + context_hash key). `context_hash` =
+  `GoalHash.forGoal` for For you, a hash of normalised topic + stage name + learn line for a
+  roadmap stage, a hash of normalised query + goal for AI search, plus prompt
+  `VERSION` and model. A saved score for the same context is reused, never asked again.
+- **For you:** `RefreshPicksUseCase` ranks up to 36 by title as today, then judges the first 16:
+  the best 12 form page 1, the other judged ones lead page 2. `ApplyNewVoiceQuotaUseCase` and the
+  Shorts cap run after judging, on the judged order. "Show more" judges the next 12 unjudged
+  (`JudgePicksPageUseCase`, 0 units, about 2 OpenAI calls) before showing the page; the page count
+  rule stays the same.
+- **Roadmap:** `BuildRoadmapUseCase` step 4 asks `AssignRoadmapPrompt` (VERSION bump) for up to 7
+  per stage instead of 3 to 5, then judges each stage's videos against that stage (level fit counts:
+  a video above or below the stage's level scores low). Each stage keeps its best 3 to 5 by content
+  score (first stage wins a video still), unread ones after the judged ones. A stage with fewer
+  than 3 judged keeps title-ranked ones to reach 3. Judging runs before the save, so a failed
+  build still keeps the old roadmap; a judging failure never fails the build. About 25 to 35 reads
+  and 4 to 5 judge calls per build (`roadmap_video` gets `content_checked`).
+- **AI search:** `SearchAiUseCase` ranks up to 20 by title (`RankSearchPrompt` VERSION bump: 20
+  instead of 15), judges all 20, keeps the best 15.
+- **Fallback:** a video that couldn't be read or judged keeps its title rank and reason, sits after
+  the judged ones, and gets `content_checked = false`, shown as "Ranked by title" on its card. If
+  every video fails, the list is exactly what v1.0 would have shown.
+- **Pre-check and cost:** unchanged YouTube units. OpenAI: For you about 4 to 5 calls per Refresh
+  (2 today + 2 judge), about 40,000 extra prompt tokens (about $0.004 at gpt-6-luna prices); AI
+  search 1 + 3 calls. The status line shows "READING THE VIDEOS…" during reading and judging.
+- Runs inside the existing per-persona build (same lock, `@ApplicationScope`, `CandidateCache`).
+  A judging failure never fails the Refresh.
+- **Progress:** each build (For you, roadmap, AI search, Show more) reports `BuildProgress`
+  (domain/model: the steps it uses, the current step, done / total counts) through the state flow
+  it already exposes per persona; the screens draw it with the `BuildProgress` component. One
+  shared model and one component, no per-screen copies. Counts update at most a few times a
+  second.
+
+### Content languages
+- **Choice:** `ContentLanguages` (domain/model): a set of language groups, English by default.
+  Hindi and Urdu are one group (`HI_UR`, codes `hi`, `ur`). Others are single ISO 639-1 codes.
+  Remembered per persona in `AppPreferences` (`picks_langs_<personaId>`,
+  `roadmap_langs_<personaId>`, `search_langs_<personaId>`); all three added to `clearPersona`.
+  A saved roadmap keeps its own choice in `roadmap.languages`.
+- **Gather:** `search.list` with `relevanceLanguage` per group. For you keeps 4 searches and shares
+  them out across the groups in turn (1 group: 4; 2 groups: 2+2; 3 groups: 2+1+1); the phrase prompt
+  writes each phrase for its language (Hindi phrases in the way people type them on YouTube,
+  usually Roman script). A roadmap keeps one search per stage and gives the stages out across the
+  groups in turn (the plan prompt writes each stage's phrase in its group's language). AI search runs the typed query once per group, at most 3 (with English
+  only, the 2-region rule stays). Pre-check: 220 units per English-only AI search, 105 per group
+  otherwise.
+- **Countries:** each non-English group carries its home countries (`LanguageRegions`: `HI_UR` ->
+  IN, PK; `es` -> ES, MX, AR, CO; others from a small table, default none). Those countries are
+  used as `regionCode` for that group's searches and are added to the allowed countries in
+  `FilterCandidatesUseCase` for this build only.
+- **Real language (`DetectLanguageUseCase`):** the caption track's spoken language, else the
+  video's `snippet.defaultAudioLanguage` (already in `videos.list`, 0 extra units), else the
+  judge's `languages` answer (title and description). Hinglish = both `hi` and `en`. A judged
+  video with no chosen language is dropped; an unjudged one with no signal is kept.
+- **Saved per choice:** `pick_batch.languages`, `roadmap.languages` and `search_cache.languages` (sorted codes, default
+  "en"). The search's unique key becomes persona + query + mode + regions + languages; For you shows
+  the newest batch for the current choice. `pick.lang` / `search_result.lang` hold the tag.
+
+### Summarize (`SummarizeVideoUseCase`)
+- Player action. Gets the saved captions (or reads them now), then one OpenAI call
+  (`SummarizePrompt`, VERSION): `{points: [4-6 strings], level, source}`. English output.
+- Saved in `video_summary` (video_id key, prompt version, source, created_at); same 30-day rule.
+  Videos with a summary are not deleted while it is under 30 days old.
+- No OpenAI key -> `AppError.NoOpenAiKey` (the sheet shows the missing-key screen for OpenAI).
+  OpenAI or network errors show in the sheet with Try again. Not per persona.
 
 ## Player
 
