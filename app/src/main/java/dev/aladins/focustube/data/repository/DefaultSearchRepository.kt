@@ -14,12 +14,15 @@ import dev.aladins.focustube.data.mapper.toStored
 import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
 import dev.aladins.focustube.data.remote.openai.prompts.RankAnswer
 import dev.aladins.focustube.data.remote.openai.prompts.RankSearchPrompt
+import dev.aladins.focustube.data.remote.openai.prompts.TranslateQueryAnswer
+import dev.aladins.focustube.data.remote.openai.prompts.TranslateQueryPrompt
 import dev.aladins.focustube.data.remote.openai.prompts.toRanked
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
 import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
@@ -243,6 +246,20 @@ class DefaultSearchRepository @Inject constructor(
     ) {
         is AppResult.Failure -> answer
         is AppResult.Success -> AppResult.Success(answer.value.toRanked(candidates, limit))
+    }
+
+    override suspend fun writeQuery(query: String, groups: List<LanguageGroup>): AppResult<Map<LanguageGroup, String>> {
+        if (groups.isEmpty()) return AppResult.Success(emptyMap())
+        return when (
+            val answer = openAi.chatJson(
+                system = TranslateQueryPrompt.SYSTEM,
+                user = TranslateQueryPrompt.user(query, groups),
+                deserializer = TranslateQueryAnswer.serializer()
+            )
+        ) {
+            is AppResult.Failure -> answer
+            is AppResult.Success -> AppResult.Success(answer.value.toQueries(query, groups))
+        }
     }
 
     override fun observeMode(personaId: Long): Flow<SearchMode?> =

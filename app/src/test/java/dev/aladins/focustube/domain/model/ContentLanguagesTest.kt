@@ -38,4 +38,14 @@ class ContentLanguagesTest {
         assertEquals("EN", both.tagLabel("en"))
         assertNull(both.tagLabel(null))
     }
+
+    @Test
+    fun keeps_englishOnlyAlways_otherwiseNoSignalOrAChosenLanguage() {
+        assertTrue(ContentLanguages.ENGLISH.keeps(listOf("es")))
+        val hindi = ContentLanguages.of(listOf(LanguageGroup.HI_UR))
+        assertTrue(hindi.keeps(emptyList()))
+        assertTrue(hindi.keeps(listOf("ur")))
+        assertFalse(hindi.keeps(listOf("en")))
+        assertTrue(both.keeps(listOf("en")))
+    }
 }

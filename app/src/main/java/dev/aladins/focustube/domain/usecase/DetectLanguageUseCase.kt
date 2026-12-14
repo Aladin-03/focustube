@@ -26,12 +26,8 @@ class DetectLanguageUseCase @Inject constructor() {
         return if (hinglish) setOf(first, LanguageGroup.ENGLISH_CODE) else setOf(first)
     }
 
-    /**
-     * Whether a video in [codes] may show for [languages]: no signal keeps it (an unjudged video
-     * with no captions and no audio language); otherwise one of its languages must be chosen.
-     */
-    fun allowed(codes: Set<String>, languages: ContentLanguages): Boolean =
-        codes.isEmpty() || languages.allowsAny(codes)
+    /** Whether a video in [codes] may show for [languages] ([ContentLanguages.keeps]). */
+    fun allowed(codes: Set<String>, languages: ContentLanguages): Boolean = languages.keeps(codes)
 
     /** The card tag for [codes] ("hi,en"), or null. */
     fun tag(codes: Set<String>): LanguageTag? = LanguageTag.of(codes)

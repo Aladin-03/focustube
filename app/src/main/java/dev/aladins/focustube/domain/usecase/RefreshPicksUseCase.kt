@@ -324,6 +324,7 @@ class RefreshPicksUseCase @Inject constructor(
                     hideRule = HideRule.HideAll,
                     regions = regions,
                     extraCountries = PlanLanguageSearches.extraCountries(languages),
+                    languages = languages,
                     keep = CANDIDATES_RANKED,
                     smallCreatorFloor = SMALL_CREATOR_FLOOR,
                     toTheBack = picks.recentPickIds(personaId, BATCHES_KEPT),

@@ -84,6 +84,15 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
 
                     system.startsWith("You rank YouTube search results") -> searchRank(request)
 
+                    // The query in each numbered language: "<query> in <n>".
+                    system.startsWith("You write a YouTube search query in other languages") -> {
+                        val user = request.messages.last().content
+                        val query = user.lineSequence().first().removePrefix("Query: ")
+                        val count = user.lineSequence().count { Regex("""^\d+\. """).containsMatchIn(it) }
+                        val list = (1..count).joinToString(",") { "\"$query in $it\"" }
+                        """{"queries":[$list]}"""
+                    }
+
                     system.startsWith("You plan a learning roadmap") -> plan(request)
 
                     system.startsWith("You choose YouTube videos for each stage") -> assign(request)
@@ -119,6 +128,9 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
             }
             return """{"items":[$items]}"""
         }
+
+        fun isWriteQuery(request: ChatRequest) =
+            request.messages.first().content.startsWith("You write a YouTube search query in other languages")
 
         fun isPlan(request: ChatRequest) = request.messages.first().content.startsWith("You plan a learning roadmap")
 

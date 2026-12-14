@@ -68,4 +68,12 @@ class JudgeContentPromptTest {
         assertEquals(goal, GoalHash.forContent(JudgeContext.ForYou("  learn   GUITAR ")))
         assertNotEquals(goal, GoalHash.forContent(JudgeContext.Search("Learn guitar", null)))
     }
+
+    @Test
+    fun v2_fromADescriptionOnly_noLanguageUnlessTheSpokenOneIsClear() {
+        assertEquals(2, JudgeContentPrompt.VERSION)
+        val system = JudgeContentPrompt.system(JudgeContext.ForYou("Learn guitar"))
+        assertTrue(system.contains("With only a DESCRIPTION"))
+        assertTrue(system.contains("else []"))
+    }
 }

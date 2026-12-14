@@ -258,7 +258,7 @@ class SearchAiUseCaseTest {
     }
 
     @Test
-    fun hindiUrduOnly_searchesOnceInIndia_dropsOtherLanguages_andIsSavedApartFromEnglish() = runTest {
+    fun hindiUrduOnly_searchesAsTypedAndWrittenInHindi_dropsOtherLanguages_andIsSavedApartFromEnglish() = runTest {
         val rig = rig()
         val hindi = ContentLanguages.of(listOf(LanguageGroup.HI_UR))
         val hindiKey = key("guitar chords").copy(languages = hindi)
@@ -270,18 +270,35 @@ class SearchAiUseCaseTest {
         }
         assertEquals(AppResult.Success(Unit), rig.searchAi(hindiKey, refresh = false))
 
-        // One search (about 105 units) in India with relevanceLanguage hi.
-        assertEquals(listOf("IN"), rig.api.searchedRegions)
-        assertEquals(listOf("hi"), rig.api.searchedLanguages)
-        assertEquals(102L, rig.api.unitsSpent)
+        // The query as typed in India, and written in Hindi (1 OpenAI call) in Pakistan, with relevanceLanguage hi.
+        assertEquals(listOf("IN", "PK"), rig.api.searchedRegions)
+        assertEquals(listOf("hi", "hi"), rig.api.searchedLanguages)
+        assertEquals(listOf("guitar chords", "guitar chords in 1"), rig.api.searchedQueries)
+        assertEquals(1, rig.openAi.chatRequests.count { FakeOpenAiApi.isWriteQuery(it) })
+        assertEquals(204L, rig.api.unitsSpent)
         val saved = rig.saved(hindiKey)!!
         assertTrue(saved.results.all { it.lang == "hi" })
 
         // English is another saved search; going back to Hindi · Urdu costs nothing.
         assertNull(rig.saved(key("guitar chords")))
         rig.searchAi(key("guitar chords"), refresh = false)
+        // English only writes no query.
+        assertEquals(1, rig.openAi.chatRequests.count { FakeOpenAiApi.isWriteQuery(it) })
         val units = rig.api.unitsSpent
         assertEquals(AppResult.Success(Unit), rig.searchAi(hindiKey, refresh = false))
         assertEquals(units, rig.api.unitsSpent)
+    }
+
+    @Test
+    fun whenWritingTheQueryFails_theSearchRunsAsTypedOnly() = runTest {
+        val rig = rig()
+        val good = rig.openAi.answer
+        rig.openAi.answer = { request -> if (FakeOpenAiApi.isWriteQuery(request)) "not json" else good(request) }
+        rig.contentScores.verdict = { _, input ->
+            FakeContentScoreRepository.ok(input.candidate.video.id).copy(languages = listOf("hi"))
+        }
+        val hindiKey = key("guitar chords").copy(languages = ContentLanguages.of(listOf(LanguageGroup.HI_UR)))
+        assertEquals(AppResult.Success(Unit), rig.searchAi(hindiKey, refresh = false))
+        assertEquals(listOf("IN"), rig.api.searchedRegions)
     }
 }

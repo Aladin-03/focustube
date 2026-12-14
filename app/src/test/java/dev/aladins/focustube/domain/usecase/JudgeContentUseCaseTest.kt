@@ -160,4 +160,19 @@ class JudgeContentUseCaseTest {
         assertTrue(weak.all { it.contentChecked == true })
         assertEquals("Judged weak35", weak.first().reason)
     }
+
+    @Test
+    fun englishOnly_theDefault_neverDropsAVideoByLanguage() {
+        val picks = ranked("en1", "es1", "hi1")
+        val verdicts =
+            mapOf(
+                "en1" to ok("en1").copy(languages = listOf("en")),
+                "es1" to ok("es1").copy(languages = listOf("es")),
+                "hi1" to ok("hi1").copy(languages = listOf("hi"))
+            )
+        val merged = JudgeContentUseCase.merge(picks, verdicts, reading = null, languages = ContentLanguages.ENGLISH)
+        assertEquals(listOf("en1", "es1", "hi1"), merged.map { it.candidate.video.id })
+        val weak = verdicts.mapValues { (id, v) -> v.copy(fit = 20).also { assertEquals(id, it.videoId) } }
+        assertEquals(3, JudgeContentUseCase.weakFits(picks, weak, languages = ContentLanguages.ENGLISH).size)
+    }
 }

@@ -34,13 +34,14 @@ class DetectLanguageUseCaseTest {
     }
 
     @Test
-    fun hindiUrduAndHinglishAllCountAsHindiUrdu_unchosenLanguagesAreDropped_noSignalIsKept() {
+    fun hindiUrduAndHinglishAllCountAsHindiUrdu_unchosenLanguagesAreDropped_noSignalIsKept_englishOnlyDropsNothing() {
         val hindiOnly = ContentLanguages.of(listOf(LanguageGroup.HI_UR))
         assertTrue(detect.allowed(setOf("ur"), hindiOnly))
         assertTrue(detect.allowed(setOf("hi", "en"), hindiOnly))
         assertTrue(detect.allowed(setOf("hi", "en"), ContentLanguages.ENGLISH))
         assertFalse(detect.allowed(setOf("en"), hindiOnly))
-        assertFalse(detect.allowed(setOf("es"), ContentLanguages.ENGLISH))
+        // English only (the default) never drops a video by language.
+        assertTrue(detect.allowed(setOf("es"), ContentLanguages.ENGLISH))
         assertTrue(detect.allowed(emptySet(), hindiOnly))
     }
 

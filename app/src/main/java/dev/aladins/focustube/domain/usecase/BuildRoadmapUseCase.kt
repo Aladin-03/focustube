@@ -294,25 +294,36 @@ class BuildRoadmapUseCase @Inject constructor(
                 is AppResult.Success -> result.value.associateBy { it.video.id }
             }
         val now = clock.now()
-        val extra = PlanLanguageSearches.extraCountries(languages)
         val stagePools = pools.map { ids ->
-            filter(ids.mapNotNull { details[it] }, hidden, rules(regions, extra, STAGE_POOL, STAGE_SMALL_FLOOR, now))
+            filter(
+                ids.mapNotNull {
+                    details[it]
+                },
+                hidden,
+                rules(regions, languages, STAGE_POOL, STAGE_SMALL_FLOOR, now)
+            )
         }
-        val ownPool = filter(own, hidden, rules(regions, extra, OwnChannelCandidatesUseCase.MAX, 0, now))
+        val ownPool = filter(own, hidden, rules(regions, languages, OwnChannelCandidatesUseCase.MAX, 0, now))
         val foundFor = stagePools.flatMapIndexed { i, pool -> pool.map { it.video.id to i } }.toMap()
         val searches = plan.personaRegionSearches
         return AppResult.Success(Gathered(stages, stagePools.flatten() + ownPool, foundFor, searches))
     }
 
-    private fun rules(regions: List<Region>, extra: List<Region>, keep: Int, floor: Int, now: kotlin.time.Instant) =
-        FilterCandidatesUseCase.Rules(
-            hideRule = HideRule.KeepProgress,
-            regions = regions,
-            extraCountries = extra,
-            keep = keep,
-            smallCreatorFloor = floor,
-            now = now
-        )
+    private fun rules(
+        regions: List<Region>,
+        languages: ContentLanguages,
+        keep: Int,
+        floor: Int,
+        now: kotlin.time.Instant
+    ) = FilterCandidatesUseCase.Rules(
+        hideRule = HideRule.KeepProgress,
+        regions = regions,
+        extraCountries = PlanLanguageSearches.extraCountries(languages),
+        languages = languages,
+        keep = keep,
+        smallCreatorFloor = floor,
+        now = now
+    )
 
     private fun set(personaId: Long, state: RoadmapBuildState) = states.update { it + (personaId to state) }
 

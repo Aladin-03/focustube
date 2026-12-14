@@ -3,6 +3,7 @@ package dev.aladins.focustube.domain.repository
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
@@ -51,6 +52,13 @@ interface SearchRepository {
         yours: Set<String>,
         limit: Int
     ): AppResult<List<RankedPick>>
+
+    /**
+     * v1.1: OpenAI writes [query] once per group of [groups] (non-English content languages), as
+     * people would search for it on YouTube in that language. Groups without a usable answer are
+     * left out.
+     */
+    suspend fun writeQuery(query: String, groups: List<LanguageGroup>): AppResult<Map<LanguageGroup, String>>
 
     /** The Search mode (AI / Classic) the persona used last; null at first. */
     fun observeMode(personaId: Long): Flow<SearchMode?>

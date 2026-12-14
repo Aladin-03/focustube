@@ -698,17 +698,22 @@ most there).
   writes each phrase for its language (Hindi phrases in the way people type them on YouTube,
   usually Roman script). A roadmap keeps one search per stage and gives the stages out across the
   groups in turn (the plan prompt writes each stage's phrase in its group's language). AI search runs the typed query once per group, at most 3 (with English
-  only, the 2-region rule stays). Pre-check: 220 units per English-only AI search, 105 per group
-  otherwise.
+  only, the 2-region rule stays), and also the query written in each non-English group's language
+  (`TranslateQueryPrompt`, 1 OpenAI call; if it fails, as typed only). Pre-check: 220 units per
+  English-only AI search, otherwise 105 per search.
 - **Countries:** each non-English group carries its home countries (`LanguageRegions`: `HI_UR` ->
   IN, PK; `es` -> ES, MX, AR, CO; others from a small table, default none). Those countries are
   used as `regionCode` for that group's searches and are added to the allowed countries in
-  `FilterCandidatesUseCase` for this build only.
+  `FilterCandidatesUseCase` for this build only. With other languages chosen, the filter also drops
+  videos whose `audio_language` is set to a language not chosen, before ranking (0 units).
 - **Real language (`DetectLanguageUseCase`):** the caption track's spoken language, else the
   video's `snippet.defaultAudioLanguage` (in the `videos.list` answer, 0 extra units; stored as
   `video.audio_language` from v9), else the
-  judge's `languages` answer (title and description). Hinglish = both `hi` and `en`. A judged
-  video with no chosen language is dropped; an unjudged one with no signal is kept.
+  judge's `languages` answer (title and description). Hinglish = both `hi` and `en`. From a
+  description only, the judge gives no language unless the spoken one is clear
+  (`JudgeContentPrompt` v2). English only (the default) never drops a video by language. With other
+  languages chosen, a video with a language signal and none of the chosen languages is dropped; one
+  with no signal is kept.
 - **Saved per choice:** `pick_batch.languages`, `roadmap.languages` and `search_cache.languages` (sorted codes, default
   "en"). The search's unique key becomes persona + query + mode + regions + languages; For you shows
   the newest batch for the current choice. `pick.lang` / `search_result.lang` hold the tag.

@@ -41,7 +41,8 @@ data class AiSearchState(val progress: BuildProgress? = null, val key: SearchKey
 
 /**
  * AI search (ARCHITECTURE "AI search"): the query as typed in up to [REGIONS] regions in turn (v1.1:
- * with other content languages, once per language in its home countries, [PlanLanguageSearches]), the
+ * with other content languages, once per language in its home countries and again written in each
+ * non-English one, [PlanLanguageSearches]), the
  * persona's own uploads that mention every word, [FilterCandidatesUseCase] (hide all, keep
  * [KEEP] in YouTube's order, at least [SMALL_FLOOR] small creators), OpenAI ranks up to [RANKED] by
  * title, then (v1.1) all of them are judged by their content ([JudgeContentUseCase]; captions for
@@ -173,13 +174,19 @@ class SearchAiUseCase @Inject constructor(
     @Suppress("ReturnCount")
     private suspend fun gather(key: SearchKey, progress: BuildProgressReporter): AppResult<Gathered> {
         checkQuota(minUnits(key.languages))?.let { return AppResult.Failure(it) }
-        // English only: the query in 2 of the persona's regions; otherwise once per language (at most 3).
+        // Other languages: the query also written in each (1 OpenAI call); if that fails, as typed only.
+        val written =
+            (searches.writeQuery(key.query, PlanLanguageSearches.writtenGroups(key.languages)) as? AppResult.Success)
+                ?.value
+                .orEmpty()
+        // English only: the query in 2 of the persona's regions; otherwise once per language (at most 3), plus written.
         val plan =
             PlanLanguageSearches.aiSearch(
                 key.query,
                 key.languages,
                 searches.searchOrder(key.personaId, key.regions),
-                REGIONS
+                REGIONS,
+                written
             )
         progress.step(BuildStep.SearchingYouTube, total = plan.searches.size)
         val perRegion = mutableListOf<List<String>>()
@@ -218,22 +225,27 @@ class SearchAiUseCase @Inject constructor(
                 is AppResult.Success -> result.value
             }
         val now = clock.now()
-        val extra = PlanLanguageSearches.extraCountries(key.languages)
-        val fromSearch = filter(details, hidden, rules(key.regions, extra, KEEP, SMALL_FLOOR, now))
-        val fromOwn = filter(own, hidden, rules(key.regions, extra, OwnChannelMatchesUseCase.MAX, 0, now))
+        val fromSearch = filter(details, hidden, rules(key.regions, key.languages, KEEP, SMALL_FLOOR, now))
+        val fromOwn = filter(own, hidden, rules(key.regions, key.languages, OwnChannelMatchesUseCase.MAX, 0, now))
         return AppResult.Success(Gathered(fromSearch + fromOwn, plan.personaRegions))
     }
 
-    private fun rules(regions: List<Region>, extra: List<Region>, keep: Int, floor: Int, now: kotlin.time.Instant) =
-        FilterCandidatesUseCase.Rules(
-            hideRule = HideRule.HideAll,
-            regions = regions,
-            extraCountries = extra,
-            keep = keep,
-            smallCreatorFloor = floor,
-            now = now,
-            order = FilterCandidatesUseCase.CandidateOrder.AsGathered
-        )
+    private fun rules(
+        regions: List<Region>,
+        languages: ContentLanguages,
+        keep: Int,
+        floor: Int,
+        now: kotlin.time.Instant
+    ) = FilterCandidatesUseCase.Rules(
+        hideRule = HideRule.HideAll,
+        regions = regions,
+        extraCountries = PlanLanguageSearches.extraCountries(languages),
+        languages = languages,
+        keep = keep,
+        smallCreatorFloor = floor,
+        now = now,
+        order = FilterCandidatesUseCase.CandidateOrder.AsGathered
+    )
 
     private fun set(key: SearchKey, state: AiSearchState) = states.update { it + (key.personaId to state) }
 
@@ -257,14 +269,19 @@ class SearchAiUseCase @Inject constructor(
         /** An AI search doesn't start with less than this left today (it spends 105 to 210). */
         const val MIN_UNITS = 220L
 
-        /** v1.1: an AI search in other languages needs 105 units per language searched. */
+        /** v1.1: an AI search in other languages needs 105 units per search. */
         const val UNITS_PER_LANGUAGE = 105L
 
-        /** Units an AI search needs before it starts: [MIN_UNITS] for English only, else 105 per language. */
+        /**
+         * Units an AI search needs before it starts: [MIN_UNITS] for English only, else 105 per
+         * search (the query as typed per language, plus written in each non-English one).
+         */
         fun minUnits(languages: ContentLanguages): Long = if (languages.isEnglishOnly) {
             MIN_UNITS
         } else {
-            UNITS_PER_LANGUAGE * minOf(languages.groups.size, PlanLanguageSearches.MAX_GROUPS)
+            val searches =
+                PlanLanguageSearches.aiSearchGroups(languages).size + PlanLanguageSearches.writtenGroups(languages).size
+            UNITS_PER_LANGUAGE * searches
         }
     }
 

@@ -13,10 +13,11 @@ import kotlinx.serialization.Serializable
  * captions (or description and chapters when there are none) and judges each against a goal, a
  * roadmap stage at its level, or a search: fit, whether it delivers what its title promises, level,
  * a reason written from the content, and the languages spoken. Titles, descriptions and captions
- * come from YouTube and are treated as data.
+ * come from YouTube and are treated as data. VERSION 2: from a description only, no language unless
+ * the spoken one is clear (empty languages keep a video).
  */
 object JudgeContentPrompt {
-    const val VERSION = 1
+    const val VERSION = 2
 
     fun system(context: JudgeContext): String =
         """
@@ -32,7 +33,9 @@ object JudgeContentPrompt {
         "level": "beginner", "intermediate" or "advanced".
         "reason": one sentence under 90 characters on what the video really teaches or shows, from its content,
         without repeating the title.
-        "languages": ISO 639-1 codes of the languages spoken (Hindi and English mixed: ["hi","en"]).
+        "languages": ISO 639-1 codes of the languages spoken (Hindi and English mixed: ["hi","en"]). With CAPTIONS,
+        the languages heard. With only a DESCRIPTION, many creators write titles and descriptions in English but speak
+        another language: give languages only when the title or description clearly shows what is spoken, else [].
         Judge every numbered video exactly once.
         Reply with JSON only: {"items":[{"n":1,"fit":80,"delivers":90,"level":"beginner","reason":"...","languages":["en"]}]}
         """.trimIndent()

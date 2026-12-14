@@ -56,15 +56,32 @@ object PlanLanguageSearches {
 
     /**
      * AI search: English only runs the query in the first [englishRegions] of [personaOrder] (the
-     * v1.0 rule); otherwise once per group, at most [MAX_GROUPS].
+     * v1.0 rule); otherwise the query as typed once per group (at most [MAX_GROUPS]), then, for each
+     * non-English group with one, the query [written] in that language as well (in its next home
+     * country).
      */
-    fun aiSearch(query: String, languages: ContentLanguages, personaOrder: List<Region>, englishRegions: Int): Plan =
-        if (languages.isEnglishOnly) {
-            val regions = personaOrder.take(englishRegions)
-            Plan(regions.map { YouTubeSearch(query, it) }, regions)
-        } else {
-            plan(languages.groups.take(MAX_GROUPS).map { query to it }, languages, personaOrder)
-        }
+    fun aiSearch(
+        query: String,
+        languages: ContentLanguages,
+        personaOrder: List<Region>,
+        englishRegions: Int,
+        written: Map<LanguageGroup, String> = emptyMap()
+    ): Plan = if (languages.isEnglishOnly) {
+        val regions = personaOrder.take(englishRegions)
+        Plan(regions.map { YouTubeSearch(query, it) }, regions)
+    } else {
+        val groups = aiSearchGroups(languages)
+        val asTyped = groups.map { query to it }
+        val inLanguage = groups.mapNotNull { group -> written[group]?.let { it to group } }
+        plan(asTyped + inLanguage, languages, personaOrder)
+    }
+
+    /** The groups an AI search runs the query in: at most [MAX_GROUPS]. */
+    fun aiSearchGroups(languages: ContentLanguages): List<LanguageGroup> = languages.groups.take(MAX_GROUPS)
+
+    /** The groups an AI search also writes the query in: the non-English ones of [aiSearchGroups]. */
+    fun writtenGroups(languages: ContentLanguages): List<LanguageGroup> =
+        if (languages.isEnglishOnly) emptyList() else aiSearchGroups(languages).filter { it != LanguageGroup.ENGLISH }
 
     /** Countries a build allows beyond the persona's regions: the chosen groups' home countries. */
     fun extraCountries(languages: ContentLanguages): List<Region> = LanguageRegions.of(languages)

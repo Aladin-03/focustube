@@ -60,6 +60,9 @@ class FakeYouTubeApi(private val pageSize: Int = 6, private val clock: Clock = C
     /** `relevanceLanguage` of each search call, in order (null: none sent). */
     val searchedLanguages = mutableListOf<String?>()
 
+    /** The query of each search call, in order. */
+    val searchedQueries = mutableListOf<String>()
+
     /** When set, every call throws it (e.g. an HttpException with a quota body, or an IOException). */
     var failWith: Throwable? = null
 
@@ -99,6 +102,7 @@ class FakeYouTubeApi(private val pageSize: Int = 6, private val clock: Clock = C
         searchCalls++
         searchedRegions += regionCode
         searchedLanguages += relevanceLanguage
+        searchedQueries += query
         val page = if (pageToken == null) 1 else 2
         val slug = query.trim().lowercase().replace(" ", "-")
         val ids = (0 until pageSize).map { "$slug-$regionCode-p$page-$it" }

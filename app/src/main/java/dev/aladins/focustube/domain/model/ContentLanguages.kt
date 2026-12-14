@@ -58,6 +58,13 @@ class ContentLanguages private constructor(val groups: List<LanguageGroup>) {
     /** True when any of [codes] (base codes, e.g. "hi", "en") is in a chosen group. */
     fun allowsAny(codes: Collection<String>): Boolean = codes.any { code -> groups.any { code in it.codes } }
 
+    /**
+     * Whether a video whose languages are [codes] stays: English only (the default) never drops a
+     * video by language; with other languages chosen, a video with no signal stays and one with a
+     * signal must speak a chosen language.
+     */
+    fun keeps(codes: Collection<String>): Boolean = isEnglishOnly || codes.isEmpty() || allowsAny(codes)
+
     override fun equals(other: Any?): Boolean = other is ContentLanguages && other.groups == groups
 
     override fun hashCode(): Int = groups.hashCode()

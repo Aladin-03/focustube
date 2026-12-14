@@ -74,4 +74,31 @@ class PlanLanguageSearchesTest {
         assertEquals(listOf(Region("IN"), Region("PK")), PlanLanguageSearches.extraCountries(two))
         assertEquals(emptyList<Region>(), PlanLanguageSearches.extraCountries(ContentLanguages.ENGLISH))
     }
+
+    @Test
+    fun aiSearch_withOtherLanguages_alsoSearchesTheQueryWrittenInEach_englishOnlyNever() {
+        val hindi = ContentLanguages.of(listOf(hindiUrdu))
+        val written = mapOf(hindiUrdu to "guitar chords kaise bajaye")
+        val plan = PlanLanguageSearches.aiSearch("guitar chords", hindi, persona, 2, written)
+        assertEquals(listOf("guitar chords", "guitar chords kaise bajaye"), plan.searches.map { it.phrase })
+        assertEquals(listOf("IN", "PK"), plan.searches.map { it.region.code })
+        assertEquals(listOf("hi", "hi"), plan.searches.map { it.language })
+
+        // English + Hindi · Urdu: as typed in both, written only in Hindi · Urdu.
+        val two = ContentLanguages.of(listOf(english, hindiUrdu))
+        assertEquals(listOf(hindiUrdu), PlanLanguageSearches.writtenGroups(two))
+        val mixed = PlanLanguageSearches.aiSearch("guitar chords", two, persona, 2, written)
+        assertEquals(listOf("US", "IN", "PK"), mixed.searches.map { it.region.code })
+
+        assertEquals(emptyList<LanguageGroup>(), PlanLanguageSearches.writtenGroups(ContentLanguages.ENGLISH))
+        val englishOnly = PlanLanguageSearches.aiSearch("guitar chords", ContentLanguages.ENGLISH, persona, 2, written)
+        assertEquals(listOf("guitar chords", "guitar chords"), englishOnly.searches.map { it.phrase })
+    }
+
+    @Test
+    fun aiSearchUnits_englishOnly220_otherwise105PerSearch() {
+        assertEquals(220L, SearchAiUseCase.minUnits(ContentLanguages.ENGLISH))
+        assertEquals(210L, SearchAiUseCase.minUnits(ContentLanguages.of(listOf(hindiUrdu))))
+        assertEquals(315L, SearchAiUseCase.minUnits(ContentLanguages.of(listOf(english, hindiUrdu))))
+    }
 }

@@ -9,6 +9,7 @@ import dev.aladins.focustube.domain.model.FeedSection
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.KeyCheck
 import dev.aladins.focustube.domain.model.KeySource
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.RecentSearch
@@ -182,6 +183,9 @@ class FakeSearchRepository : SearchRepository {
         yours: Set<String>,
         limit: Int
     ): AppResult<List<RankedPick>> = AppResult.Failure(AppError.Unknown)
+
+    override suspend fun writeQuery(query: String, groups: List<LanguageGroup>): AppResult<Map<LanguageGroup, String>> =
+        AppResult.Success(emptyMap())
 
     override fun observeMode(personaId: Long): Flow<SearchMode?> = modes.map { it[personaId] }
 
