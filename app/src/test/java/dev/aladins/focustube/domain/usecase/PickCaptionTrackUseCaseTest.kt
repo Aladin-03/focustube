@@ -13,6 +13,8 @@ class PickCaptionTrackUseCaseTest {
 
     private fun auto(lang: String) = CaptionTrack("a.$lang", lang, isAuto = true)
 
+    private fun speech(lang: String) = CaptionTrack("speech.$lang", lang, isAuto = true, isOriginalSpeech = true)
+
     @Test
     fun writtenBeforeAuto_inTheSpokenLanguage() {
         val choice = pick(listOf(auto("hi"), manual("en"), manual("hi")))!!
@@ -49,6 +51,24 @@ class PickCaptionTrackUseCaseTest {
         val choice = pick(listOf(auto("ja")))!!
         assertEquals(auto("ja"), choice.track)
         assertEquals("ja", choice.spokenLanguage)
+    }
+
+    @Test
+    fun autoDubbed_theOriginalSpeechDecides_notTheFirstAutoTrack() {
+        val tracks = listOf(auto("ar"), auto("bn"), auto("hi"), speech("hi"), auto("es-US"))
+
+        val choice = pick(tracks, audioLanguage = "en-US")!!
+
+        assertEquals(speech("hi"), choice.track)
+        assertEquals("hi", choice.spokenLanguage)
+    }
+
+    @Test
+    fun theOriginalSpeech_stillLosesToAWrittenTrackInItsLanguage() {
+        val choice = pick(listOf(manual("en"), auto("en-US"), manual("es"), speech("es")))!!
+
+        assertEquals(manual("es"), choice.track)
+        assertEquals("es", choice.spokenLanguage)
     }
 
     @Test

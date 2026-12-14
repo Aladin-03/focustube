@@ -94,18 +94,38 @@ class CaptionReaderTest {
         server.enqueue(samples.ok("watch_page.html"))
         server.enqueue(samples.ok("player_auto_only.json"))
 
-        assertEquals(
-            listOf(
-                CaptionTrack(
-                    samples.text("player_auto_only.json").let {
-                        trackUrl(it)
-                    },
-                    "es",
-                    true
-                )
-            ),
-            samples.reader().tracks()
-        )
+        val url = trackUrl(samples.text("player_auto_only.json"))
+        assertEquals(listOf(CaptionTrack(url, "es", isAuto = true, isOriginalSpeech = true)), samples.reader().tracks())
+    }
+
+    @Test
+    fun autoDubbedVideo_marksTheOriginalSpeechTrack_notTheFirstAutoTrack() = runTest {
+        server.enqueue(samples.ok("watch_page.html"))
+        server.enqueue(samples.ok("player_dubbed.json"))
+
+        val tracks = samples.reader().tracks()
+
+        // The original audio (id ".4") lists track 3 first: the Hindi speech, not the Arabic or Hindi dub.
+        assertEquals(listOf(false, false, false, true, false), tracks.map { it.isOriginalSpeech })
+        assertTrue(tracks[3].url.endsWith("lang=hi"))
+    }
+
+    @Test
+    fun writtenTracksFirstInTheOrder_theFirstAutoTrackThereIsTheSpeech() = runTest {
+        server.enqueue(samples.ok("watch_page.html"))
+        server.enqueue(samples.ok("player_dubbed_written.json"))
+
+        val tracks = samples.reader().tracks()
+
+        assertEquals(listOf("es"), tracks.filter { it.isOriginalSpeech }.map { it.languageCode })
+    }
+
+    @Test
+    fun noAudioTracks_theFirstAutoTrackIsTheSpeech() = runTest {
+        server.enqueue(samples.ok("watch_page.html"))
+        server.enqueue(samples.ok("player_manual_and_auto.json"))
+
+        assertEquals(listOf(false, true), samples.reader().tracks().map { it.isOriginalSpeech })
     }
 
     @Test

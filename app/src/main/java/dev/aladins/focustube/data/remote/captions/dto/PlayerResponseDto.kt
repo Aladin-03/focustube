@@ -13,7 +13,14 @@ data class PlayabilityStatusDto(val status: String? = null, val reason: String? 
 data class CaptionsDto(val playerCaptionsTracklistRenderer: TracklistDto? = null)
 
 @Serializable
-data class TracklistDto(val captionTracks: List<CaptionTrackDto>? = null)
+data class TracklistDto(val captionTracks: List<CaptionTrackDto>? = null, val audioTracks: List<AudioTrackDto>? = null)
+
+/**
+ * One of the video's audio tracks (the original, or a dub). [captionTrackIndices] lists the caption
+ * tracks in YouTube's order for it; the first auto track there transcribes the original speech.
+ */
+@Serializable
+data class AudioTrackDto(val audioTrackId: String? = null, val captionTrackIndices: List<Int>? = null)
 
 /** One track: [kind] is "asr" for an auto-generated one. */
 @Serializable

@@ -108,7 +108,10 @@ class DebugCaptionsReceiver : BroadcastReceiver() {
         val listing = reader.listTracks(id)
         val listMs = (System.nanoTime() - start) / NANOS_PER_MS
         val tracks = (listing as? CaptionReader.Listing.Tracks)?.tracks.orEmpty()
-        val trackList = tracks.joinToString(" ") { (if (it.isAuto) "a." else "m.") + it.languageCode }
+        // "*" marks the auto track of the original speech.
+        val trackList = tracks.joinToString(" ") {
+            (if (it.isAuto) "a." else "m.") + it.languageCode + (if (it.isOriginalSpeech) "*" else "")
+        }
         val page = (listing as? CaptionReader.Listing.Tracks)?.pageFetched
         if (listing is CaptionReader.Listing.Failed) {
             return Row(n, kind, id, listing.result, null, null, null, trackList, 0, 0, listMs, listMs, 0, page)

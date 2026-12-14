@@ -1,5 +1,6 @@
 package dev.aladins.focustube.data.remote.captions
 
+import dev.aladins.focustube.data.remote.captions.dto.AudioTrackDto
 import dev.aladins.focustube.data.remote.captions.dto.PlayerResponseDto
 import dev.aladins.focustube.domain.model.BlockedReason
 import dev.aladins.focustube.domain.model.CaptionResult
@@ -187,13 +188,31 @@ class CaptionReader(
                 Listing.Failed(CaptionResult.None)
             }
         }
+        val renderer = dto.captions?.playerCaptionsTracklistRenderer
+        val raw = renderer?.captionTracks.orEmpty()
+        val original = originalSpeechIndex(raw.map { it.kind == AUTO_KIND }, renderer?.audioTracks.orEmpty())
         val tracks =
-            dto.captions?.playerCaptionsTracklistRenderer?.captionTracks.orEmpty().mapNotNull { track ->
-                val url = track.baseUrl?.replace(CaptionClient.SRV3_PARAM, "") ?: return@mapNotNull null
-                val language = track.languageCode?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                CaptionTrack(url, language, isAuto = track.kind == AUTO_KIND)
+            raw.mapIndexedNotNull { i, track ->
+                val url = track.baseUrl?.replace(CaptionClient.SRV3_PARAM, "") ?: return@mapIndexedNotNull null
+                val language = track.languageCode?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                CaptionTrack(url, language, isAuto = track.kind == AUTO_KIND, isOriginalSpeech = i == original)
             }
         return Listing.Tracks(tracks, pageFetched)
+    }
+
+    /**
+     * Which auto track transcribes the original audio: the first auto track in the original audio
+     * track's caption order (the track whose id ends in ".4", else the first audio track); without
+     * audio tracks, the first auto track. Null when there is no auto track.
+     */
+    private fun originalSpeechIndex(isAuto: List<Boolean>, audio: List<AudioTrackDto>): Int? {
+        val order =
+            (
+                audio.firstOrNull { it.audioTrackId?.endsWith(CaptionClient.ORIGINAL_AUDIO_SUFFIX) == true }
+                    ?: audio.firstOrNull()
+                )
+                ?.captionTrackIndices.orEmpty()
+        return order.firstOrNull { isAuto.getOrNull(it) == true } ?: isAuto.indexOf(true).takeIf { it >= 0 }
     }
 
     /** Step 3: the track's timed text. */

@@ -1,0 +1,15 @@
+{
+  "playabilityStatus": {"status": "OK"},
+  "captions": {"playerCaptionsTracklistRenderer": {
+    "captionTracks": [
+      {"baseUrl": "{{BASE}}/api/timedtext?v=es1&lang=en", "languageCode": "en", "vssId": ".en"},
+      {"baseUrl": "{{BASE}}/api/timedtext?v=es1&kind=asr&lang=en-US", "languageCode": "en-US", "kind": "asr", "vssId": "a.en-US"},
+      {"baseUrl": "{{BASE}}/api/timedtext?v=es1&lang=es", "languageCode": "es", "vssId": ".es"},
+      {"baseUrl": "{{BASE}}/api/timedtext?v=es1&kind=asr&lang=es", "languageCode": "es", "kind": "asr", "vssId": "a.es"}
+    ],
+    "audioTracks": [
+      {"captionTrackIndices": [0, 2, 3, 1], "audioTrackId": "en.3", "defaultCaptionTrackIndex": 0},
+      {"captionTrackIndices": [0, 2, 3, 1], "audioTrackId": "es-US.4", "defaultCaptionTrackIndex": 0}
+    ]
+  }}
+}

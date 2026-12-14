@@ -1,0 +1,18 @@
+{
+  "playabilityStatus": {"status": "OK"},
+  "captions": {"playerCaptionsTracklistRenderer": {
+    "captionTracks": [
+      {"baseUrl": "{{BASE}}/api/timedtext?v=dub&kind=asr&lang=ar", "languageCode": "ar", "kind": "asr", "vssId": "a.ar"},
+      {"baseUrl": "{{BASE}}/api/timedtext?v=dub&kind=asr&lang=bn", "languageCode": "bn", "kind": "asr", "vssId": "a.bn"},
+      {"baseUrl": "{{BASE}}/api/timedtext?v=dub&kind=asr&lang=hi&dub=1", "languageCode": "hi", "kind": "asr", "vssId": "a.hi"},
+      {"baseUrl": "{{BASE}}/api/timedtext?v=dub&kind=asr&lang=hi", "languageCode": "hi", "kind": "asr", "vssId": "a.hi"},
+      {"baseUrl": "{{BASE}}/api/timedtext?v=dub&kind=asr&lang=es-US", "languageCode": "es-US", "kind": "asr", "vssId": "a.es-US"}
+    ],
+    "audioTracks": [
+      {"captionTrackIndices": [3, 0, 1, 2, 4], "audioTrackId": "ar.10"},
+      {"captionTrackIndices": [3, 0, 1, 2, 4], "audioTrackId": "en-US.4"},
+      {"captionTrackIndices": [3, 0, 1, 2, 4], "audioTrackId": "es-US.10"}
+    ],
+    "defaultAudioTrackIndex": 2
+  }}
+}

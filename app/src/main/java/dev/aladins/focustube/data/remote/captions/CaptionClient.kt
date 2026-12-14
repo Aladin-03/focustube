@@ -23,6 +23,9 @@ object CaptionClient {
     /** Removed from track URLs so the timed text comes as plain XML. */
     const val SRV3_PARAM = "&fmt=srv3"
 
+    /** Ends the id of a video's original audio track ("hi.4"); auto-dubbed ones end in ".10", others ".3". */
+    const val ORIGINAL_AUDIO_SUFFIX = ".4"
+
     /** In a track URL: YouTube wants a PO token for it. */
     const val PO_TOKEN_MARK = "&exp=xpe"
 }
