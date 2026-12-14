@@ -42,5 +42,6 @@ data class SearchResultRow(
     val rank: Int,
     val reason: String?,
     val level: String?,
-    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean
+    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean,
+    @ColumnInfo(name = "content_checked") val contentChecked: Boolean? = null
 )

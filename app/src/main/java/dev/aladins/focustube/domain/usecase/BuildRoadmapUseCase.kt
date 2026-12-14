@@ -5,9 +5,14 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.AssignedVideo
+import dev.aladins.focustube.domain.model.BuildProgress
+import dev.aladins.focustube.domain.model.BuildStep
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.HideRule
+import dev.aladins.focustube.domain.model.JudgeContext
 import dev.aladins.focustube.domain.model.PlannedStage
+import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.CandidateRepository
 import dev.aladins.focustube.domain.repository.FeedbackRepository
@@ -15,10 +20,14 @@ import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.RoadmapRepository
 import dev.aladins.focustube.domain.repository.SettingsRepository
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -28,26 +37,27 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** What the roadmap status line says while a build runs. */
-enum class RoadmapBuildStep { Planning, Finding }
-
 /**
- * A persona's roadmap build: the step running now (null when idle), which roadmap it is for
+ * A persona's roadmap build: where it is ([progress], null when idle), which roadmap it is for
  * ([roadmapId] null: a new one), the last run's error, and the roadmap the last success saved.
  */
 data class RoadmapBuildState(
-    val step: RoadmapBuildStep? = null,
+    val progress: BuildProgress? = null,
     val roadmapId: Long? = null,
     val error: AppError? = null,
     val builtId: Long? = null
-)
+) {
+    val isRunning: Boolean get() = progress != null
+}
 
 /**
  * Builds (or rebuilds) a roadmap (ARCHITECTURE "Picks: Roadmap"): OpenAI plans 2 to 5 stages with
  * one search phrase each, one search per stage (regions in turn), the persona's own best uploads as
  * a shared pool, [FilterCandidatesUseCase] per stage with [HideRule.KeepProgress] (keep 16, at least 4
- * small creators), OpenAI assigns 3 to 5 videos per stage, then one save. About 305 to 510 units
- * and 2 OpenAI calls.
+ * small creators), OpenAI assigns up to 6 videos per stage, then (v1.1) each stage's videos are
+ * judged against that stage and its level ([JudgeContentUseCase]; captions for the top
+ * [CAPTIONS_PER_STAGE] of each stage) and the best 3 to 5 are kept, then one save. About 305 to 510
+ * units and 2 + one judge call per stage.
  *
  * A new build of a topic the persona already has opens that roadmap instead (0 units). Nothing is
  * saved unless every step works. When assigning fails, what was gathered is kept per persona, topic
@@ -64,6 +74,7 @@ class BuildRoadmapUseCase @Inject constructor(
     private val feedback: FeedbackRepository,
     private val observeHidden: ObserveHiddenForPersonaUseCase,
     private val filter: FilterCandidatesUseCase,
+    private val judge: JudgeContentUseCase,
     private val clock: Clock,
     @ApplicationScope private val appScope: CoroutineScope
 ) : PersonaWork {
@@ -105,8 +116,11 @@ class BuildRoadmapUseCase @Inject constructor(
     ): AppResult<Long> {
         if (roadmapId == null) roadmaps.findByTopic(personaId, topic)?.let { return AppResult.Success(it) }
         return locks.getOrPut(personaId) { Mutex() }.withLock {
-            set(personaId, RoadmapBuildState(step = RoadmapBuildStep.Planning, roadmapId = roadmapId))
-            val result = build(personaId, topic, regions, roadmapId)
+            val progress =
+                BuildProgressReporter(BuildProgress(BuildProgress.ROADMAP, BuildStep.PlanningStages), clock) {
+                    set(personaId, RoadmapBuildState(progress = it, roadmapId = roadmapId))
+                }
+            val result = build(personaId, topic, regions, roadmapId, progress)
             set(
                 personaId,
                 RoadmapBuildState(
@@ -124,7 +138,8 @@ class BuildRoadmapUseCase @Inject constructor(
         personaId: Long,
         topic: String,
         regions: List<Region>,
-        roadmapId: Long?
+        roadmapId: Long?,
+        progress: BuildProgressReporter
     ): AppResult<Long> {
         val persona = personas.observe(personaId).first() ?: return AppResult.Failure(AppError.NotFound)
         val goal = persona.goal?.takeIf { it.isNotBlank() } ?: return AppResult.Failure(AppError.Unknown)
@@ -132,12 +147,13 @@ class BuildRoadmapUseCase @Inject constructor(
         val key = normalizeText(topic) to regions
         val gathered =
             waitingForAssign.get(personaId, key)
-                ?: when (val result = gather(personaId, topic, goal, regions, roadmapId)) {
+                ?: when (val result = gather(personaId, topic, goal, regions, roadmapId, progress)) {
                     is AppResult.Failure -> return result
                     is AppResult.Success -> result.value
                 }
         if (gathered.candidates.isEmpty()) return AppResult.Failure(AppError.NoResults)
 
+        progress.step(BuildStep.ChoosingByTitle)
         val assigned =
             when (val result = roadmaps.assign(topic, gathered.stages, gathered.candidates, gathered.foundFor)) {
                 is AppResult.Failure -> {
@@ -148,8 +164,56 @@ class BuildRoadmapUseCase @Inject constructor(
                 is AppResult.Success -> result.value
             }
         waitingForAssign.clear(personaId)
-        val id = roadmaps.save(personaId, roadmapId, topic, regions, gathered.stages, assigned, gathered.searches)
+        val judged = judgeStages(personaId, topic, gathered.stages, assigned, progress)
+        val id = roadmaps.save(personaId, roadmapId, topic, regions, gathered.stages, judged, gathered.searches)
         return AppResult.Success(id)
+    }
+
+    /**
+     * Judges each stage's videos against that stage (one judge call per stage, in parallel), after
+     * reading captions for the top [CAPTIONS_PER_STAGE] of each. Each stage keeps its best
+     * [MAX_KEPT] that pass; a stage with fewer than [MIN_KEPT] is filled up to that only with videos
+     * that couldn't be judged (title order). A video judged under 40 never shows. Never fails.
+     */
+    private suspend fun judgeStages(
+        personaId: Long,
+        topic: String,
+        stages: List<PlannedStage>,
+        assigned: List<List<AssignedVideo>>,
+        progress: BuildProgressReporter
+    ): List<List<AssignedVideo>> {
+        val ranked = assigned.map { stage -> stage.map { RankedPick(it.candidate, it.reason, level = null) } }
+        // The top few of every stage first, so the downloads go to them.
+        val first = ranked.flatMap { it.take(CAPTIONS_PER_STAGE) }
+        val videos = (first + ranked.flatten()).map { it.candidate.video }
+        progress.step(BuildStep.ReadingCaptions, total = first.size)
+        val reading = judge.read(videos, first.size) { done, total, paused -> progress.reading(done, total, paused) }
+        progress.step(BuildStep.JudgingContent, total = stages.size)
+        val summary = feedback.summary(personaId)
+        val done = AtomicInteger()
+        val verdicts =
+            coroutineScope {
+                stages.mapIndexed { i, stage ->
+                    async {
+                        judge.judge(
+                            personaId,
+                            JudgeContext.Stage(topic, stage),
+                            summary,
+                            ranked[i].map {
+                                it.candidate
+                            },
+                            reading
+                        )
+                            .also { progress.count(done.incrementAndGet(), stages.size) }
+                    }
+                }.awaitAll()
+            }
+        return ranked.mapIndexed { i, stage ->
+            val merged = JudgeContentUseCase.merge(stage, verdicts[i])
+            val passed = merged.filter { it.contentChecked == true }.take(MAX_KEPT)
+            val filler = merged.filter { it.contentChecked == false }.take((MIN_KEPT - passed.size).coerceAtLeast(0))
+            (passed + filler).map { AssignedVideo(it.candidate, it.reason, it.contentChecked) }
+        }
     }
 
     /** Steps 1-3: quota check, plan, one search per stage, own uploads, details and the filter per stage. */
@@ -159,7 +223,8 @@ class BuildRoadmapUseCase @Inject constructor(
         topic: String,
         goal: String,
         regions: List<Region>,
-        roadmapId: Long?
+        roadmapId: Long?,
+        progress: BuildProgressReporter
     ): AppResult<Gathered> {
         checkQuota(MIN_UNITS)?.let { return AppResult.Failure(it) }
         val stages =
@@ -167,7 +232,7 @@ class BuildRoadmapUseCase @Inject constructor(
                 is AppResult.Failure -> return result
                 is AppResult.Success -> result.value
             }
-        set(personaId, RoadmapBuildState(step = RoadmapBuildStep.Finding, roadmapId = roadmapId))
+        progress.step(BuildStep.SearchingYouTube, total = stages.size)
 
         // One search per stage, so each stage has its own pool; a video found twice stays with the earlier stage.
         val order = roadmaps.searchOrder(roadmapId, regions)
@@ -179,7 +244,9 @@ class BuildRoadmapUseCase @Inject constructor(
                 is AppResult.Failure -> return result
                 is AppResult.Success -> pools += result.value.filter { seen.add(it) }
             }
+            progress.count(i + 1, stages.size)
         }
+        progress.step(BuildStep.CheckingChannels)
         val hidden = observeHidden(personaId).first()
         val own = ownChannelCandidates(personaId, goal)
         val wanted = filter.byId(pools.flatten(), hidden, HideRule.KeepProgress, own.map { it.video.id }.toSet())
@@ -212,6 +279,13 @@ class BuildRoadmapUseCase @Inject constructor(
         /** Candidates kept per stage, and the small creators among them when there are that many. */
         const val STAGE_POOL = 16
         const val STAGE_SMALL_FLOOR = 4
+
+        /** Videos per stage that get captions (the others are judged from descriptions). */
+        const val CAPTIONS_PER_STAGE = 4
+
+        /** Videos a stage keeps after judging: at most [MAX_KEPT]; filled to [MIN_KEPT] only with unjudged ones. */
+        const val MAX_KEPT = 5
+        const val MIN_KEPT = 3
 
         /** A build doesn't start with less than this left today (it spends 305 to 510). */
         const val MIN_UNITS = 520L

@@ -59,15 +59,15 @@ class DefaultRoadmapRepositoryTest {
     }
 
     @Test
-    fun assignFirstStageWins_atMostFive_unknownNumbersAndStagesDropped_shortStagesKeepWhatTheyHave() = runTest {
+    fun assignFirstStageWins_atMostSix_unknownNumbersAndStagesDropped_shortStagesKeepWhatTheyHave() = runTest {
         val rig = rig()
         rig.openAi.answer = {
             fun v(vararg n: Int) = n.joinToString(",") { """{"n":$it,"reason":"r$it"}""" }
             """{"stages":[{"stage":2,"videos":[${v(1, 7, 8)}]},{"stage":9,"videos":[${v(9)}]},""" +
-                """{"stage":1,"videos":[${v(1, 2, 3, 4, 5, 6, 99)}]}]}"""
+                """{"stage":1,"videos":[${v(1, 2, 3, 4, 5, 6, 9, 99)}]}]}"""
         }
         val result = (rig.roadmaps.assign("t", stages, candidates, emptyMap()) as AppResult.Success).value
-        assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), result[0].map { it.candidate.video.id })
+        assertEquals(listOf("c1", "c2", "c3", "c4", "c5", "c6"), result[0].map { it.candidate.video.id })
         // c1 is already in stage 1: stage 2 keeps the other two.
         assertEquals(listOf("c7", "c8"), result[1].map { it.candidate.video.id })
         assertTrue(result[2].isEmpty())

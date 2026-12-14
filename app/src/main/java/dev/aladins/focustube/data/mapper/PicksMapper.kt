@@ -13,7 +13,8 @@ fun PickRow.toDomain(): Pick = Pick(
     page = page,
     reason = reason,
     level = level.toLevel(),
-    isNewVoice = isNewVoice
+    isNewVoice = isNewVoice,
+    contentChecked = contentChecked
 )
 
 fun PickBatchEntity.toDomain(picks: List<Pick>, phrases: List<String>): PickBatch = PickBatch(

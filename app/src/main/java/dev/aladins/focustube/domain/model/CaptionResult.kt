@@ -74,3 +74,10 @@ data class VideoCaptions(
     val spokenLanguage: String?,
     val text: String
 )
+
+/**
+ * What one build's caption reading gave: [captions] by video id (saved or downloaded; a video with
+ * no tracks gives its description), the [downloads] made, and whether captions were [paused]
+ * (blocked by YouTube, the 10-minute budget used up, or switched off in a debug build).
+ */
+data class CaptionReading(val captions: Map<String, VideoCaptions>, val downloads: Int, val paused: Boolean)

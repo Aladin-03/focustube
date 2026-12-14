@@ -138,6 +138,8 @@ class PicksViewModel @Inject constructor(
             isBatchUsedUp = list?.isBatchUsedUp == true,
             isGoalChanged = view.batch != null && goalHash != null && view.batch.goalHash != goalHash,
             isRefreshing = run.isRunning,
+            progress = run.progress,
+            isShowingMore = run.isShowMore,
             error = run.error?.takeIf { it != AppError.QuotaExceeded },
             isLimitReached = exhausted || run.error == AppError.QuotaExceeded,
             watchLaterIds = m.watchLater,
@@ -159,13 +161,15 @@ class PicksViewModel @Inject constructor(
         refresh.launch(state.personaId)
     }
 
-    /** "Show more": the next page of the saved batch (0 units, 0 OpenAI calls). */
+    /**
+     * "Show more": the next page of the saved batch, judged by its content first (0 units, about 2
+     * OpenAI calls), in the background under the same per-persona lock as Refresh.
+     */
     fun onShowMore() {
+        if (uiState.value.isRefreshing) return
         viewModelScope.launch {
-            val p = persona.first()
-            val view = batchView.first()
-            val batch = view.batch ?: return@launch
-            picks.setPagesShown(p.id, batch.id, buildList.nextPagesShown(batch, view.hidden, view.pagesShown))
+            val batch = batchView.first().batch ?: return@launch
+            refresh.launchShowMore(persona.first().id, batch.id)
         }
     }
 

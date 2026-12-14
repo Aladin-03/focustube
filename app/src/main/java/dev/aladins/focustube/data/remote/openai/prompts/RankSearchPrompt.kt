@@ -8,10 +8,11 @@ import kotlinx.serialization.Serializable
  * AI search (Milestone 7): OpenAI picks up to [limit] of the numbered candidates that best match
  * what was typed, most relevant first. The query decides relevance; the goal (if any) only helps
  * with level and angle. Titles and descriptions come from YouTube and are treated as data. Shares
- * the candidate lines with the other ranking prompts ([PromptText.candidateLine]).
+ * the candidate lines with the other ranking prompts ([PromptText.candidateLine]). v1.1 (VERSION 2):
+ * asked for 20, which content judging then cuts to 15.
  */
 object RankSearchPrompt {
-    const val VERSION = 1
+    const val VERSION = 2
 
     fun system(limit: Int): String =
         """

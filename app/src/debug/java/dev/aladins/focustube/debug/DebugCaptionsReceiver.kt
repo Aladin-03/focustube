@@ -5,10 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import dagger.hilt.android.AndroidEntryPoint
+import dev.aladins.focustube.data.remote.captions.CaptionBudget
 import dev.aladins.focustube.data.remote.captions.CaptionDebugSwitch
 import dev.aladins.focustube.data.remote.captions.CaptionReader
-import dev.aladins.focustube.data.remote.captions.CaptionRestRule
 import dev.aladins.focustube.data.remote.captions.CaptionRoute
+import dev.aladins.focustube.data.remote.openai.JudgeDebugSwitch
 import dev.aladins.focustube.di.ApplicationScope
 import dev.aladins.focustube.domain.model.CaptionResult
 import dev.aladins.focustube.domain.model.CaptionSource
@@ -16,7 +17,7 @@ import dev.aladins.focustube.domain.model.VideoCaptions
 import dev.aladins.focustube.domain.usecase.PickCaptionTrackUseCase
 import dev.aladins.focustube.domain.usecase.TrimCaptionsUseCase
 import javax.inject.Inject
-import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,16 +27,22 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 /**
- * Debug builds only (not in the release APK): the caption reader proof (Milestone 10, stop 1).
- * Reads each video's captions straight from YouTube (no saved copy, nothing saved) and logs one
- * table row per video under the tag FocusTubeCaptions: result, manual or auto, languages, words and
- * milliseconds. Never the caption text, cookies or keys. Only callers with the DUMP permission (the
- * adb shell) may send it. Keep FocusTube open while it runs.
+ * Debug builds only (not in the release APK). Only callers with the DUMP permission (the adb shell)
+ * may send it. Keep FocusTube open while it runs.
  *
+ * Switches for the stop 2 walk (in memory, until the app stops):
  *   adb shell am broadcast -n dev.aladins.focustube.debug/dev.aladins.focustube.debug.DebugCaptionsReceiver \
- *     --es ids "en-manual:VIDEO_ID,hi:VIDEO_ID" [--es route full|cachedkey] [--ei parallel 1|4]
- *   ... --es force fail    (every read in the app gives Blocked(ForcedOff): the fallback test)
- *   ... --es force off
+ *     --es force fail|off      (captions: every build reads none, not even saved ones, and uses descriptions)
+ *   ... --es judge fail|off    (content judging fails at once: the "Ranked by title" fallback)
+ *   ... --es block now         (acts as if YouTube had just blocked captions: CaptionBudget pauses them)
+ *   ... --ei probe_after_s 60  (probe a block after 60 s instead of 30 minutes; 0 = back to 30 minutes)
+ *
+ * The caption reader proof (Milestone 10, stop 1), outside the budget, so keep it short (YouTube
+ * blocks the home network after about 26 to 30 quick downloads):
+ * reads each video's captions straight from YouTube (no saved copy, nothing saved) and logs one
+ * table row per video under the tag FocusTubeCaptions: result, manual or auto, languages, words and
+ * milliseconds. Never the caption text, cookies or keys.
+ *   ... --es ids "en-manual:VIDEO_ID,hi:VIDEO_ID" [--es route full|cachedkey] [--ei parallel 1|4]
  */
 @AndroidEntryPoint
 class DebugCaptionsReceiver : BroadcastReceiver() {
@@ -47,21 +54,19 @@ class DebugCaptionsReceiver : BroadcastReceiver() {
 
     @Inject lateinit var debugSwitch: CaptionDebugSwitch
 
-    @Inject lateinit var clock: Clock
+    @Inject lateinit var judgeSwitch: JudgeDebugSwitch
+
+    @Inject lateinit var budget: CaptionBudget
 
     @Inject @ApplicationScope
     lateinit var appScope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
-        intent.getStringExtra("force")?.let { force ->
-            debugSwitch.forceFail = force == "fail"
-            Log.i(TAG, "Caption reading forced off: ${debugSwitch.forceFail}")
-            return
-        }
+        if (switches(intent)) return
         val videos = intent.getStringExtra("ids").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
             .map { entry -> entry.substringBeforeLast(':', "-") to entry.substringAfterLast(':') }
         if (videos.isEmpty()) {
-            Log.w(TAG, "Nothing to read: use --es ids \"kind:id,kind:id\" or --es force fail|off")
+            Log.w(TAG, "Nothing to do: use --es ids, force, judge or block, or --ei probe_after_s")
             return
         }
         val route = if (intent.getStringExtra("route") == "cachedkey") CaptionRoute.CachedKey else CaptionRoute.Full
@@ -69,12 +74,37 @@ class DebugCaptionsReceiver : BroadcastReceiver() {
         appScope.launch { walk(videos, route, parallel) }
     }
 
+    /** The stop 2 switches; true when [intent] set any. */
+    private fun switches(intent: Intent): Boolean {
+        var any = false
+        intent.getStringExtra("force")?.let {
+            debugSwitch.forceFail = it == "fail"
+            Log.i(TAG, "Captions forced off: ${debugSwitch.forceFail}")
+            any = true
+        }
+        intent.getStringExtra("judge")?.let {
+            judgeSwitch.forceFail = it == "fail"
+            Log.i(TAG, "Content judging forced to fail: ${judgeSwitch.forceFail}")
+            any = true
+        }
+        if (intent.hasExtra("probe_after_s")) {
+            debugSwitch.probeAfter = intent.getIntExtra("probe_after_s", 0).takeIf { it > 0 }?.seconds
+            Log.i(TAG, "Probe after: ${debugSwitch.probeAfter ?: CaptionBudget.PROBE_AFTER}")
+            any = true
+        }
+        if (intent.getStringExtra("block") == "now") {
+            budget.markBlocked()
+            Log.i(TAG, "Captions marked blocked (simulated): blocked=${budget.isBlocked}")
+            any = true
+        }
+        return any
+    }
+
     /** One row per video, then the totals. The reader's own route setting is put back afterwards. */
     private suspend fun walk(videos: List<Pair<String, String>>, route: CaptionRoute, parallel: Int) {
         val before = reader.route
         reader.route = route
         reader.reset()
-        val rest = CaptionRestRule(clock)
         val gate = Semaphore(parallel)
         Log.i(TAG, "RUN route=$route parallel=$parallel videos=${videos.size}")
         Log.i(TAG, "ROW|#|kind|id|result|reason|track|trackLang|spoken|tracks|words|trimmedWords|ms|listMs|textMs|page")
@@ -83,11 +113,8 @@ class DebugCaptionsReceiver : BroadcastReceiver() {
             videos.mapIndexed { i, (kind, id) -> async { gate.withPermit { read(i + 1, kind, id) } } }.awaitAll()
         }
         val wall = (System.nanoTime() - start) / NANOS_PER_MS
-        var restsStarted = 0
-        rows.forEach { row ->
-            if (rest.record(row.result)) restsStarted++
-            Log.i(TAG, row.line())
-        }
+        rows.forEach { Log.i(TAG, it.line()) }
+        val routeBlocks = rows.count { (it.result as? CaptionResult.Blocked)?.reason?.wholeRoute == true }
         val counted = rows.filter { it.counts }
         val read = counted.count { it.result is CaptionResult.Found }
         val ms = rows.filter { it.result is CaptionResult.Found }.map { it.ms }
@@ -98,7 +125,7 @@ class DebugCaptionsReceiver : BroadcastReceiver() {
                 "blocked=${rows.count { it.result is CaptionResult.Blocked }} " +
                 "network=${rows.count { it.result == CaptionResult.Network }} " +
                 "avgMs=${ms.average().takeIf { !it.isNaN() }?.toLong()} maxMs=${ms.maxOrNull()} " +
-                "maxAnyMs=${rows.maxOfOrNull { it.ms }} wallMs=$wall restsStarted=$restsStarted"
+                "maxAnyMs=${rows.maxOfOrNull { it.ms }} wallMs=$wall routeBlocks=$routeBlocks"
         )
         reader.route = before
     }

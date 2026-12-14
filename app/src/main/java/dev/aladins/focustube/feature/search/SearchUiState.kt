@@ -3,6 +3,7 @@ package dev.aladins.focustube.feature.search
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.BuildProgress
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RecentSearch
@@ -12,7 +13,6 @@ import dev.aladins.focustube.domain.model.SearchMode
 import dev.aladins.focustube.domain.model.SearchResult
 import dev.aladins.focustube.domain.model.ShortsFilter
 import dev.aladins.focustube.domain.model.Video
-import dev.aladins.focustube.domain.usecase.AiSearchStep
 import dev.aladins.focustube.domain.usecase.LibraryMarks
 
 /** Everything AI search (11) and Classic search (12) show. */
@@ -42,7 +42,7 @@ data class SearchUiState(
     /** Watch later ids and watch progress (bookmarks and progress bars on rows). */
     val marks: LibraryMarks = LibraryMarks(),
     /** AI search: the step running for this search (status line), or null. */
-    val aiStep: AiSearchStep? = null,
+    val aiProgress: BuildProgress? = null,
     /** AI search: saved results minus what the persona hid since (watched, completed, thumbs down, hidden channels). */
     val aiResults: List<SearchResult> = emptyList(),
     /** AI search: the persona's channels ("Your channel" tag, "In My channels" in the sheet). */

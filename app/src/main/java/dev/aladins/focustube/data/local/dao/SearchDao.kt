@@ -35,7 +35,8 @@ interface SearchDao {
 
     /** The saved results of a search with their details, in result order. */
     @Query(
-        "SELECT video.*, search_result.rank, search_result.reason, search_result.level, search_result.is_new_voice " +
+        "SELECT video.*, search_result.rank, search_result.reason, search_result.level, search_result.is_new_voice, " +
+            "search_result.content_checked " +
             "FROM search_result JOIN video ON video.youtube_id = search_result.video_id " +
             "WHERE search_result.cache_id = :cacheId ORDER BY search_result.rank"
     )

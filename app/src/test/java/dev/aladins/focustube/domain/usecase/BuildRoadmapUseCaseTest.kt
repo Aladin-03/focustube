@@ -2,10 +2,12 @@ package dev.aladins.focustube.domain.usecase
 
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.JudgeContext
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.StageName
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.WatchProgress
+import dev.aladins.focustube.testing.FakeContentScoreRepository
 import dev.aladins.focustube.testing.FakeOpenAiApi
 import dev.aladins.focustube.testing.PicksTestRig
 import kotlin.time.Instant
@@ -55,7 +57,12 @@ class BuildRoadmapUseCaseTest {
         assertEquals(1, rig.planCalls)
         assertEquals(1, rig.assignCalls)
         assertEquals(listOf("US", "GB", "US"), rig.api.searchedRegions)
-        assertEquals("Covers stage 1", roadmap.stages.first().videos.first().reason)
+        // v1.1: each stage judged against itself (one call per stage), captions for the top 4 of each.
+        val first = roadmap.stages.first().videos.first()
+        assertEquals("Judged ${first.video.id}", first.reason)
+        assertTrue(roadmap.stages.flatMap { it.videos }.all { it.contentChecked == true })
+        assertEquals(3, rig.contentScores.calls.size)
+        assertEquals(12, rig.captions.reads.single().second)
     }
 
     @Test
@@ -220,5 +227,47 @@ class BuildRoadmapUseCaseTest {
         testScheduler.runCurrent()
         assertEquals(null, rig.roadmaps.observe(id).first())
         assertTrue(rig.deleteRoadmap.pending.value.isEmpty())
+    }
+
+    @Test
+    fun eachStageKeepsWhatPassesForItsLevel_aVideoJudgedUnder40NeverShows_evenLeavingOne() = runTest {
+        val rig = rig()
+        // Beginner: only the first of its videos is at that level.
+        rig.contentScores.verdict = { context, input ->
+            val stage = (context as JudgeContext.Stage).stage.name
+            val id = input.candidate.video.id
+            FakeContentScoreRepository.ok(id, fit = if (stage == StageName.Beginner && !id.endsWith("-0")) 15 else 70)
+        }
+        val roadmap = rig.roadmaps.observe(rig.build()).first()!!
+
+        assertEquals(listOf(1, 4, 4), roadmap.stages.map { it.videos.size })
+        assertEquals(true, roadmap.stages.first().videos.single().contentChecked)
+    }
+
+    @Test
+    fun aStageWhoseJudgingFails_isFilledTo3_withTitleOrderVideosMarkedRankedByTitle() = runTest {
+        val rig = rig()
+        rig.contentScores.failWhen =
+            { inputs -> inputs.first().candidate.video.id.startsWith("learn-guitar-intermediate") }
+        val roadmap = rig.roadmaps.observe(rig.build()).first()!!
+
+        val intermediate = roadmap.stages.single { it.name == StageName.Intermediate }
+        assertEquals(3, intermediate.videos.size)
+        assertTrue(intermediate.videos.all { it.contentChecked == false })
+        assertTrue(
+            roadmap.stages.filter { it != intermediate }.all { s ->
+                s.videos.size == 4 &&
+                    s.videos.all { it.contentChecked == true }
+            }
+        )
+    }
+
+    @Test
+    fun captionsGoToTheTop4OfEachStageFirst() = runTest {
+        val rig = rig()
+        rig.build()
+        val (asked, downloads) = rig.captions.reads.single()
+        val roadmapIds = rig.contentScores.calls.map { call -> call.second.map { it.candidate.video.id } }
+        assertEquals(roadmapIds.flatMap { it.take(4) }, asked.take(downloads))
     }
 }

@@ -6,7 +6,14 @@ import kotlin.time.Instant
 enum class StageName { Intro, Beginner, Intermediate, Advanced, Pro }
 
 /** One video choice in a stage, with OpenAI's one-line [reason]. */
-data class RoadmapVideo(val video: Video, val rank: Int, val reason: String, val isNewVoice: Boolean)
+data class RoadmapVideo(
+    val video: Video,
+    val rank: Int,
+    val reason: String,
+    val isNewVoice: Boolean,
+    /** As [Pick.contentChecked]. */
+    val contentChecked: Boolean? = null
+)
 
 /** A stage of a roadmap: its [name], the "what you'll learn" line, Done, and 0 to 5 alternative videos. */
 data class RoadmapStage(
@@ -43,4 +50,4 @@ data class RoadmapSummary(
 data class PlannedStage(val name: StageName, val learnLine: String, val searchPhrase: String)
 
 /** A candidate OpenAI chose for a stage, with its reason. */
-data class AssignedVideo(val candidate: Candidate, val reason: String)
+data class AssignedVideo(val candidate: Candidate, val reason: String, val contentChecked: Boolean? = null)

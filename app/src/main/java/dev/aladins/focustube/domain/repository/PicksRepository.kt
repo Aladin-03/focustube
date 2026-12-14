@@ -3,6 +3,7 @@ package dev.aladins.focustube.domain.repository
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.PickBatch
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.Region
@@ -66,6 +67,12 @@ interface PicksRepository {
      * Then moves the region turn on by the [searches] the Refresh ran (see [searchOrder]).
      */
     suspend fun save(batch: PickBatch, keep: Int, searches: Int): Long
+
+    /**
+     * Show more: replaces the picks of batch [batchId] on page [fromPage] and later with [picks]
+     * (pages already seen never change). Picks left out are gone from the batch.
+     */
+    suspend fun replacePages(batchId: Long, fromPage: Int, picks: List<Pick>)
 
     /** Deletes batches older than 30 days (on app start). */
     suspend fun removeStale()

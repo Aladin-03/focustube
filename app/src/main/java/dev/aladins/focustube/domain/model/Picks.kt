@@ -11,7 +11,9 @@ data class Pick(
     val reason: String,
     val level: Level?,
     /** From a small creator (500 to 100,000 subscribers): tagged "New voice". */
-    val isNewVoice: Boolean
+    val isNewVoice: Boolean,
+    /** v1.1: true = judged from its content, false = ranked by title only, null = not judged (yet). */
+    val contentChecked: Boolean? = null
 )
 
 /**
@@ -32,7 +34,13 @@ data class PickBatch(
 }
 
 /** A candidate OpenAI chose for a batch, best first, with its one-line reason and level. */
-data class RankedPick(val candidate: Candidate, val reason: String, val level: Level?)
+data class RankedPick(
+    val candidate: Candidate,
+    val reason: String,
+    val level: Level?,
+    /** As [Pick.contentChecked]. */
+    val contentChecked: Boolean? = null
+)
 
 /** What For you shows: the visible picks of the pages reached, and whether more pages are left. */
 data class PicksList(val picks: List<Pick>, val hasMore: Boolean, val isBatchUsedUp: Boolean)

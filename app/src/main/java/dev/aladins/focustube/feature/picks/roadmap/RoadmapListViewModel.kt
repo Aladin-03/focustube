@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
+import dev.aladins.focustube.domain.model.BuildProgress
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.RoadmapSummary
 import dev.aladins.focustube.domain.repository.PersonaRepository
@@ -12,7 +13,6 @@ import dev.aladins.focustube.domain.repository.RoadmapRepository
 import dev.aladins.focustube.domain.repository.SettingsRepository
 import dev.aladins.focustube.domain.usecase.BuildRoadmapUseCase
 import dev.aladins.focustube.domain.usecase.DeleteRoadmapUseCase
-import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +40,7 @@ data class RoadmapListUiState(
     val regions: List<Region> = emptyList(),
     val defaultRegions: List<Region> = Region.Defaults,
     val roadmaps: List<RoadmapSummary> = emptyList(),
-    val step: RoadmapBuildStep? = null,
+    val progress: BuildProgress? = null,
     /** A new build's error (a rebuild's shows on its roadmap). */
     val error: AppError? = null,
     val isLimitReached: Boolean = false,
@@ -49,7 +49,7 @@ data class RoadmapListUiState(
     /** Open this roadmap now (a finished new build, or the same topic). */
     val open: OpenRoadmap? = null
 ) {
-    val isBuilding: Boolean get() = step != null
+    val isBuilding: Boolean get() = progress != null
     val canBuild: Boolean get() = !isBuilding && !isLimitReached
 }
 
@@ -90,7 +90,7 @@ class RoadmapListViewModel @Inject constructor(
                     regions = draft ?: p.regions,
                     defaultRegions = defaults,
                     roadmaps = list.filterNot { it.id in pending },
-                    step = run.step,
+                    progress = run.progress,
                     error = run.error?.takeIf { run.roadmapId == null && it != AppError.QuotaExceeded },
                     isLimitReached = exhausted || (run.roadmapId == null && run.error == AppError.QuotaExceeded),
                     pendingDelete = pending.firstOrNull { id -> list.any { it.id == id } },

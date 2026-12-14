@@ -37,7 +37,7 @@ class FakePicksDao(private val videos: FakeVideoDao) : PicksDao {
 
     override fun observePicks(batchId: Long): Flow<List<PickRow>> = combine(picks, videos.rows) { all, rows ->
         all.filter { it.batchId == batchId }.sortedWith(compareBy({ it.page }, { it.rank })).mapNotNull { p ->
-            rows[p.videoId]?.let { PickRow(it, p.rank, p.page, p.reason, p.level, p.isNewVoice) }
+            rows[p.videoId]?.let { PickRow(it, p.rank, p.page, p.reason, p.level, p.isNewVoice, p.contentChecked) }
         }
     }
 
@@ -45,6 +45,10 @@ class FakePicksDao(private val videos: FakeVideoDao) : PicksDao {
         val id = nextId++
         batches.update { it + batch.copy(id = id) }
         return id
+    }
+
+    override suspend fun deletePicksFrom(batchId: Long, fromPage: Int) {
+        picks.update { all -> all.filterNot { it.batchId == batchId && it.page >= fromPage } }
     }
 
     override suspend fun insertPicks(picks: List<PickEntity>) = this.picks.update { it + picks }

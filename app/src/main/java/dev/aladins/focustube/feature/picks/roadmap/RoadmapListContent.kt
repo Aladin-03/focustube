@@ -50,14 +50,17 @@ import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.BuildProgressCard
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.RegionSheet
+import dev.aladins.focustube.core.ui.buildStatusText
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.BuildProgress
+import dev.aladins.focustube.domain.model.BuildStep
 import dev.aladins.focustube.domain.model.RoadmapSummary
-import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import kotlin.time.Clock
 
 /** Entry point of the Roadmap view (screen 20), shown under the Picks tabs. */
@@ -163,18 +166,9 @@ fun RoadmapListContent(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    state.step?.let { step ->
-                        StatusLine(
-                            text = stringResource(
-                                if (step ==
-                                    RoadmapBuildStep.Planning
-                                ) {
-                                    R.string.roadmap_planning
-                                } else {
-                                    R.string.roadmap_finding
-                                }
-                            )
-                        )
+                    state.progress?.let { progress ->
+                        StatusLine(text = roadmapStatus(progress))
+                        BuildProgressCard(progress)
                     }
                 }
             }
@@ -271,3 +265,18 @@ private fun RoadmapListRow(roadmap: RoadmapSummary, now: kotlin.time.Instant, on
 
 /** Longest roadmap topic (DESIGN screen 20). */
 private const val TOPIC_MAX = 300
+
+/** The roadmap status line while a build runs: planning, finding videos, then reading them. */
+@Composable
+internal fun roadmapStatus(progress: BuildProgress): String = buildStatusText(
+    progress,
+    stringResource(
+        if (progress.current ==
+            BuildStep.PlanningStages
+        ) {
+            R.string.roadmap_planning
+        } else {
+            R.string.roadmap_finding
+        }
+    )
+)

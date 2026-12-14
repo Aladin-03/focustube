@@ -87,7 +87,8 @@ data class RoadmapVideoRow(
     @ColumnInfo(name = "stage_position") val stagePosition: Int,
     val rank: Int,
     val reason: String,
-    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean
+    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean,
+    @ColumnInfo(name = "content_checked") val contentChecked: Boolean? = null
 )
 
 /** A roadmap in the list: how many stages it has and how many are done. */

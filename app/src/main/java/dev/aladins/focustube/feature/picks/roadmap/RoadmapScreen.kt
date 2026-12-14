@@ -43,6 +43,7 @@ import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.BuildProgressCard
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.PickOptions
@@ -56,7 +57,6 @@ import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.RoadmapStage
 import dev.aladins.focustube.domain.model.RoadmapVideo
 import dev.aladins.focustube.domain.model.Video
-import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import dev.aladins.focustube.feature.picks.roadmap.components.RoadmapStageHeader
 import kotlin.time.Clock
 import kotlinx.coroutines.launch
@@ -173,17 +173,15 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
                             )
                         )
                         val status =
-                            when (state.step) {
-                                RoadmapBuildStep.Planning -> stringResource(R.string.roadmap_planning)
-                                RoadmapBuildStep.Finding -> stringResource(R.string.roadmap_finding)
-                                null -> stringResource(R.string.roadmap_saved, elapsedText(roadmap.builtAt, now))
-                            }
+                            state.progress?.let { roadmapStatus(it) }
+                                ?: stringResource(R.string.roadmap_saved, elapsedText(roadmap.builtAt, now))
                         StatusLine(
                             text = status,
                             onRefresh = actions.onRefresh,
                             refreshEnabled = state.canRefresh,
                             refreshDescription = stringResource(R.string.roadmap_refresh_description)
                         )
+                        state.progress?.let { BuildProgressCard(it) }
                         if (state.isLimitReached) {
                             LimitBanner(
                                 title = stringResource(R.string.limit_title),
@@ -292,7 +290,15 @@ private fun RoadmapRow(
         onToggleComplete = { actions.onToggleComplete(item.video) },
         showWatchedTag = true,
         isNewVoice = item.isNewVoice,
-        below = { ReasonBox(reason = item.reason) },
+        below = {
+            ReasonBox(
+                reason = item.reason,
+                note = stringResource(R.string.ranked_by_title).takeIf {
+                    item.contentChecked ==
+                        false
+                }
+            )
+        },
         onMore = onMore
     )
 }

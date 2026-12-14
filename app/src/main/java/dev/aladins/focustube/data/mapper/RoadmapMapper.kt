@@ -38,7 +38,7 @@ fun RoadmapEntity.toDomain(stages: List<RoadmapStageEntity>, videos: List<Roadma
                 learnLine = s.learnLine,
                 doneAt = s.doneAt?.let(Instant::fromEpochMilliseconds),
                 videos = byStage[s.position].orEmpty().sortedBy { it.rank }.map {
-                    RoadmapVideo(it.video.toDomain(), it.rank, it.reason, it.isNewVoice)
+                    RoadmapVideo(it.video.toDomain(), it.rank, it.reason, it.isNewVoice, it.contentChecked)
                 }
             )
         }

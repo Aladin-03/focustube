@@ -314,7 +314,7 @@ class SearchViewModel @Inject constructor(
     private suspend fun clearAiNetworkError() {
         val p = currentPersona() ?: return
         val run = searchAi.observe(p.id).first()
-        if (run.step != null || run.error != AppError.Network) return
+        if (run.isRunning || run.error != AppError.Network) return
         searchAi.clearError(p.id) { it == AppError.Network }
         val key = submitted.value ?: return
         val failed = run.key ?: return
@@ -391,10 +391,10 @@ class SearchViewModel @Inject constructor(
         val goal = base.persona?.goal?.takeIf { it.isNotBlank() }
         return base.copy(
             filter = ShortsFilter.All,
-            isLoading = run.step != null,
+            isLoading = run.isRunning,
             isLoadingMore = false,
             error = run.error,
-            aiStep = run.step,
+            aiProgress = run.progress,
             aiResults = saved?.results.orEmpty().filterNot { extras.hidden.hides(it.video, HideRule.HideAll) },
             followedChannelIds = extras.followed,
             goalChanged = saved != null && saved.goalHash != goal?.let(searches::goalHash),

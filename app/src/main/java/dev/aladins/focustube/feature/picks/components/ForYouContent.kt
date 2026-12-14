@@ -45,6 +45,7 @@ import dev.aladins.focustube.core.designsystem.components.ThumbButton
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.BuildProgressCard
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.PickOptions
@@ -52,6 +53,7 @@ import dev.aladins.focustube.core.ui.PickOptionsSheet
 import dev.aladins.focustube.core.ui.RegionSheet
 import dev.aladins.focustube.core.ui.VideoLevelMeter
 import dev.aladins.focustube.core.ui.WatchLaterPill
+import dev.aladins.focustube.core.ui.buildStatusText
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.core.ui.videoMetaDetails
@@ -115,7 +117,7 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
                 )
             }
         }
-        if (!state.hasBatch && state.isRefreshing) {
+        if (!state.hasBatch && state.isRefreshing && state.progress == null) {
             item(key = "finding") {
                 Box(Modifier.fillMaxWidth().padding(spacing.xxxl), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -134,7 +136,10 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
         }
         if (state.hasBatch) {
             item(key = "footer") {
-                if (state.hasMore) {
+                val showingMore = state.progress?.takeIf { state.isShowingMore }
+                if (showingMore != null) {
+                    BuildProgressCard(showingMore)
+                } else if (state.hasMore) {
                     SecondaryButton(
                         text = stringResource(R.string.action_show_more),
                         onClick = actions.onShowMore,
@@ -217,7 +222,9 @@ private fun Header(state: PicksUiState, onRegions: () -> Unit, onRefresh: () -> 
         }
         val status =
             when {
-                state.isRefreshing -> stringResource(R.string.picks_finding)
+                state.isRefreshing ->
+                    state.progress?.let { buildStatusText(it, stringResource(R.string.picks_finding)) }
+                        ?: stringResource(R.string.picks_finding)
 
                 state.savedAt != null ->
                     pluralStringResource(
@@ -235,6 +242,8 @@ private fun Header(state: PicksUiState, onRegions: () -> Unit, onRefresh: () -> 
             refreshEnabled = state.canRefresh,
             refreshDescription = stringResource(R.string.picks_refresh_description)
         )
+        // A Refresh's steps under the status line; Show more draws its own at the bottom.
+        state.progress?.takeIf { !state.isShowingMore }?.let { BuildProgressCard(it) }
     }
 }
 
@@ -275,7 +284,11 @@ private fun PickItem(
                 null
             },
         reason = {
-            ReasonBox(reason = pick.reason, level = pick.level?.let { level -> { VideoLevelMeter(level) } })
+            ReasonBox(
+                reason = pick.reason,
+                note = stringResource(R.string.ranked_by_title).takeIf { pick.contentChecked == false },
+                level = pick.level?.let { level -> { VideoLevelMeter(level) } }
+            )
         },
         actions = {
             ThumbButton(

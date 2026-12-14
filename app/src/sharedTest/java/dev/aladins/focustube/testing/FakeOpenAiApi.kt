@@ -111,10 +111,10 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
         fun isSearchRank(request: ChatRequest) =
             request.messages.first().content.startsWith("You rank YouTube search results")
 
-        /** AI search: the candidates in order, at most 15, each "Matches n" and "intermediate". */
+        /** AI search: the candidates in order, at most 20 (RankSearchPrompt v2), each "Matches n" and "intermediate". */
         fun searchRank(request: ChatRequest): String {
             val count = request.messages.last().content.lineSequence().count { CANDIDATE_LINE.matches(it) }
-            val items = (1..minOf(count, 15)).joinToString(",") { n ->
+            val items = (1..minOf(count, 20)).joinToString(",") { n ->
                 """{"n":$n,"reason":"Matches $n","level":"intermediate"}"""
             }
             return """{"items":[$items]}"""

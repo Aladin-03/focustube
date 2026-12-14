@@ -21,6 +21,7 @@ import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.PICKS_PER_PAGE
+import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.PickBatch
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.Region
@@ -166,14 +167,26 @@ class DefaultPicksRepository @Inject constructor(
                 phrases = json.encodeToString(PHRASES, batch.phrases)
             )
         )
-        dao.insertPicks(
-            batch.picks.map {
-                PickEntity(id, it.video.id, it.rank, it.page, it.reason, it.level?.toStored(), it.isNewVoice)
-            }
-        )
+        dao.insertPicks(batch.picks.map { it.toEntity(id) })
         dao.keepNewest(batch.personaId, keep)
         id
     }
+
+    override suspend fun replacePages(batchId: Long, fromPage: Int, picks: List<Pick>) = transaction {
+        dao.deletePicksFrom(batchId, fromPage)
+        dao.insertPicks(picks.map { it.toEntity(batchId) })
+    }
+
+    private fun Pick.toEntity(batchId: Long) = PickEntity(
+        batchId,
+        video.id,
+        rank,
+        page,
+        reason,
+        level?.toStored(),
+        isNewVoice,
+        contentChecked = contentChecked
+    )
 
     override suspend fun removeStale() {
         dao.deleteOlderThan((clock.now() - MAX_AGE).toEpochMilliseconds())

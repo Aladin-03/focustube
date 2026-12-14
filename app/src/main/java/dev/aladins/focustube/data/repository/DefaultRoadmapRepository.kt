@@ -146,7 +146,15 @@ class DefaultRoadmapRepository @Inject constructor(
             dao.insertVideos(
                 videos.flatMapIndexed { stage, list ->
                     list.mapIndexed { rank, v ->
-                        RoadmapVideoEntity(id, v.candidate.video.id, stage, rank, v.reason, v.candidate.isSmallCreator)
+                        RoadmapVideoEntity(
+                            id,
+                            v.candidate.video.id,
+                            stage,
+                            rank,
+                            v.reason,
+                            v.candidate.isSmallCreator,
+                            contentChecked = v.contentChecked
+                        )
                     }
                 }
             )
@@ -212,6 +220,6 @@ class DefaultRoadmapRepository @Inject constructor(
     private companion object {
         const val MIN_STAGES = 2
         const val MAX_STAGES = 5
-        const val MAX_PER_STAGE = 5
+        const val MAX_PER_STAGE = 6
     }
 }

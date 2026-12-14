@@ -3,6 +3,7 @@ package dev.aladins.focustube.feature.picks
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.BuildProgress
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Thumb
@@ -33,6 +34,9 @@ data class PicksUiState(
     /** The goal changed since the batch was made: "Your goal changed. Refresh for new picks." */
     val isGoalChanged: Boolean = false,
     val isRefreshing: Boolean = false,
+    /** v1.1: where the running Refresh or Show more is; [isShowingMore] for Show more. */
+    val progress: BuildProgress? = null,
+    val isShowingMore: Boolean = false,
     /** The last Refresh's error (not the daily limit, which shows [isLimitReached]). */
     val error: AppError? = null,
     val isLimitReached: Boolean = false,

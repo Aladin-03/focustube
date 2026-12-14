@@ -71,7 +71,13 @@ class DefaultSearchRepository @Inject constructor(
                         SavedSearch(
                             query = cache.query,
                             results = rows.map {
-                                SearchResult(it.video.toDomain(), it.reason, it.level.toLevel(), it.isNewVoice)
+                                SearchResult(
+                                    it.video.toDomain(),
+                                    it.reason,
+                                    it.level.toLevel(),
+                                    it.isNewVoice,
+                                    it.contentChecked
+                                )
                             },
                             savedAt = Instant.fromEpochMilliseconds(cache.createdAt),
                             hasMore = nextPage(cache) != null,
@@ -166,7 +172,8 @@ class DefaultSearchRepository @Inject constructor(
                         i,
                         r.reason,
                         r.level?.toStored(),
-                        r.candidate.isSmallCreator
+                        r.candidate.isSmallCreator,
+                        contentChecked = r.contentChecked
                     )
                 }
             )

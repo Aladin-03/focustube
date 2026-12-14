@@ -51,7 +51,9 @@ class FakeRoadmapDao(private val videos: FakeVideoDao) : RoadmapDao {
         list.filter {
             it.roadmapId == roadmapId
         }.sortedWith(compareBy({ it.stagePosition }, { it.rank })).mapNotNull { v ->
-            rows[v.videoId]?.let { RoadmapVideoRow(it, v.stagePosition, v.rank, v.reason, v.isNewVoice) }
+            rows[v.videoId]?.let {
+                RoadmapVideoRow(it, v.stagePosition, v.rank, v.reason, v.isNewVoice, v.contentChecked)
+            }
         }
     }
 

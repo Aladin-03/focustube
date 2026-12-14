@@ -252,7 +252,7 @@ class CaptionReader(
 
     companion object {
         /** The route the app uses (decided by the stop 1 walk). */
-        val DEFAULT_ROUTE = CaptionRoute.Full
+        val DEFAULT_ROUTE = CaptionRoute.CachedKey
 
         private const val TOO_MANY_REQUESTS = 429
         private val REFUSED = setOf(400, 401, 403)

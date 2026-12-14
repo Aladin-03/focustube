@@ -31,7 +31,7 @@ interface RoadmapRepository {
     suspend fun plan(topic: String, goal: String, feedback: FeedbackSummary): AppResult<List<PlannedStage>>
 
     /**
-     * OpenAI assigns up to 5 [candidates] to each stage, best first; a video is in one stage only
+     * OpenAI assigns up to 6 [candidates] to each stage, best first; a video is in one stage only
      * (the first wins). [foundFor]: the stage index (0-based) whose search found each candidate.
      */
     suspend fun assign(

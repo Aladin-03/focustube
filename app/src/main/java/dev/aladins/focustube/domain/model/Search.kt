@@ -47,7 +47,9 @@ data class SearchResult(
     val video: Video,
     val reason: String? = null,
     val level: Level? = null,
-    val isNewVoice: Boolean = false
+    val isNewVoice: Boolean = false,
+    /** As [Pick.contentChecked]. */
+    val contentChecked: Boolean? = null
 )
 
 /** A saved search with its results in order. */

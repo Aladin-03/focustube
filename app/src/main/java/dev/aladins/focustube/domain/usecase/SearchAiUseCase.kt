@@ -4,9 +4,12 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.BuildProgress
+import dev.aladins.focustube.domain.model.BuildStep
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.HideRule
+import dev.aladins.focustube.domain.model.JudgeContext
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.SearchMode
@@ -30,17 +33,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** What the AI search status line says while it runs. */
-enum class AiSearchStep { Searching, Ranking }
-
-/** A persona's AI search: the step running now (null when idle), which search, and the last run's error. */
-data class AiSearchState(val step: AiSearchStep? = null, val key: SearchKey? = null, val error: AppError? = null)
+/** A persona's AI search: where it is ([progress], null when idle), which search, and the last run's error. */
+data class AiSearchState(val progress: BuildProgress? = null, val key: SearchKey? = null, val error: AppError? = null) {
+    val isRunning: Boolean get() = progress != null
+}
 
 /**
  * AI search (ARCHITECTURE "AI search"): the query as typed in up to [REGIONS] regions in turn, the
  * persona's own uploads that mention every word, [FilterCandidatesUseCase] (hide all, keep
- * [KEEP] in YouTube's order, at least [SMALL_FLOOR] small creators), OpenAI ranks up to [RESULTS],
- * then one save. About 105 to 210 units and 1 OpenAI call; a saved copy reopens for free.
+ * [KEEP] in YouTube's order, at least [SMALL_FLOOR] small creators), OpenAI ranks up to [RANKED] by
+ * title, then (v1.1) all of them are judged by their content ([JudgeContentUseCase]; captions for
+ * the top [CAPTIONS]) and the best [RESULTS] are kept, then one save. About 105 to 210 units and 1 +
+ * 3 OpenAI calls; a saved copy reopens for free.
  *
  * Nothing is saved unless every step works, and zero matches are not saved (the old results stay).
  * When ranking fails after gathering, the candidates are kept per persona, query, regions and goal
@@ -59,6 +63,7 @@ class SearchAiUseCase @Inject constructor(
     private val feedback: FeedbackRepository,
     private val observeHidden: ObserveHiddenForPersonaUseCase,
     private val filter: FilterCandidatesUseCase,
+    private val judge: JudgeContentUseCase,
     private val clock: Clock,
     @ApplicationScope private val appScope: CoroutineScope
 ) : PersonaWork {
@@ -75,7 +80,7 @@ class SearchAiUseCase @Inject constructor(
     /** Forgets the persona's last error when [which] matches it (never while a search runs). */
     fun clearError(personaId: Long, which: (AppError) -> Boolean) = states.update { all ->
         val state = all[personaId]
-        if (state != null && state.step == null && state.error?.let(which) == true) {
+        if (state != null && !state.isRunning && state.error?.let(which) == true) {
             all + (personaId to state.copy(error = null))
         } else {
             all
@@ -102,8 +107,11 @@ class SearchAiUseCase @Inject constructor(
         }
         if (!lock.tryLock()) return AppResult.Success(Unit)
         return try {
-            set(key, AiSearchState(step = AiSearchStep.Searching, key = key))
-            val result = search(key)
+            val progress =
+                BuildProgressReporter(BuildProgress(BuildProgress.SEARCH, BuildStep.SearchingYouTube), clock) {
+                    set(key, AiSearchState(progress = it, key = key))
+                }
+            val result = search(key, progress)
             set(key, AiSearchState(key = key, error = (result as? AppResult.Failure)?.error))
             result
         } finally {
@@ -112,7 +120,7 @@ class SearchAiUseCase @Inject constructor(
     }
 
     @Suppress("ReturnCount")
-    private suspend fun search(key: SearchKey): AppResult<Unit> {
+    private suspend fun search(key: SearchKey, progress: BuildProgressReporter): AppResult<Unit> {
         val persona = personas.observe(key.personaId).first() ?: return AppResult.Failure(AppError.NotFound)
         if (!settings.observeHasKey(ApiKey.OpenAi).first()) return AppResult.Failure(AppError.NoOpenAiKey)
         if (key.query.isBlank()) return AppResult.Success(Unit)
@@ -120,17 +128,17 @@ class SearchAiUseCase @Inject constructor(
         val cacheKey = Triple(key.normalizedQuery, key.regionsKey, goal?.let(searches::goalHash))
         val gathered =
             waitingForRank.get(key.personaId, cacheKey)
-                ?: when (val result = gather(key)) {
+                ?: when (val result = gather(key, progress)) {
                     is AppResult.Failure -> return result
                     is AppResult.Success -> result.value
                 }
         if (gathered.candidates.isEmpty()) return AppResult.Failure(AppError.NoResults)
 
-        set(key, AiSearchState(step = AiSearchStep.Ranking, key = key))
+        progress.step(BuildStep.ChoosingByTitle)
         val yours = channels.observeFollowedIds(key.personaId).first()
         val summary = if (goal != null) feedback.summary(key.personaId) else FeedbackSummary()
         val ranked =
-            when (val result = searches.rankAi(key.query, goal, summary, gathered.candidates, yours, RESULTS)) {
+            when (val result = searches.rankAi(key.query, goal, summary, gathered.candidates, yours, RANKED)) {
                 is AppResult.Failure -> {
                     waitingForRank.put(key.personaId, cacheKey, gathered)
                     return result
@@ -141,22 +149,38 @@ class SearchAiUseCase @Inject constructor(
         waitingForRank.clear(key.personaId)
         // No usable match: nothing saved, the old results (if any) stay.
         if (ranked.isEmpty()) return AppResult.Failure(AppError.NoResults)
-        searches.saveAi(key, gathered.searched, goal, ranked)
+        progress.step(BuildStep.ReadingCaptions, total = minOf(CAPTIONS, ranked.size))
+        val reading = judge.read(ranked.map { it.candidate.video }, CAPTIONS) { done, total, paused ->
+            progress.reading(done, total, paused)
+        }
+        progress.step(BuildStep.JudgingContent)
+        val context = JudgeContext.Search(key.query, goal)
+        val verdicts =
+            judge.judge(key.personaId, context, summary, ranked.map { it.candidate }, reading) { done, total ->
+                progress.count(done, total)
+            }
+        val kept = JudgeContentUseCase.merge(ranked, verdicts).take(RESULTS)
+        // Everything judged under 40: nothing saved, the old results (if any) stay.
+        if (kept.isEmpty()) return AppResult.Failure(AppError.NoResults)
+        searches.saveAi(key, gathered.searched, goal, kept)
         return AppResult.Success(Unit)
     }
 
     /** Pre-check, the searches (interleaved by region), own-channel matches, details and the filter. */
     @Suppress("ReturnCount")
-    private suspend fun gather(key: SearchKey): AppResult<Gathered> {
+    private suspend fun gather(key: SearchKey, progress: BuildProgressReporter): AppResult<Gathered> {
         checkQuota(MIN_UNITS)?.let { return AppResult.Failure(it) }
         val searched = searches.searchOrder(key.personaId, key.regions).take(REGIONS)
+        progress.step(BuildStep.SearchingYouTube, total = searched.size)
         val perRegion = mutableListOf<List<String>>()
         for (region in searched) {
             when (val result = candidates.search(listOf(key.query), listOf(region))) {
                 is AppResult.Failure -> return result
                 is AppResult.Success -> perRegion += result.value
             }
+            progress.count(perRegion.size, searched.size)
         }
+        progress.step(BuildStep.CheckingChannels)
         // First of each region, then the second..., keeping YouTube's relevance order.
         val found = (
             0 until (
@@ -209,7 +233,13 @@ class SearchAiUseCase @Inject constructor(
         const val KEEP = 40
         const val SMALL_FLOOR = 8
 
-        /** Results OpenAI returns at most. */
+        /** Results OpenAI ranks by title at most, all of them then judged by content. */
+        const val RANKED = 20
+
+        /** Of those, the top this many get captions (the rest: descriptions), within the caption budget. */
+        const val CAPTIONS = 15
+
+        /** Results kept after judging. */
         const val RESULTS = 15
 
         /** An AI search doesn't start with less than this left today (it spends 105 to 210). */

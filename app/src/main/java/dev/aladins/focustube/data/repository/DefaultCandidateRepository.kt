@@ -9,6 +9,7 @@ import dev.aladins.focustube.data.mapper.toEntity
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.Region
+import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.repository.CandidateRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,7 +24,11 @@ class DefaultCandidateRepository @Inject constructor(
     private val transaction: TransactionRunner,
     private val clock: Clock
 ) : CandidateRepository {
-    override suspend fun search(phrases: List<String>, regions: List<Region>): AppResult<List<String>> {
+    override suspend fun search(
+        phrases: List<String>,
+        regions: List<Region>,
+        onSearched: (done: Int) -> Unit
+    ): AppResult<List<String>> {
         if (regions.isEmpty()) return AppResult.Success(emptyList())
         val ids = mutableListOf<String>()
         phrases.forEachIndexed { i, phrase ->
@@ -31,8 +36,14 @@ class DefaultCandidateRepository @Inject constructor(
                 is AppResult.Success -> ids += page.value.items.mapNotNull { it.id.videoId }
                 is AppResult.Failure -> return page
             }
+            onSearched(i + 1)
         }
         return AppResult.Success(ids.distinct())
+    }
+
+    override suspend fun saved(videos: List<Video>): List<Candidate> {
+        val channels = channelDao.getAll(videos.map { it.channelId }.distinct()).associateBy { it.youtubeId }
+        return videos.map { Candidate(it, channels[it.channelId]?.subscriberCount, country = null) }
     }
 
     override suspend fun details(ids: List<String>): AppResult<List<Candidate>> {

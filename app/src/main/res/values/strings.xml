@@ -369,4 +369,20 @@
     <string name="guide_openai_step_4">Copy the key (OpenAI shows it only once), then paste it here.</string>
     <string name="guide_openai_cost">Pay as you go from your credit. A For you refresh, a roadmap or an AI search costs well under a tenth of a cent.</string>
     <string name="guide_open_page">Open this page</string>
+    <!-- v1.1 build progress (DESIGN BuildProgress) -->
+    <string name="status_reading_videos">Reading the videos…</string>
+    <string name="progress_writing_searches">Writing searches</string>
+    <string name="progress_planning_stages">Planning stages</string>
+    <string name="progress_searching_youtube">Searching YouTube</string>
+    <string name="progress_checking_channels">Checking channels and numbers</string>
+    <string name="progress_choosing_by_title">Choosing by title</string>
+    <string name="progress_reading_captions">Reading captions</string>
+    <string name="progress_captions_paused">Captions paused by YouTube, using descriptions</string>
+    <string name="progress_judging_content">Judging the content</string>
+    <string name="progress_count">%1$d of %2$d</string>
+    <plurals name="progress_count_groups">
+        <item quantity="one">%1$d of %2$d group</item>
+        <item quantity="other">%1$d of %2$d groups</item>
+    </plurals>
+    <string name="ranked_by_title">Ranked by title</string>
 </resources>

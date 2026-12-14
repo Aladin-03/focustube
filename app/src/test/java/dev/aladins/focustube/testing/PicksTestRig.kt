@@ -20,12 +20,15 @@ import dev.aladins.focustube.domain.usecase.BuildRoadmapUseCase
 import dev.aladins.focustube.domain.usecase.CheckBuildQuotaUseCase
 import dev.aladins.focustube.domain.usecase.DeleteRoadmapUseCase
 import dev.aladins.focustube.domain.usecase.FilterCandidatesUseCase
+import dev.aladins.focustube.domain.usecase.JudgeContentUseCase
 import dev.aladins.focustube.domain.usecase.ObserveHiddenForPersonaUseCase
 import dev.aladins.focustube.domain.usecase.OwnChannelCandidatesUseCase
 import dev.aladins.focustube.domain.usecase.OwnChannelMatchesUseCase
+import dev.aladins.focustube.domain.usecase.ParseChaptersUseCase
 import dev.aladins.focustube.domain.usecase.RefreshPicksUseCase
 import dev.aladins.focustube.domain.usecase.SearchAiUseCase
 import dev.aladins.focustube.domain.usecase.SetThumbUseCase
+import dev.aladins.focustube.domain.usecase.TrimCaptionsUseCase
 import java.io.File
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -88,6 +91,9 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
     val observeHidden = ObserveHiddenForPersonaUseCase(history, feedback, hiddenChannels)
     val setThumb = SetThumbUseCase(feedback)
     val buildList = BuildPicksListUseCase()
+    val captions = FakeCaptionRepository()
+    val contentScores = FakeContentScoreRepository()
+    val judge = JudgeContentUseCase(captions, contentScores, TrimCaptionsUseCase(ParseChaptersUseCase()))
     val refresh = RefreshPicksUseCase(
         personas, settings,
         CheckBuildQuotaUseCase(
@@ -95,7 +101,7 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
         ),
         OwnChannelCandidatesUseCase(channelRig.repository), candidates,
         picks, feedback, observeHidden,
-        FilterCandidatesUseCase(), ApplyNewVoiceQuotaUseCase(), clock, scope
+        FilterCandidatesUseCase(), ApplyNewVoiceQuotaUseCase(), judge, buildList, clock, scope
     )
 
     val roadmapDao = FakeRoadmapDao(channelRig.videoDao)
@@ -106,7 +112,7 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
             quota
         ),
         OwnChannelCandidatesUseCase(channelRig.repository), candidates,
-        roadmaps, feedback, observeHidden, FilterCandidatesUseCase(), clock, scope
+        roadmaps, feedback, observeHidden, FilterCandidatesUseCase(), judge, clock, scope
     )
     val deleteRoadmap = DeleteRoadmapUseCase(roadmaps, scope)
 
@@ -124,7 +130,7 @@ class PicksTestRig(folder: File, scope: CoroutineScope, val clock: Clock = Fixed
     val ownMatches = OwnChannelMatchesUseCase(channelRig.repository)
     val searchAi = SearchAiUseCase(
         personas, settings, CheckBuildQuotaUseCase(quota), candidates, searches, channelRig.repository, ownMatches,
-        feedback, observeHidden, FilterCandidatesUseCase(), clock, scope
+        feedback, observeHidden, FilterCandidatesUseCase(), judge, clock, scope
     )
 
     /** OpenAI calls of the AI search prompt so far. */

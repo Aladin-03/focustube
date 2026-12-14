@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** The start plus three later samples, or the whole text when short; descriptions with their chapters. */
 class TrimCaptionsUseCaseTest {
-    private val trim = TrimCaptionsUseCase()
+    private val trim = TrimCaptionsUseCase(ParseChaptersUseCase())
 
     private fun words(n: Int) = (0 until n).map { "w$it" }
 
@@ -41,13 +41,15 @@ class TrimCaptionsUseCaseTest {
     }
 
     @Test
-    fun description_isCut_andKeepsLaterChapterLines() {
+    fun description_isCut_andKeepsItsChapters() {
         val long = "x".repeat(2_000)
-        val text = "$long\n0:00 Intro\nnot a chapter\n(1:02:03) Solo\n12:30 - Strumming"
+        val text = "$long\n0:00 Intro\nnot a chapter\n12:30 - Strumming\n(1:02:03) Solo"
 
         val trimmed = trim.description(text)
 
-        assertEquals("x".repeat(1_500) + "\n0:00 Intro\n(1:02:03) Solo\n12:30 - Strumming", trimmed)
+        assertEquals("x".repeat(1_500) + "\n0:00 Intro\n12:30 Strumming\n1:02:03 Solo", trimmed)
+        // Not YouTube chapters (no 0:00 start): only the start of the description.
+        assertEquals("x".repeat(1_500), trim.description("$long\n1:00 A\n2:00 B\n3:00 C"))
         assertEquals("Short one", trim.description("  Short one "))
         assertEquals("", trim.description("   "))
     }

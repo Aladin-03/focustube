@@ -5,6 +5,7 @@ import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.WatchProgress
+import dev.aladins.focustube.testing.FakeContentScoreRepository
 import dev.aladins.focustube.testing.FakeOpenAiApi
 import dev.aladins.focustube.testing.PicksTestRig
 import dev.aladins.focustube.testing.video
@@ -48,7 +49,12 @@ class RefreshPicksUseCaseTest {
         assertEquals(listOf("phrase 1 1", "phrase 1 2", "phrase 1 3", "phrase 1 4"), batch.phrases)
         assertEquals(rig.picks.goalHash("Learn guitar"), batch.goalHash)
         assertEquals(listOf(Region("US"), Region("GB")), batch.regions)
-        assertEquals("Fits 1", batch.picks.first().reason)
+        // v1.1: the first 16 are judged by their content (captions for 12, in 2 groups); the rest wait for Show more.
+        assertEquals("Judged ${batch.picks.first().video.id}", batch.picks.first().reason)
+        assertEquals(16, batch.picks.count { it.contentChecked == true })
+        assertEquals(20, batch.picks.count { it.contentChecked == null })
+        assertEquals(2, rig.contentScores.calls.size)
+        assertEquals(12, rig.captions.reads.single().second)
 
         // Reopening (reading the batch) spends nothing more.
         rig.picks.observeLatest(1).first()
@@ -257,5 +263,71 @@ class RefreshPicksUseCaseTest {
         val rig = rig()
         repeat(4) { rig.refresh(1) }
         assertEquals(3, rig.picksDao.batches.value.size)
+    }
+
+    @Test
+    fun theJudgedOrderMakesThePages_theRestLeadPage2_andVideosJudgedUnder40LeaveTheBatch() = runTest {
+        val rig = rig()
+        // Fit falls with the id's last digit; ids ending in 9 are judged under 40.
+        rig.contentScores.verdict = { _, input ->
+            val d = input.candidate.video.id.last().digitToInt()
+            FakeContentScoreRepository.ok(input.candidate.video.id, fit = if (d == 9) 10 else 90 - d * 5)
+        }
+        rig.refresh(1)
+
+        val judgedInTitleOrder = rig.contentScores.calls.flatMap { call -> call.second.map { it.candidate.video.id } }
+        val fit = { id: String -> id.last().digitToInt().let { if (it == 9) 10 else 90 - it * 5 } }
+        val expected = judgedInTitleOrder.filter { fit(it) >= 40 }.sortedByDescending(fit)
+        val batch = rig.picks.observeLatest(1).first()!!
+        val byPage = batch.picks.sortedBy { it.rank }
+        assertEquals(expected.take(12), byPage.filter { it.page == 0 }.map { it.video.id })
+        assertEquals(expected.drop(12), byPage.filter { it.page == 1 }.take(expected.size - 12).map { it.video.id })
+        val dropped = judgedInTitleOrder.filter { fit(it) < 40 }
+        assertTrue(dropped.isNotEmpty())
+        assertTrue(batch.picks.none { it.video.id in dropped })
+        assertEquals(36 - dropped.size, batch.picks.size)
+    }
+
+    @Test
+    fun showMore_judgesTheNextPage_keepsSeenPagesAsTheyWere_andSpendsNoUnits() = runTest {
+        val rig = rig()
+        rig.refresh(1)
+        val before = rig.picks.observeLatest(1).first()!!
+        val page1 = before.picks.filter { it.page == 0 }
+        val units = rig.api.unitsSpent
+        val openAiCalls = rig.openAi.chatRequests.size
+        // One of the next page's unjudged picks turns out to be a poor fit.
+        val poor = before.picks.filter { it.contentChecked == null }.minBy { it.rank }.video.id
+        rig.contentScores.verdict = { _, input ->
+            val id = input.candidate.video.id
+            FakeContentScoreRepository.ok(id, fit = if (id == poor) 20 else 70)
+        }
+
+        rig.refresh.showMore(1, before.id)
+
+        val after = rig.picks.observeLatest(1).first()!!
+        assertEquals(page1, after.picks.filter { it.page == 0 })
+        assertEquals(2, rig.picks.observePagesShown(1, before.id).first())
+        assertTrue(after.picks.filter { it.page == 1 }.all { it.contentChecked == true })
+        assertTrue(after.picks.none { it.video.id == poor })
+        // 0 units, no YouTube or picks prompts; the 4 judged at Refresh reuse their scores: 12 new in 2 groups.
+        assertEquals(units, rig.api.unitsSpent)
+        assertEquals(openAiCalls, rig.openAi.chatRequests.size)
+        assertEquals(listOf(8, 8, 8, 4), rig.contentScores.calls.map { it.second.size })
+        assertEquals(12, rig.captions.reads.last().second)
+    }
+
+    @Test
+    fun captionsPaused_orJudgingFailing_neverFailARefresh() = runTest {
+        val rig = rig()
+        rig.captions.paused = true
+        rig.contentScores.failWhen = { true }
+
+        assertEquals(AppResult.Success(Unit), rig.refresh(1))
+
+        val batch = rig.picks.observeLatest(1).first()!!
+        assertEquals(36, batch.picks.size)
+        assertEquals(16, batch.picks.count { it.contentChecked == false })
+        assertEquals("Fits 1", batch.picks.minBy { it.rank }.reason)
     }
 }

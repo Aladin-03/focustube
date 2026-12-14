@@ -7,10 +7,10 @@ import javax.inject.Inject
  *
  * Captions: the first [HEAD_WORDS] words, plus [SAMPLE_WORDS]-word samples from about 40%, 65%
  * and 90% of the length, joined with "[…]", so the AI sees depth and level, not only the intro.
- * Shorter texts are kept whole. Description: its first [DESCRIPTION_CHARS] characters plus the
- * chapter lines ("12:30 Strumming") that come after.
+ * Shorter texts are kept whole. Description: its first [DESCRIPTION_CHARS] characters plus its
+ * chapters ("12:30 Strumming", read by [ParseChaptersUseCase]) when it is longer than that.
  */
-class TrimCaptionsUseCase @Inject constructor() {
+class TrimCaptionsUseCase @Inject constructor(private val parseChapters: ParseChaptersUseCase) {
     /** [lines] of a transcript, in order. */
     fun captions(lines: List<String>): String {
         val words = lines.flatMap { it.split(WHITESPACE) }.filter { it.isNotEmpty() }
@@ -31,9 +31,9 @@ class TrimCaptionsUseCase @Inject constructor() {
     fun description(description: String): String {
         val text = description.trim()
         if (text.length <= DESCRIPTION_CHARS) return text
-        val head = text.take(DESCRIPTION_CHARS)
         val chapters =
-            text.drop(DESCRIPTION_CHARS).lines().map { it.trim() }.filter { CHAPTER.matches(it) }.take(MAX_CHAPTERS)
+            parseChapters(text).take(MAX_CHAPTERS).map { "${ParseChaptersUseCase.format(it.startSeconds)} ${it.title}" }
+        val head = text.take(DESCRIPTION_CHARS)
         return if (chapters.isEmpty()) head else head + "\n" + chapters.joinToString("\n")
     }
 
@@ -57,8 +57,5 @@ class TrimCaptionsUseCase @Inject constructor() {
         const val GAP = " […] "
 
         private val WHITESPACE = Regex("\\s+")
-
-        /** "0:00 Intro", "(1:02:03) Solo", "12:30 - Strumming". */
-        private val CHAPTER = Regex("^\\(?\\d{1,2}:\\d{2}(:\\d{2})?\\)?\\s+\\S.*")
     }
 }

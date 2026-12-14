@@ -355,7 +355,7 @@ private fun AiBody(
                     idleMessage = R.string.search_ai_idle_message
                 )
 
-            saved == null && state.isLoading -> AiSearching(state.aiStep)
+            saved == null && state.isLoading -> AiSearching(state.aiProgress)
 
             saved == null && error == AppError.NoResults ->
                 EmptyState(

@@ -101,7 +101,9 @@ class FakeSearchDao(private val videos: FakeVideoDao) : SearchDao {
 
     override fun observeResults(cacheId: Long): Flow<List<SearchResultRow>> = combine(results, videos.rows) { r, v ->
         r.filter { it.cacheId == cacheId }.sortedBy { it.rank }.mapNotNull { res ->
-            v[res.videoId]?.let { SearchResultRow(it, res.rank, res.reason, res.level, res.isNewVoice) }
+            v[res.videoId]?.let {
+                SearchResultRow(it, res.rank, res.reason, res.level, res.isNewVoice, res.contentChecked)
+            }
         }
     }
 

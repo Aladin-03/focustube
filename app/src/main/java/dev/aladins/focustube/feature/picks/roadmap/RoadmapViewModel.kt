@@ -8,6 +8,7 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.di.ApplicationScope
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.BuildProgress
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Roadmap
@@ -28,7 +29,6 @@ import dev.aladins.focustube.domain.usecase.LibraryMarks
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveHiddenForPersonaUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
-import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import dev.aladins.focustube.domain.usecase.SetThumbUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
@@ -60,7 +60,7 @@ data class RoadmapUiState(
     val marks: LibraryMarks = LibraryMarks(),
     val followedChannelIds: Set<String> = emptySet(),
     val defaultRegions: List<Region> = Region.Defaults,
-    val step: RoadmapBuildStep? = null,
+    val progress: BuildProgress? = null,
     val error: AppError? = null,
     val isLimitReached: Boolean = false,
     val hasKey: Boolean = true,
@@ -68,7 +68,7 @@ data class RoadmapUiState(
     /** Opened because its topic was built again with other regions: say so once. */
     val showSameTopicNote: Boolean = false
 ) {
-    val isBuilding: Boolean get() = step != null
+    val isBuilding: Boolean get() = progress != null
     val canRefresh: Boolean get() = hasKey && !isBuilding && !isLimitReached
 }
 
@@ -142,7 +142,7 @@ class RoadmapViewModel @Inject constructor(
                     marks = marks,
                     followedChannelIds = followed,
                     defaultRegions = defaults,
-                    step = run.step?.takeIf { mine },
+                    progress = run.progress?.takeIf { mine },
                     error = run.error?.takeIf { mine && it != AppError.QuotaExceeded },
                     isLimitReached = exhausted || (mine && run.error == AppError.QuotaExceeded),
                     hasKey = hasKey,
