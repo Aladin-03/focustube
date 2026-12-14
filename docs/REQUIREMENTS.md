@@ -324,15 +324,24 @@ chosen per search, the Summarize button, and chapters in the player. Backup move
   so it shows if either is chosen.
 - **Real language:** YouTube's language tags are often missing or wrong, so the spoken language of
   the caption track decides; without captions, YouTube's audio language, then the AI's reading of
-  the title and description. A video in a language that wasn't chosen is left out.
+  the title and description (the AI gives no language when it can't tell from them, since many
+  creators write in English but speak another language).
+- **English only (the default) never leaves a video out by language.** When other languages are
+  chosen, a video in a language that wasn't chosen is left out (videos whose YouTube audio language
+  says so are left out before the AI ranks them). A video whose language is unclear stays, but when
+  English isn't chosen it always comes after the videos confirmed in a chosen language.
 - **Countries follow the language:** a non-English language also searches the countries where it
   is spoken (Hindi · Urdu: India and Pakistan; Spanish: Spain, Mexico, Argentina, Colombia) for that
   search only, even if they're not in the persona's regions. The persona's regions don't change.
 - **Card tag:** when more than one language is chosen, each card shows a small language tag
   (EN, HI, UR, HI+EN). With English only, no tags.
 - **Cost:** the same number of YouTube searches as today, shared out between the languages
-  (For you: 4 searches; Roadmap: one per stage as today, given out across the languages; AI
-  search: 1 per language, at most 3, about 105 to 310 units).
+  (For you: 4 searches; Roadmap: one per stage as today, given out across the languages). AI
+  search runs the query as typed once per language (at most 3) and, for each language other than
+  English, also the query written in that language (one extra OpenAI call): Hindi · Urdu only is 2
+  searches, about 205 units.
+- **Roadmap stages:** each stage shows at most 2 Shorts and at most 2 videos from one channel; the
+  next best video takes the place of one left out.
 - Applying a different language choice starts a Refresh (For you) or reruns the search, like the
   region chip. Saved picks and searches are kept per language choice: switching back to a choice
   that was saved costs nothing.

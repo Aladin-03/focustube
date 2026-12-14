@@ -18,7 +18,7 @@ Status: update this table as milestones finish.
 | 7 | AI search (with 7.1 fix-ups) | Done |
 | 8 | Persona delete (home page moved to Later) | Done |
 | 9 | Polish and release | Done |
-| 10 | v1.1: content-judged picks, languages, Summarize, chapters | Stops 1 and 2 done |
+| 10 | v1.1: content-judged picks, languages, Summarize, chapters | Stops 1 to 3 done |
 
 ## 1. Foundation
 **Scope:** Gradle project (version catalog, Kotlin, Compose, Hilt, KSP, Spotless/ktlint), app id
@@ -311,6 +311,11 @@ restarts, and a thin For you Refresh topped up to 12 without clickbait)
   choice. AI search "guitar chords" in Hindi · Urdu only shows Hindi or Urdu videos (Hinglish allowed).
   A roadmap built in Hindi · Urdu keeps that choice; changing it on the roadmap rebuilds it.
   Units per Refresh still about 408; AI search per group as planned.
+- **Done 14 Dec 2026**, with these fix-ups after the walk: the judge gives no language when a
+  description doesn't make it clear; videos whose YouTube audio language wasn't chosen are dropped
+  before ranking; a non-English AI search also searches the query written in that language; English
+  only never drops by language; unclear-language videos rank after confirmed ones when English
+  isn't chosen; a roadmap stage has at most 2 Shorts and 2 videos per channel.
 
 **Stop 4: Summarize and chapters, then release v1.1.0**
 - Summarize button and sheet (25), `SummarizeVideoUseCase`, `video_summary`.
