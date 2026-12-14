@@ -36,7 +36,8 @@ class SummarizeVideoUseCase @Inject constructor(
             if (found != null && found.source != CaptionSource.Description) {
                 found.text to SummarySource.Captions
             } else {
-                if (reading.paused) onStep(SummaryStep.CaptionsPaused)
+                // Only when YouTube held the captions back, not for a video known to have none.
+                if (found == null && reading.paused) onStep(SummaryStep.CaptionsPaused)
                 (found?.text ?: trim.description(video.description)) to SummarySource.Description
             }
         onStep(SummaryStep.Writing)

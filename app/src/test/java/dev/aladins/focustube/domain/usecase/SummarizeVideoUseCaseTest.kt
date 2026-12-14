@@ -50,7 +50,10 @@ class SummarizeVideoUseCaseTest {
     @Test
     fun noCaptionTracks_isWrittenFromTheDescription() = runTest {
         captions.sourceFor = { CaptionSource.Description }
-        val result = summarize(video)
+        val steps = mutableListOf<SummaryStep>()
+        val result = summarize(video) { steps += it }
+        // Known to have no captions: not "paused by YouTube".
+        assertEquals(listOf(SummaryStep.ReadingVideo, SummaryStep.Writing), steps)
 
         assertEquals(SummarySource.Description, (result as AppResult.Success).value.source)
         assertEquals("described v1", summaries.calls.single().first)

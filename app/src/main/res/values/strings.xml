@@ -369,7 +369,7 @@
     <string name="missing_key_openai_title">You haven\'t added your OpenAI key</string>
     <string name="missing_key_both_title">You haven\'t added your YouTube and OpenAI keys</string>
     <string name="missing_key_youtube_line">Channels and Search need it.</string>
-    <string name="missing_key_openai_line">AI picks and AI search need it.</string>
+    <string name="missing_key_openai_line">AI picks, AI search and Summarize need it.</string>
     <string name="missing_key_both_line">AI picks and AI search need both.</string>
     <string name="missing_key_add">Add key</string>
     <string name="keys_welcome_title">Two keys, your own</string>
