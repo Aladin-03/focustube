@@ -16,15 +16,27 @@ import kotlinx.coroutines.flow.Flow
 interface SearchDao {
     @Query(
         "SELECT * FROM search_cache WHERE persona_id = :personaId AND query_normalized = :query " +
-            "AND mode = :mode AND regions = :regions"
+            "AND mode = :mode AND regions = :regions AND languages = :languages"
     )
-    fun observeCache(personaId: Long, query: String, mode: String, regions: String): Flow<SearchCacheEntity?>
+    fun observeCache(
+        personaId: Long,
+        query: String,
+        mode: String,
+        regions: String,
+        languages: String
+    ): Flow<SearchCacheEntity?>
 
     @Query(
         "SELECT * FROM search_cache WHERE persona_id = :personaId AND query_normalized = :query " +
-            "AND mode = :mode AND regions = :regions"
+            "AND mode = :mode AND regions = :regions AND languages = :languages"
     )
-    suspend fun getCache(personaId: Long, query: String, mode: String, regions: String): SearchCacheEntity?
+    suspend fun getCache(
+        personaId: Long,
+        query: String,
+        mode: String,
+        regions: String,
+        languages: String
+    ): SearchCacheEntity?
 
     /** The saved videos of a search, in result order. */
     @Query(
@@ -36,7 +48,7 @@ interface SearchDao {
     /** The saved results of a search with their details, in result order. */
     @Query(
         "SELECT video.*, search_result.rank, search_result.reason, search_result.level, search_result.is_new_voice, " +
-            "search_result.content_checked " +
+            "search_result.content_checked, search_result.lang " +
             "FROM search_result JOIN video ON video.youtube_id = search_result.video_id " +
             "WHERE search_result.cache_id = :cacheId ORDER BY search_result.rank"
     )

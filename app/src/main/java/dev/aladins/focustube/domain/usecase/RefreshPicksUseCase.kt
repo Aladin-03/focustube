@@ -7,9 +7,11 @@ import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.BuildProgress
 import dev.aladins.focustube.domain.model.BuildStep
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.JudgeContext
+import dev.aladins.focustube.domain.model.LanguageView
 import dev.aladins.focustube.domain.model.PICKS_PER_PAGE
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.PickBatch
@@ -47,10 +49,12 @@ data class PicksRefreshState(
 
 /**
  * One For you Refresh (ARCHITECTURE "Picks: For you"): new search phrases (OpenAI), 4 searches with
- * the persona's regions rotated, the persona's best-scored own uploads, [FilterCandidatesUseCase],
+ * the persona's regions rotated (v1.1: shared out across the persona's chosen content languages,
+ * [PlanLanguageSearches]), the persona's best-scored own uploads, [FilterCandidatesUseCase],
  * ranking by title (OpenAI), a first [ApplyNewVoiceQuotaUseCase] pass, then (v1.1) the first [JUDGED]
- * are judged by their content ([JudgeContentUseCase]; captions for the first [CAPTIONS]), New voice
- * again on the judged order, then one save. About 408 units and 4 to 5 OpenAI calls. [showMore]
+ * are judged by their content ([JudgeContentUseCase]; captions for the first [CAPTIONS]; a thin
+ * page 1 is topped up with weak fits), New voice again on the judged order, then one save (per
+ * language choice). About 408 units and 4 to 5 OpenAI calls. [showMore]
  * judges the next page's picks the same way (0 units) under the same lock and state.
  *
  * Nothing is saved unless every step works, so a failed run leaves the old batch as it was. It
@@ -79,15 +83,16 @@ class RefreshPicksUseCase @Inject constructor(
     private val states = MutableStateFlow<Map<Long, PicksRefreshState>>(emptyMap())
     private val locks = ConcurrentHashMap<Long, Mutex>()
 
-    /** Candidates gathered by a run whose ranking failed. */
+    /** Candidates gathered by a run whose ranking failed, and how many searches used the persona's regions. */
     private data class Gathered(
         val goalHash: String,
         val regions: List<Region>,
         val phrases: List<String>,
-        val candidates: List<Candidate>
+        val candidates: List<Candidate>,
+        val personaRegionSearches: Int
     )
 
-    private val waitingForRank = CandidateCache<Pair<String, List<Region>>, Gathered>()
+    private val waitingForRank = CandidateCache<Triple<String, List<Region>, ContentLanguages>, Gathered>()
 
     fun observe(personaId: Long): Flow<PicksRefreshState> = states.map { it[personaId] ?: PicksRefreshState() }
 
@@ -123,7 +128,7 @@ class RefreshPicksUseCase @Inject constructor(
     }
 
     private suspend fun judgeNextPage(personaId: Long, batchId: Long, progress: BuildProgressReporter) {
-        val batch = picks.observeLatest(personaId).first()?.takeIf { it.id == batchId } ?: return
+        val batch = picks.batch(batchId)?.takeIf { it.personaId == personaId } ?: return
         val shown = picks.observePagesShown(personaId, batchId).first()
         if (shown >= batch.pageCount) return
         val goal = personas.observe(personaId).first()?.goal?.takeIf { it.isNotBlank() }
@@ -139,7 +144,8 @@ class RefreshPicksUseCase @Inject constructor(
             // Judge the fresh ones plus those judged (or tried) at Refresh, whose scores are saved.
             val (toJudge, later) = ranked.partition { it.contentChecked != null || it.candidate.video.id in fresh }
             val context = JudgeContext.ForYou(goal)
-            val judged = judgeRanked(personaId, context, toJudge, fresh.size, progress, freshFirst = fresh)
+            val judged =
+                judgeRanked(personaId, context, toJudge, fresh.size, batch.languages, progress, freshFirst = fresh)
             val firstRank = batch.picks.filter { it.page < shown }.maxOfOrNull { it.rank + 1 } ?: 0
             val placed = applyNewVoice(judged + later, canMoveUp = ::wasJudged)
             picks.replacePages(
@@ -149,18 +155,25 @@ class RefreshPicksUseCase @Inject constructor(
             )
         }
         // The next page with something visible on it (hidden picks leave gaps).
-        val updated = picks.observeLatest(personaId).first()?.takeIf { it.id == batchId } ?: return
+        val updated = picks.batch(batchId) ?: return
         picks.setPagesShown(personaId, batchId, buildList.nextPagesShown(updated, hidden, shown))
     }
 
-    /** Reads captions for the first [captions] of [ranked] ([freshFirst] before the rest), judges them all, merges. */
+    /**
+     * Reads captions for the first [captions] of [ranked] ([freshFirst] before the rest), judges them
+     * all, merges (videos in a language not in [languages] are dropped). With [topUpTo], fewer
+     * passing picks than that are topped up with the best weak fits, after the passing ones (never
+     * clickbait).
+     */
     private suspend fun judgeRanked(
         personaId: Long,
         context: JudgeContext,
         ranked: List<RankedPick>,
         captions: Int,
+        languages: ContentLanguages,
         progress: BuildProgressReporter,
-        freshFirst: Set<String> = emptySet()
+        freshFirst: Set<String> = emptySet(),
+        topUpTo: Int = 0
     ): List<RankedPick> {
         val videos = ranked.map { it.candidate.video }.sortedByDescending { it.id in freshFirst }
         progress.step(BuildStep.ReadingCaptions, total = minOf(captions, videos.size))
@@ -171,7 +184,11 @@ class RefreshPicksUseCase @Inject constructor(
             judge.judge(personaId, context, summary, ranked.map { it.candidate }, reading) { done, groups ->
                 progress.count(done, groups)
             }
-        return JudgeContentUseCase.merge(ranked, verdicts)
+        val merged = JudgeContentUseCase.merge(ranked, verdicts, reading, languages)
+        val (passed, unjudged) = merged.partition { it.contentChecked == true }
+        val short = topUpTo - passed.size
+        if (short <= 0) return merged
+        return passed + JudgeContentUseCase.weakFits(ranked, verdicts, reading, languages).take(short) + unjudged
     }
 
     private fun reporter(personaId: Long, start: BuildProgress, isShowMore: Boolean) =
@@ -184,7 +201,7 @@ class RefreshPicksUseCase @Inject constructor(
     private fun wasJudged(pick: RankedPick) = pick.contentChecked != null
 
     private fun ApplyNewVoiceQuotaUseCase.Placed.toPick(rank: Int, page: Int) =
-        Pick(pick.candidate.video, rank, page, pick.reason, pick.level, isNewVoice, pick.contentChecked)
+        Pick(pick.candidate.video, rank, page, pick.reason, pick.level, isNewVoice, pick.contentChecked, pick.lang)
 
     @Suppress("ReturnCount")
     private suspend fun refresh(personaId: Long, progress: BuildProgressReporter): AppResult<Unit> {
@@ -193,10 +210,21 @@ class RefreshPicksUseCase @Inject constructor(
         if (!settings.observeHasKey(ApiKey.OpenAi).first()) return AppResult.Failure(AppError.NoOpenAiKey)
         val goalHash = picks.goalHash(goal)
         val summary = feedback.summary(personaId)
+        val languages = personas.observeLanguages(personaId, LanguageView.Picks).first()
 
         val gathered =
-            waitingForRank.get(personaId, goalHash to persona.regions)
-                ?: when (val result = gather(personaId, goal, goalHash, persona.regions, summary, progress)) {
+            waitingForRank.get(personaId, Triple(goalHash, persona.regions, languages))
+                ?: when (
+                    val result = gather(
+                        personaId,
+                        goal,
+                        goalHash,
+                        persona.regions,
+                        languages,
+                        summary,
+                        progress
+                    )
+                ) {
                     is AppResult.Failure -> return result
                     is AppResult.Success -> result.value
                 }
@@ -206,7 +234,7 @@ class RefreshPicksUseCase @Inject constructor(
         val ranked =
             when (val result = picks.rank(goal, summary, gathered.candidates, BATCH_SIZE, topUpBelow = TOP_UP_BELOW)) {
                 is AppResult.Failure -> {
-                    waitingForRank.put(personaId, goalHash to persona.regions, gathered)
+                    waitingForRank.put(personaId, Triple(goalHash, persona.regions, languages), gathered)
                     return result
                 }
 
@@ -216,7 +244,16 @@ class RefreshPicksUseCase @Inject constructor(
 
         // A first New voice pass on the title order, so page 1's small creators are among those judged.
         val titleOrder = applyNewVoice(ranked).map { it.pick }
-        val judged = judgeRanked(personaId, JudgeContext.ForYou(goal), titleOrder.take(JUDGED), CAPTIONS, progress)
+        val judged =
+            judgeRanked(
+                personaId,
+                JudgeContext.ForYou(goal),
+                titleOrder.take(JUDGED),
+                CAPTIONS,
+                languages,
+                progress,
+                topUpTo = PICKS_PER_PAGE
+            )
         val placed = applyNewVoice(judged + titleOrder.drop(JUDGED), canMoveUp = ::wasJudged)
         val batch =
             PickBatch(
@@ -226,9 +263,10 @@ class RefreshPicksUseCase @Inject constructor(
                 regions = persona.regions,
                 goalHash = goalHash,
                 phrases = gathered.phrases,
-                picks = placed.mapIndexed { i, p -> p.toPick(rank = i, page = p.page) }
+                picks = placed.mapIndexed { i, p -> p.toPick(rank = i, page = p.page) },
+                languages = languages
             )
-        picks.save(batch, keep = BATCHES_KEPT, searches = gathered.phrases.size)
+        picks.save(batch, keep = BATCHES_KEPT, searches = gathered.personaRegionSearches)
         return AppResult.Success(Unit)
     }
 
@@ -239,24 +277,23 @@ class RefreshPicksUseCase @Inject constructor(
         goal: String,
         goalHash: String,
         regions: List<Region>,
+        languages: ContentLanguages,
         summary: FeedbackSummary,
         progress: BuildProgressReporter
     ): AppResult<Gathered> {
         checkQuota(MIN_UNITS)?.let { return AppResult.Failure(it) }
 
+        // The 4 searches shared out across the chosen languages, each phrase written in its language.
+        val groups = PlanLanguageSearches.shareOut(languages, PHRASES)
         val phrases =
-            when (val result = picks.writePhrases(goal, summary, picks.latestPhrases(personaId), PHRASES)) {
+            when (val result = picks.writePhrases(goal, summary, picks.latestPhrases(personaId), groups, languages)) {
                 is AppResult.Failure -> return result
                 is AppResult.Success -> result.value
             }
-        progress.step(BuildStep.SearchingYouTube, total = phrases.size)
+        val plan = PlanLanguageSearches.plan(phrases, languages, picks.searchOrder(personaId, regions))
+        progress.step(BuildStep.SearchingYouTube, total = plan.searches.size)
         val found =
-            when (
-                val result =
-                    candidates.search(phrases, picks.searchOrder(personaId, regions)) {
-                        progress.count(it, phrases.size)
-                    }
-            ) {
+            when (val result = candidates.search(plan.searches) { progress.count(it, plan.searches.size) }) {
                 is AppResult.Failure -> return result
                 is AppResult.Success -> result.value
             }
@@ -286,13 +323,24 @@ class RefreshPicksUseCase @Inject constructor(
                 FilterCandidatesUseCase.Rules(
                     hideRule = HideRule.HideAll,
                     regions = regions,
+                    extraCountries = PlanLanguageSearches.extraCountries(languages),
                     keep = CANDIDATES_RANKED,
                     smallCreatorFloor = SMALL_CREATOR_FLOOR,
                     toTheBack = picks.recentPickIds(personaId, BATCHES_KEPT),
                     now = clock.now()
                 )
             )
-        return AppResult.Success(Gathered(goalHash, regions, phrases, kept))
+        return AppResult.Success(
+            Gathered(
+                goalHash,
+                regions,
+                phrases.map {
+                    it.first
+                },
+                kept,
+                plan.personaRegionSearches
+            )
+        )
     }
 
     companion object {

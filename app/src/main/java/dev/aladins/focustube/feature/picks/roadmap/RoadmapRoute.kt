@@ -29,6 +29,7 @@ fun RoadmapRoute(
                 onOpenVideo = onOpenVideo,
                 onRefresh = viewModel::onRefresh,
                 onRegionsApply = viewModel::onRegionsApply,
+                onLanguagesApply = viewModel::onLanguagesApply,
                 onToggleStage = viewModel::onToggleStage,
                 onToggleDone = viewModel::onToggleDone,
                 onToggleWatchLater = viewModel::onToggleWatchLater,

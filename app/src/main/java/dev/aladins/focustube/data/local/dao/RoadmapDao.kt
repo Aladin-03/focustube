@@ -40,7 +40,7 @@ interface RoadmapDao {
 
     /** A roadmap's videos with their details, stage by stage, best first. */
     @Query(
-        "SELECT video.*, rv.stage_position, rv.rank, rv.reason, rv.is_new_voice, rv.content_checked " +
+        "SELECT video.*, rv.stage_position, rv.rank, rv.reason, rv.is_new_voice, rv.content_checked, rv.lang " +
             "FROM roadmap_video rv " +
             "JOIN video ON video.youtube_id = rv.video_id WHERE rv.roadmap_id = :roadmapId ORDER BY rv.stage_position, rv.rank"
     )

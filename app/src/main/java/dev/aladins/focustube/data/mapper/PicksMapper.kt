@@ -2,6 +2,7 @@ package dev.aladins.focustube.data.mapper
 
 import dev.aladins.focustube.data.local.entity.PickBatchEntity
 import dev.aladins.focustube.data.local.entity.PickRow
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.PickBatch
@@ -14,7 +15,8 @@ fun PickRow.toDomain(): Pick = Pick(
     reason = reason,
     level = level.toLevel(),
     isNewVoice = isNewVoice,
-    contentChecked = contentChecked
+    contentChecked = contentChecked,
+    lang = lang
 )
 
 fun PickBatchEntity.toDomain(picks: List<Pick>, phrases: List<String>): PickBatch = PickBatch(
@@ -24,7 +26,8 @@ fun PickBatchEntity.toDomain(picks: List<Pick>, phrases: List<String>): PickBatc
     regions = regions.toRegions(),
     goalHash = goalHash,
     phrases = phrases,
-    picks = picks
+    picks = picks,
+    languages = ContentLanguages.fromStored(languages)
 )
 
 /** Stored level: "BEGINNER", "INTERMEDIATE", "ADVANCED". */

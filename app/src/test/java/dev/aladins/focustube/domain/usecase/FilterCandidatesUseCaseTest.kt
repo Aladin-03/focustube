@@ -124,4 +124,15 @@ class FilterCandidatesUseCaseTest {
         assertEquals(listOf("slow", "fast", "mid"), ids(filter(list, HiddenSet(), gathered)))
         assertEquals(listOf("slow", "fast"), ids(filter(list, HiddenSet(), gathered.copy(keep = 2))))
     }
+
+    @Test
+    fun languageCountriesAreAllowedForThisBuildOnly() {
+        val indian = c("in", country = "IN")
+        val plain = rules()
+        assertEquals(emptyList<String>(), ids(filter(listOf(indian), HiddenSet(), plain)))
+        // A Hindi · Urdu build allows India and Pakistan too; the persona's regions are not changed.
+        val withHindi = plain.copy(extraCountries = listOf(Region("IN"), Region("PK")))
+        assertEquals(listOf("in"), ids(filter(listOf(indian), HiddenSet(), withHindi)))
+        assertEquals(listOf(Region("US"), Region("GB")), withHindi.regions)
+    }
 }

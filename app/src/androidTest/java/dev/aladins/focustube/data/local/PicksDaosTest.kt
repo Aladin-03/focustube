@@ -62,7 +62,7 @@ class PicksDaosTest {
         batch(30, "v3")
         val newest = batch(40, "v4", "v5")
         val dao = db.picksDao()
-        assertEquals(newest, dao.observeLatest(guitar).first()?.id)
+        assertEquals(newest, dao.observeLatest(guitar, "en").first()?.id)
         assertEquals(listOf("v4", "v5"), dao.observePicks(newest).first().map { it.video.youtubeId })
         assertEquals("rv4", dao.observePicks(newest).first().first().reason)
 
@@ -71,7 +71,7 @@ class PicksDaosTest {
         assertEquals(setOf("v4", "v5"), dao.recentVideoIds(guitar, batches = 1).toSet())
 
         assertEquals(2, dao.deleteOlderThan(31))
-        assertEquals(newest, dao.observeLatest(guitar).first()?.id)
+        assertEquals(newest, dao.observeLatest(guitar, "en").first()?.id)
         dao.deleteOlderThan(1_000)
         assertNull(dao.latest(guitar))
     }

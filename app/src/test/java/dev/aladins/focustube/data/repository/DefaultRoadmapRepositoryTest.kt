@@ -3,6 +3,7 @@ package dev.aladins.focustube.data.repository
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.PlannedStage
 import dev.aladins.focustube.domain.model.StageName
@@ -40,7 +41,14 @@ class DefaultRoadmapRepositoryTest {
                 """{"name":"Pro","learn":"e","search":"p"},{"name":"Intro","learn":"i","search":"i"},""" +
                 """{"name":"Intermediate","learn":"b","search":"mid"}]}"""
         }
-        val plan = (rig.roadmaps.plan("Learn regression", "Learn", FeedbackSummary()) as AppResult.Success).value
+        val plan = (
+            rig.roadmaps.plan(
+                "Learn regression",
+                "Learn",
+                FeedbackSummary(),
+                ContentLanguages.ENGLISH
+            ) as AppResult.Success
+            ).value
         assertEquals(
             listOf(StageName.Intro, StageName.Beginner, StageName.Intermediate, StageName.Advanced, StageName.Pro),
             plan.map { it.name }
@@ -54,7 +62,10 @@ class DefaultRoadmapRepositoryTest {
         val rig = rig()
         rig.openAi.answer =
             { """{"stages":[{"name":"Beginner","learn":"a","search":"x"},{"name":"Nope","learn":"b","search":"y"}]}""" }
-        assertEquals(AppResult.Failure(AppError.TooFewStages), rig.roadmaps.plan("t", "g", FeedbackSummary()))
+        assertEquals(
+            AppResult.Failure(AppError.TooFewStages),
+            rig.roadmaps.plan("t", "g", FeedbackSummary(), ContentLanguages.ENGLISH)
+        )
         assertEquals(2, rig.openAi.chatRequests.size)
     }
 

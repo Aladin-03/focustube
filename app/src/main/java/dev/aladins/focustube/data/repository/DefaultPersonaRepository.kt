@@ -6,6 +6,8 @@ import dev.aladins.focustube.data.local.entity.PersonaEntity
 import dev.aladins.focustube.data.mapper.toDomain
 import dev.aladins.focustube.data.mapper.toStoredRegions
 import dev.aladins.focustube.data.settings.AppPreferences
+import dev.aladins.focustube.domain.model.ContentLanguages
+import dev.aladins.focustube.domain.model.LanguageView
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.PersonaRepository
@@ -74,6 +76,12 @@ class DefaultPersonaRepository @Inject constructor(
         require(regions.isNotEmpty()) { "A persona needs at least one region" }
         dao.updateRegions(id, regions.toStoredRegions())
     }
+
+    override fun observeLanguages(id: Long, view: LanguageView): Flow<ContentLanguages> =
+        preferences.contentLanguages(id, view).map(ContentLanguages::fromStored).distinctUntilChanged()
+
+    override suspend fun setLanguages(id: Long, view: LanguageView, languages: ContentLanguages) =
+        preferences.setContentLanguages(id, view, languages.stored)
 
     override suspend fun archive(id: Long) = dao.setArchivedAt(id, clock.now().toEpochMilliseconds())
 

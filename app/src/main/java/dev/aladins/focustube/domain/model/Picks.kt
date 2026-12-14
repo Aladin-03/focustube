@@ -13,7 +13,9 @@ data class Pick(
     /** From a small creator (500 to 100,000 subscribers): tagged "New voice". */
     val isNewVoice: Boolean,
     /** v1.1: true = judged from its content, false = ranked by title only, null = not judged (yet). */
-    val contentChecked: Boolean? = null
+    val contentChecked: Boolean? = null,
+    /** v1.1: the detected language tag ("hi,en", see [LanguageTag]); null when not known. */
+    val lang: String? = null
 )
 
 /**
@@ -27,7 +29,9 @@ data class PickBatch(
     val regions: List<Region>,
     val goalHash: String,
     val phrases: List<String>,
-    val picks: List<Pick>
+    val picks: List<Pick>,
+    /** v1.1: the content languages it was built for. */
+    val languages: ContentLanguages = ContentLanguages.ENGLISH
 ) {
     /** Number of pages (of [PICKS_PER_PAGE]) the batch has. */
     val pageCount: Int get() = (picks.maxOfOrNull { it.page } ?: -1) + 1
@@ -39,7 +43,9 @@ data class RankedPick(
     val reason: String,
     val level: Level?,
     /** As [Pick.contentChecked]. */
-    val contentChecked: Boolean? = null
+    val contentChecked: Boolean? = null,
+    /** As [Pick.lang]. */
+    val lang: String? = null
 )
 
 /** What For you shows: the visible picks of the pages reached, and whether more pages are left. */

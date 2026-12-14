@@ -2,7 +2,9 @@ package dev.aladins.focustube.domain.repository
 
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.PickBatch
 import dev.aladins.focustube.domain.model.RankedPick
@@ -11,8 +13,11 @@ import kotlinx.coroutines.flow.Flow
 
 /** For you: saved batches, the pages reached, and the two OpenAI steps of a Refresh. */
 interface PicksRepository {
-    /** The persona's newest batch with its picks, or null. */
-    fun observeLatest(personaId: Long): Flow<PickBatch?>
+    /** The persona's newest batch for [languages] (v1.1: each choice keeps its own) with its picks, or null. */
+    fun observeLatest(personaId: Long, languages: ContentLanguages = ContentLanguages.ENGLISH): Flow<PickBatch?>
+
+    /** Batch [batchId] with its picks, or null once deleted. */
+    suspend fun batch(batchId: Long): PickBatch?
 
     /** How many pages of batch [batchId] the persona has opened ("Show more"); 1 at first. */
     fun observePagesShown(personaId: Long, batchId: Long): Flow<Int>
@@ -41,13 +46,18 @@ interface PicksRepository {
     /** Ids of videos in the persona's last [batches] batches (those go to the back of a new one). */
     suspend fun recentPickIds(personaId: Long, batches: Int): Set<String>
 
-    /** OpenAI writes [count] new search phrases for the goal. */
+    /**
+     * OpenAI writes one new search phrase for the goal per item of [groups], each in its language
+     * group (unless [languages] is English only: then in the goal's language, as in v1.0). Returns
+     * the usable phrases with their groups.
+     */
     suspend fun writePhrases(
         goal: String,
         feedback: FeedbackSummary,
         previous: List<String>,
-        count: Int
-    ): AppResult<List<String>>
+        groups: List<LanguageGroup>,
+        languages: ContentLanguages
+    ): AppResult<List<Pair<String, LanguageGroup>>>
 
     /**
      * OpenAI ranks [candidates] for the goal and returns up to [limit], best first. When fewer than

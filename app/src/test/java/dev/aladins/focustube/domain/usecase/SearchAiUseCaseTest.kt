@@ -3,6 +3,8 @@ package dev.aladins.focustube.domain.usecase
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.ChannelQuery
+import dev.aladins.focustube.domain.model.ContentLanguages
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SearchKey
@@ -253,5 +255,33 @@ class SearchAiUseCaseTest {
         assertEquals(15, saved.results.size)
         assertEquals("Matches 1", saved.results.first().reason)
         assertTrue(saved.results.all { it.contentChecked == false })
+    }
+
+    @Test
+    fun hindiUrduOnly_searchesOnceInIndia_dropsOtherLanguages_andIsSavedApartFromEnglish() = runTest {
+        val rig = rig()
+        val hindi = ContentLanguages.of(listOf(LanguageGroup.HI_UR))
+        val hindiKey = key("guitar chords").copy(languages = hindi)
+        // The judge hears English in every third result.
+        var n = 0
+        rig.contentScores.verdict = { _, input ->
+            val lang = if (n++ % 3 == 0) listOf("en") else listOf("hi")
+            FakeContentScoreRepository.ok(input.candidate.video.id).copy(languages = lang)
+        }
+        assertEquals(AppResult.Success(Unit), rig.searchAi(hindiKey, refresh = false))
+
+        // One search (about 105 units) in India with relevanceLanguage hi.
+        assertEquals(listOf("IN"), rig.api.searchedRegions)
+        assertEquals(listOf("hi"), rig.api.searchedLanguages)
+        assertEquals(102L, rig.api.unitsSpent)
+        val saved = rig.saved(hindiKey)!!
+        assertTrue(saved.results.all { it.lang == "hi" })
+
+        // English is another saved search; going back to Hindi · Urdu costs nothing.
+        assertNull(rig.saved(key("guitar chords")))
+        rig.searchAi(key("guitar chords"), refresh = false)
+        val units = rig.api.unitsSpent
+        assertEquals(AppResult.Success(Unit), rig.searchAi(hindiKey, refresh = false))
+        assertEquals(units, rig.api.unitsSpent)
     }
 }

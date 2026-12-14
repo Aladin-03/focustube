@@ -153,6 +153,7 @@ private fun AiSearchRow(
         onToggleComplete = { actions.onToggleComplete(video) },
         isNewVoice = result.isNewVoice,
         isYourChannel = video.channelId in state.followedChannelIds,
+        languageTag = state.languages.tagLabel(result.lang),
         below = result.reason?.let { reason ->
             {
                 ReasonBox(

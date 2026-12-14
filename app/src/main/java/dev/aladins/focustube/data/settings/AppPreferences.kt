@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import dev.aladins.focustube.domain.model.LanguageView
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -218,9 +219,10 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
     }
 }
 
-/** Where a content-language choice is remembered (v1.1): each persona keeps one per view. */
-enum class LanguageView(internal val keyPrefix: String) {
-    Picks("picks"),
-    Roadmap("roadmap"),
-    Search("search")
-}
+/** The key prefix of a view's remembered language choice. */
+private val LanguageView.keyPrefix: String
+    get() = when (this) {
+        LanguageView.Picks -> "picks"
+        LanguageView.Roadmap -> "roadmap"
+        LanguageView.Search -> "search"
+    }

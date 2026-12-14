@@ -2,6 +2,7 @@ package dev.aladins.focustube.data.remote.openai.prompts
 
 import dev.aladins.focustube.core.common.format.compactCount
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.LanguageGroup
 import java.util.Locale
 
 /**
@@ -35,6 +36,21 @@ internal object PromptText {
         if (extra != null) append(extra).append(" | ")
         append(clean(v.description).take(DESCRIPTION_CHARS))
     }
+
+    /**
+     * A language group's name for a prompt: "English", "Hindi or Urdu"; other codes by their English
+     * name ("es" -> "Spanish").
+     */
+    fun languageName(group: LanguageGroup): String = if (group == LanguageGroup.HI_UR) {
+        "Hindi or Urdu"
+    } else {
+        Locale.forLanguageTag(group.key).getDisplayLanguage(Locale.ENGLISH).ifBlank { group.key }
+    }
+
+    /** What the phrase and plan prompts say about writing phrases in other languages. */
+    const val LANGUAGE_RULE: String =
+        "Write each phrase in the language given for it. Hindi or Urdu phrases are written the way people " +
+            "type them into YouTube, usually in Roman script (for example \"guitar seekhna\")."
 
     /** "12:30" (minutes can pass 60), or "live" for a live or upcoming video (length 0). */
     fun length(seconds: Long): String =

@@ -498,7 +498,7 @@ class MigrationTest {
         val database = Room.databaseBuilder(context, FocusTubeDatabase::class.java, dbName).build()
         try {
             val search = database.searchDao()
-            val cache = search.getCache(2, "fingerstyle", "CLASSIC", "US")!!
+            val cache = search.getCache(2, "fingerstyle", "CLASSIC", "US", "en")!!
             assertEquals(null, cache.goalHash)
             assertEquals(1, cache.pagesLoaded)
             val results = search.observeResults(cache.id).first()

@@ -30,7 +30,12 @@ class FilterCandidatesUseCase @Inject constructor() {
         /** For views per day. */
         val now: Instant,
         /** How the kept ones are chosen and ordered (For you and roadmaps: views per day). */
-        val order: CandidateOrder = CandidateOrder.ViewsPerDay
+        val order: CandidateOrder = CandidateOrder.ViewsPerDay,
+        /**
+         * v1.1: the chosen content languages' home countries, allowed too for this build only (the
+         * persona's [regions] don't change).
+         */
+        val extraCountries: List<Region> = emptyList()
     )
 
     /** How [invoke] orders candidates before keeping the best. */
@@ -57,7 +62,7 @@ class FilterCandidatesUseCase @Inject constructor() {
      * available. Returned best first.
      */
     operator fun invoke(candidates: List<Candidate>, hidden: HiddenSet, rules: Rules): List<Candidate> {
-        val regionCodes = rules.regions.map { it.code }.toSet()
+        val regionCodes = (rules.regions + rules.extraCountries).map { it.code }.toSet()
         val ordered =
             candidates.distinctBy { it.video.id }
                 .filter { it.video.durationSeconds > 0 }

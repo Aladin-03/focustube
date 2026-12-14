@@ -9,6 +9,7 @@ import dev.aladins.focustube.domain.model.AssignedVideo
 import dev.aladins.focustube.domain.model.BuildProgress
 import dev.aladins.focustube.domain.model.BuildStep
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.JudgeContext
 import dev.aladins.focustube.domain.model.PlannedStage
@@ -56,7 +57,9 @@ data class RoadmapBuildState(
  * a shared pool, [FilterCandidatesUseCase] per stage with [HideRule.KeepProgress] (keep 16, at least 4
  * small creators), OpenAI assigns up to 6 videos per stage, then (v1.1) each stage's videos are
  * judged against that stage and its level ([JudgeContentUseCase]; captions for the top
- * [CAPTIONS_PER_STAGE] of each stage) and the best 3 to 5 are kept, then one save. About 305 to 510
+ * [CAPTIONS_PER_STAGE] of each stage) and the best 3 to 5 are kept, then one save. v1.1: the
+ * stages' searches take the chosen content languages in turn ([PlanLanguageSearches]), and a video
+ * in a language not chosen is dropped. About 305 to 510
  * units and 2 + one judge call per stage.
  *
  * A new build of a topic the persona already has opens that roadmap instead (0 units). Nothing is
@@ -89,13 +92,19 @@ class BuildRoadmapUseCase @Inject constructor(
         val searches: Int
     )
 
-    private val waitingForAssign = CandidateCache<Pair<String, List<Region>>, Gathered>()
+    private val waitingForAssign = CandidateCache<Triple<String, List<Region>, ContentLanguages>, Gathered>()
 
     fun observe(personaId: Long): Flow<RoadmapBuildState> = states.map { it[personaId] ?: RoadmapBuildState() }
 
     /** Runs [invoke] in the app scope. */
-    fun launch(personaId: Long, topic: String, regions: List<Region>, roadmapId: Long? = null) {
-        appScope.launch { invoke(personaId, topic, regions, roadmapId) }
+    fun launch(
+        personaId: Long,
+        topic: String,
+        regions: List<Region>,
+        roadmapId: Long? = null,
+        languages: ContentLanguages = ContentLanguages.ENGLISH
+    ) {
+        appScope.launch { invoke(personaId, topic, regions, roadmapId, languages) }
     }
 
     /** The screen opened the roadmap the last build saved. */
@@ -105,14 +114,15 @@ class BuildRoadmapUseCase @Inject constructor(
     }
 
     /**
-     * Builds a roadmap on [topic] with [regions], or rebuilds roadmap [roadmapId] (Refresh, or new
-     * regions). Returns the roadmap's id.
+     * Builds a roadmap on [topic] with [regions] and content [languages], or rebuilds roadmap
+     * [roadmapId] (Refresh, or new regions or languages). Returns the roadmap's id.
      */
     suspend operator fun invoke(
         personaId: Long,
         topic: String,
         regions: List<Region>,
-        roadmapId: Long? = null
+        roadmapId: Long? = null,
+        languages: ContentLanguages = ContentLanguages.ENGLISH
     ): AppResult<Long> {
         if (roadmapId == null) roadmaps.findByTopic(personaId, topic)?.let { return AppResult.Success(it) }
         return locks.getOrPut(personaId) { Mutex() }.withLock {
@@ -120,7 +130,7 @@ class BuildRoadmapUseCase @Inject constructor(
                 BuildProgressReporter(BuildProgress(BuildProgress.ROADMAP, BuildStep.PlanningStages), clock) {
                     set(personaId, RoadmapBuildState(progress = it, roadmapId = roadmapId))
                 }
-            val result = build(personaId, topic, regions, roadmapId, progress)
+            val result = build(personaId, topic, regions, roadmapId, languages, progress)
             set(
                 personaId,
                 RoadmapBuildState(
@@ -139,15 +149,16 @@ class BuildRoadmapUseCase @Inject constructor(
         topic: String,
         regions: List<Region>,
         roadmapId: Long?,
+        languages: ContentLanguages,
         progress: BuildProgressReporter
     ): AppResult<Long> {
         val persona = personas.observe(personaId).first() ?: return AppResult.Failure(AppError.NotFound)
         val goal = persona.goal?.takeIf { it.isNotBlank() } ?: return AppResult.Failure(AppError.Unknown)
         if (!settings.observeHasKey(ApiKey.OpenAi).first()) return AppResult.Failure(AppError.NoOpenAiKey)
-        val key = normalizeText(topic) to regions
+        val key = Triple(normalizeText(topic), regions, languages)
         val gathered =
             waitingForAssign.get(personaId, key)
-                ?: when (val result = gather(personaId, topic, goal, regions, roadmapId, progress)) {
+                ?: when (val result = gather(personaId, topic, goal, regions, roadmapId, languages, progress)) {
                     is AppResult.Failure -> return result
                     is AppResult.Success -> result.value
                 }
@@ -164,8 +175,17 @@ class BuildRoadmapUseCase @Inject constructor(
                 is AppResult.Success -> result.value
             }
         waitingForAssign.clear(personaId)
-        val judged = judgeStages(personaId, topic, gathered.stages, assigned, progress)
-        val id = roadmaps.save(personaId, roadmapId, topic, regions, gathered.stages, judged, gathered.searches)
+        val judged = judgeStages(personaId, topic, gathered.stages, assigned, languages, progress)
+        val id = roadmaps.save(
+            personaId,
+            roadmapId,
+            topic,
+            regions,
+            gathered.stages,
+            judged,
+            gathered.searches,
+            languages
+        )
         return AppResult.Success(id)
     }
 
@@ -180,6 +200,7 @@ class BuildRoadmapUseCase @Inject constructor(
         topic: String,
         stages: List<PlannedStage>,
         assigned: List<List<AssignedVideo>>,
+        languages: ContentLanguages,
         progress: BuildProgressReporter
     ): List<List<AssignedVideo>> {
         val ranked = assigned.map { stage -> stage.map { RankedPick(it.candidate, it.reason, level = null) } }
@@ -209,10 +230,10 @@ class BuildRoadmapUseCase @Inject constructor(
                 }.awaitAll()
             }
         return ranked.mapIndexed { i, stage ->
-            val merged = JudgeContentUseCase.merge(stage, verdicts[i])
+            val merged = JudgeContentUseCase.merge(stage, verdicts[i], reading, languages)
             val passed = merged.filter { it.contentChecked == true }.take(MAX_KEPT)
             val filler = merged.filter { it.contentChecked == false }.take((MIN_KEPT - passed.size).coerceAtLeast(0))
-            (passed + filler).map { AssignedVideo(it.candidate, it.reason, it.contentChecked) }
+            (passed + filler).map { AssignedVideo(it.candidate, it.reason, it.contentChecked, it.lang) }
         }
     }
 
@@ -224,23 +245,40 @@ class BuildRoadmapUseCase @Inject constructor(
         goal: String,
         regions: List<Region>,
         roadmapId: Long?,
+        languages: ContentLanguages,
         progress: BuildProgressReporter
     ): AppResult<Gathered> {
         checkQuota(MIN_UNITS)?.let { return AppResult.Failure(it) }
         val stages =
-            when (val result = roadmaps.plan(topic, goal, feedback.summary(personaId))) {
+            when (val result = roadmaps.plan(topic, goal, feedback.summary(personaId), languages)) {
                 is AppResult.Failure -> return result
                 is AppResult.Success -> result.value
             }
         progress.step(BuildStep.SearchingYouTube, total = stages.size)
 
-        // One search per stage, so each stage has its own pool; a video found twice stays with the earlier stage.
-        val order = roadmaps.searchOrder(roadmapId, regions)
+        // One search per stage, so each stage has its own pool; a video found twice stays with the
+        // earlier stage. The stages take the chosen languages in turn (the plan wrote each phrase so).
+        val groups = PlanLanguageSearches.shareOut(languages, stages.size)
+        val plan =
+            PlanLanguageSearches.plan(
+                stages.mapIndexed { i, stage -> stage.searchPhrase to groups[i] },
+                languages,
+                roadmaps.searchOrder(roadmapId, regions)
+            )
         val pools = mutableListOf<List<String>>()
         val seen = mutableSetOf<String>()
-        stages.forEachIndexed { i, stage ->
-            val region = if (order.isEmpty()) emptyList() else listOf(order[i % order.size])
-            when (val result = candidates.search(listOf(stage.searchPhrase), region)) {
+        stages.indices.forEach { i ->
+            // A roadmap always has a region, so every stage has its search.
+            val search = plan.searches.getOrNull(i)
+            when (
+                val result = if (search ==
+                    null
+                ) {
+                    AppResult.Success(emptyList())
+                } else {
+                    candidates.search(listOf(search))
+                }
+            ) {
                 is AppResult.Failure -> return result
                 is AppResult.Success -> pools += result.value.filter { seen.add(it) }
             }
@@ -256,18 +294,21 @@ class BuildRoadmapUseCase @Inject constructor(
                 is AppResult.Success -> result.value.associateBy { it.video.id }
             }
         val now = clock.now()
+        val extra = PlanLanguageSearches.extraCountries(languages)
         val stagePools = pools.map { ids ->
-            filter(ids.mapNotNull { details[it] }, hidden, rules(regions, STAGE_POOL, STAGE_SMALL_FLOOR, now))
+            filter(ids.mapNotNull { details[it] }, hidden, rules(regions, extra, STAGE_POOL, STAGE_SMALL_FLOOR, now))
         }
-        val ownPool = filter(own, hidden, rules(regions, OwnChannelCandidatesUseCase.MAX, 0, now))
+        val ownPool = filter(own, hidden, rules(regions, extra, OwnChannelCandidatesUseCase.MAX, 0, now))
         val foundFor = stagePools.flatMapIndexed { i, pool -> pool.map { it.video.id to i } }.toMap()
-        return AppResult.Success(Gathered(stages, stagePools.flatten() + ownPool, foundFor, searches = stages.size))
+        val searches = plan.personaRegionSearches
+        return AppResult.Success(Gathered(stages, stagePools.flatten() + ownPool, foundFor, searches))
     }
 
-    private fun rules(regions: List<Region>, keep: Int, floor: Int, now: kotlin.time.Instant) =
+    private fun rules(regions: List<Region>, extra: List<Region>, keep: Int, floor: Int, now: kotlin.time.Instant) =
         FilterCandidatesUseCase.Rules(
             hideRule = HideRule.KeepProgress,
             regions = regions,
+            extraCountries = extra,
             keep = keep,
             smallCreatorFloor = floor,
             now = now

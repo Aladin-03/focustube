@@ -30,6 +30,7 @@ class QuotaCheckingYouTubeApi(private val fake: FakeYouTubeApi, private val trac
         query: String,
         regionCode: String,
         pageToken: String?,
+        relevanceLanguage: String?,
         part: String,
         type: String,
         videoEmbeddable: String,
@@ -37,7 +38,17 @@ class QuotaCheckingYouTubeApi(private val fake: FakeYouTubeApi, private val trac
         maxResults: Int
     ): SearchListResponse {
         spend(YouTubeCosts.SEARCH)
-        return fake.search(query, regionCode, pageToken, part, type, videoEmbeddable, safeSearch, maxResults)
+        return fake.search(
+            query,
+            regionCode,
+            pageToken,
+            relevanceLanguage,
+            part,
+            type,
+            videoEmbeddable,
+            safeSearch,
+            maxResults
+        )
     }
 
     override suspend fun keyCheck(id: String, part: String): ResponseBody {

@@ -1,5 +1,7 @@
 package dev.aladins.focustube.testing
 
+import dev.aladins.focustube.domain.model.ContentLanguages
+import dev.aladins.focustube.domain.model.LanguageView
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.repository.PersonaRepository
@@ -15,6 +17,13 @@ import kotlinx.coroutines.flow.update
 class FakePersonaRepository(initial: List<Persona> = emptyList(), currentId: Long? = null) : PersonaRepository {
     private val personas = MutableStateFlow(initial)
     private val currentIdFlow = MutableStateFlow(currentId)
+    private val languages = MutableStateFlow<Map<Pair<Long, LanguageView>, ContentLanguages>>(emptyMap())
+
+    override fun observeLanguages(id: Long, view: LanguageView): Flow<ContentLanguages> =
+        languages.map { it[id to view] ?: ContentLanguages.ENGLISH }
+
+    override suspend fun setLanguages(id: Long, view: LanguageView, languages: ContentLanguages) =
+        this.languages.update { it + ((id to view) to languages) }
     private var nextId = (initial.maxOfOrNull { it.id } ?: 0) + 1
     private var tick = Instant.fromEpochMilliseconds(1_000_000)
 

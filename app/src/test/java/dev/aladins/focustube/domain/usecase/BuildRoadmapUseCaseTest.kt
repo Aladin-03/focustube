@@ -2,7 +2,9 @@ package dev.aladins.focustube.domain.usecase
 
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.JudgeContext
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.StageName
 import dev.aladins.focustube.domain.model.Thumb
@@ -196,7 +198,7 @@ class BuildRoadmapUseCaseTest {
         val system = dev.aladins.focustube.data.remote.openai.prompts.PlanRoadmapPrompt.SYSTEM
         assertTrue(system.contains("2 to 5 stages"))
         assertTrue(system.contains("If the topic or goal names the learner's level, start at that level"))
-        assertEquals(2, dev.aladins.focustube.data.remote.openai.prompts.PlanRoadmapPrompt.VERSION)
+        assertEquals(3, dev.aladins.focustube.data.remote.openai.prompts.PlanRoadmapPrompt.VERSION)
     }
 
     @Test
@@ -269,5 +271,25 @@ class BuildRoadmapUseCaseTest {
         val (asked, downloads) = rig.captions.reads.single()
         val roadmapIds = rig.contentScores.calls.map { call -> call.second.map { it.candidate.video.id } }
         assertEquals(roadmapIds.flatMap { it.take(4) }, asked.take(downloads))
+    }
+
+    @Test
+    fun aRoadmapInHindiUrdu_searchesIndiaAndPakistan_keepsItsChoice_andARebuildCanChangeIt() = runTest {
+        val rig = rig()
+        val hindi = ContentLanguages.of(listOf(LanguageGroup.HI_UR))
+        val id = (rig.buildRoadmap(1, "Learn guitar", usGb, null, hindi) as AppResult.Success).value
+
+        // Every stage's search is in Hindi · Urdu, in its home countries in turn; the plan was told so.
+        assertEquals(listOf("IN", "PK", "IN"), rig.api.searchedRegions)
+        assertEquals(listOf("hi", "hi", "hi"), rig.api.searchedLanguages)
+        val plan = rig.openAi.chatRequests.first { FakeOpenAiApi.isPlan(it) }
+        assertTrue(plan.messages.last().content.contains("Search languages, in turn: Hindi or Urdu"))
+        assertEquals(hindi, rig.roadmaps.observe(id).first()!!.languages)
+
+        // Changing them on the roadmap rebuilds it in place with the new choice.
+        val both = ContentLanguages.of(listOf(LanguageGroup.ENGLISH, LanguageGroup.HI_UR))
+        assertEquals(AppResult.Success(id), rig.buildRoadmap(1, "Learn guitar", usGb, id, both))
+        assertEquals(both, rig.roadmaps.observe(id).first()!!.languages)
+        assertEquals(listOf("US", "IN", "GB"), rig.api.searchedRegions.drop(3))
     }
 }

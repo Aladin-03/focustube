@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import dev.aladins.focustube.R
 import dev.aladins.focustube.core.designsystem.components.Tag
 import dev.aladins.focustube.core.designsystem.components.TagStyle
@@ -33,7 +35,8 @@ import kotlin.time.Instant
  * [onToggleComplete] the Mark complete check sits under the bookmark (both drawn at 44 dp with a
  * 48 dp touch area, so the row keeps its height). A scored video shows its [level] with a LevelMeter. Roadmap rows add the "Watched"
  * and "New voice" tags, a [below] slot (the reason) and ⋯ ([onMore]) beside it, inside the row's card; AI search rows
- * add "Your channel" ([isYourChannel]) and "New voice".
+ * add "Your channel" ([isYourChannel]) and "New voice". v1.1: [languageTag] ("HI+EN") shows when 2+
+ * content languages are chosen.
  */
 @Composable
 fun VideoListItem(
@@ -49,6 +52,7 @@ fun VideoListItem(
     showWatchedTag: Boolean = false,
     isNewVoice: Boolean = false,
     isYourChannel: Boolean = false,
+    languageTag: String? = null,
     below: (@Composable () -> Unit)? = null,
     onMore: (() -> Unit)? = null
 ) {
@@ -69,6 +73,7 @@ fun VideoListItem(
             if (showWatchedTag && isWatched) VideoTag(R.string.tag_watched, TagStyle.Watched)
             if (showShortTag && video.isShort) VideoTag(R.string.tag_short, TagStyle.Short)
             if (isCompleted) VideoTag(R.string.tag_completed, TagStyle.Completed)
+            if (languageTag != null) LanguageTag(languageTag)
         },
         trailing = {
             RowButtons(video.id in marks.savedIds, isCompleted, onToggleWatchLater, onToggleComplete)
@@ -80,6 +85,13 @@ fun VideoListItem(
 
 @Composable
 private fun VideoTag(@StringRes text: Int, style: TagStyle) = Tag(text = stringResource(text), style = style)
+
+/** A video's language tag ("HI+EN"), read out as "Language: HI+EN". */
+@Composable
+fun LanguageTag(label: String) {
+    val description = stringResource(R.string.language_tag_description, label)
+    Tag(text = label, style = TagStyle.Language, modifier = Modifier.semantics { contentDescription = description })
+}
 
 /** The Watch later bookmark, with the Mark complete check under it when [onToggleComplete] is set. */
 @Composable

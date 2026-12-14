@@ -51,8 +51,10 @@ import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.BuildProgressCard
+import dev.aladins.focustube.core.ui.ContentLanguagesChip
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
+import dev.aladins.focustube.core.ui.LanguageSheet
 import dev.aladins.focustube.core.ui.RegionSheet
 import dev.aladins.focustube.core.ui.buildStatusText
 import dev.aladins.focustube.core.ui.elapsedText
@@ -60,6 +62,7 @@ import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.BuildProgress
 import dev.aladins.focustube.domain.model.BuildStep
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.RoadmapSummary
 import kotlin.time.Clock
 
@@ -81,6 +84,7 @@ fun RoadmapListRoute(
         state = state,
         onBuild = viewModel::onBuild,
         onRegionsApply = viewModel::onRegionsApply,
+        onLanguagesApply = viewModel::onLanguagesApply,
         onOpen = { onOpenRoadmap(OpenRoadmap(it, sameTopic = false)) },
         onUndoDelete = viewModel::onUndoDelete,
         onDeleteConfirmed = viewModel::onDeleteConfirmed,
@@ -99,6 +103,7 @@ fun RoadmapListContent(
     state: RoadmapListUiState,
     onBuild: (String) -> Unit,
     onRegionsApply: (List<dev.aladins.focustube.domain.model.Region>) -> Unit,
+    onLanguagesApply: (ContentLanguages) -> Unit,
     onOpen: (Long) -> Unit,
     onUndoDelete: (Long) -> Unit,
     onDeleteConfirmed: (Long) -> Unit,
@@ -116,6 +121,7 @@ fun RoadmapListContent(
         }
     }
     var showRegions by rememberSaveable { mutableStateOf(false) }
+    var showLanguages by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val deletedText = stringResource(R.string.roadmap_deleted)
     val undoLabel = stringResource(R.string.action_undo)
@@ -159,6 +165,7 @@ fun RoadmapListContent(
                                 )
                             )
                         )
+                        ContentLanguagesChip(state.languages, onClick = { showLanguages = true })
                         PrimaryButton(
                             text = stringResource(R.string.action_build_roadmap),
                             onClick = { onBuild(topic.text.toString()) },
@@ -219,6 +226,16 @@ fun RoadmapListContent(
                 onRegionsApply(it)
             },
             onDismiss = { showRegions = false }
+        )
+    }
+    if (showLanguages) {
+        LanguageSheet(
+            selected = state.languages,
+            onApply = {
+                showLanguages = false
+                onLanguagesApply(it)
+            },
+            onDismiss = { showLanguages = false }
         )
     }
 }

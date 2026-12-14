@@ -26,6 +26,9 @@ object FocusTubeIcons {
 
     @DrawableRes val Globe = R.drawable.ic_language
 
+    /** Content languages chip (v1.1). */
+    @DrawableRes val Translate = R.drawable.ic_translate
+
     @DrawableRes val Edit = R.drawable.ic_edit
 
     @DrawableRes val Info = R.drawable.ic_info

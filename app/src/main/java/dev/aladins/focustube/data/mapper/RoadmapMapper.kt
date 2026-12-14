@@ -4,6 +4,7 @@ import dev.aladins.focustube.data.local.entity.RoadmapEntity
 import dev.aladins.focustube.data.local.entity.RoadmapStageEntity
 import dev.aladins.focustube.data.local.entity.RoadmapSummaryRow
 import dev.aladins.focustube.data.local.entity.RoadmapVideoRow
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.Roadmap
 import dev.aladins.focustube.domain.model.RoadmapStage
 import dev.aladins.focustube.domain.model.RoadmapSummary
@@ -38,9 +39,10 @@ fun RoadmapEntity.toDomain(stages: List<RoadmapStageEntity>, videos: List<Roadma
                 learnLine = s.learnLine,
                 doneAt = s.doneAt?.let(Instant::fromEpochMilliseconds),
                 videos = byStage[s.position].orEmpty().sortedBy { it.rank }.map {
-                    RoadmapVideo(it.video.toDomain(), it.rank, it.reason, it.isNewVoice, it.contentChecked)
+                    RoadmapVideo(it.video.toDomain(), it.rank, it.reason, it.isNewVoice, it.contentChecked, it.lang)
                 }
             )
-        }
+        },
+        languages = ContentLanguages.fromStored(languages)
     )
 }

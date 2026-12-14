@@ -2,8 +2,10 @@ package dev.aladins.focustube.domain.usecase
 
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.CaptionSource
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.JudgeContext
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.testing.FakeCaptionRepository
@@ -118,5 +120,44 @@ class JudgeContentUseCaseTest {
         assertTrue(scores.calls.single().second.all { it.source == CaptionSource.Description })
         assertTrue(result.all { it.contentChecked == true })
         assertNull(result.firstOrNull { it.contentChecked == false })
+    }
+
+    @Test
+    fun aJudgedVideoInALanguageNotChosenIsDropped_andEachKeepsItsTag() {
+        val picks = ranked("en1", "hi1", "hing", "es1", "none")
+        val verdicts =
+            mapOf(
+                "en1" to ok("en1").copy(languages = listOf("en")),
+                "hi1" to ok("hi1").copy(languages = listOf("hi")),
+                "hing" to ok("hing").copy(languages = listOf("hi", "en")),
+                "es1" to ok("es1").copy(languages = listOf("es"))
+            )
+        val both = ContentLanguages.of(listOf(LanguageGroup.ENGLISH, LanguageGroup.HI_UR))
+
+        val merged = JudgeContentUseCase.merge(picks, verdicts, reading = null, languages = both)
+        assertEquals(listOf("en1", "hi1", "hing", "none"), merged.map { it.candidate.video.id })
+        assertEquals(listOf("en", "hi", "hi,en", null), merged.map { it.lang })
+
+        val hindiOnly = ContentLanguages.of(listOf(LanguageGroup.HI_UR))
+        val hindi = JudgeContentUseCase.merge(picks, verdicts, reading = null, languages = hindiOnly)
+        // Hinglish counts as Hindi · Urdu; an unjudged video with no signal is kept.
+        assertEquals(listOf("hi1", "hing", "none"), hindi.map { it.candidate.video.id })
+    }
+
+    @Test
+    fun weakFitsAreTheDroppedLowFits_bestFirst_neverClickbait() {
+        val picks = ranked("pass", "weak30", "weak35", "bait", "low10")
+        val verdicts =
+            mapOf(
+                "pass" to ok("pass", fit = 80),
+                "weak30" to ok("weak30", fit = 30),
+                "weak35" to ok("weak35", fit = 35),
+                "bait" to ok("bait", fit = 90, delivers = 20),
+                "low10" to ok("low10", fit = 10)
+            )
+        val weak = JudgeContentUseCase.weakFits(picks, verdicts)
+        assertEquals(listOf("weak35", "weak30", "low10"), weak.map { it.candidate.video.id })
+        assertTrue(weak.all { it.contentChecked == true })
+        assertEquals("Judged weak35", weak.first().reason)
     }
 }

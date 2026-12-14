@@ -20,7 +20,7 @@ import dev.aladins.focustube.data.local.entity.SearchResultEntity
 import dev.aladins.focustube.data.local.entity.VideoRelevanceEntity
 import dev.aladins.focustube.data.local.entity.WatchLaterEntity
 import dev.aladins.focustube.data.settings.AppPreferences
-import dev.aladins.focustube.data.settings.LanguageView
+import dev.aladins.focustube.domain.model.LanguageView
 import dev.aladins.focustube.testing.DirectTransactionRunner
 import dev.aladins.focustube.testing.FakePersonaDao
 import dev.aladins.focustube.testing.PersonaRowFakes

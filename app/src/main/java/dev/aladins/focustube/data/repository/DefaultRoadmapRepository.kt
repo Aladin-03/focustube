@@ -22,6 +22,7 @@ import dev.aladins.focustube.data.remote.openai.prompts.PromptText
 import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.AssignedVideo
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.PlannedStage
 import dev.aladins.focustube.domain.model.Region
@@ -74,10 +75,16 @@ class DefaultRoadmapRepository @Inject constructor(
         return orderRegions(regions, before, start)
     }
 
-    override suspend fun plan(topic: String, goal: String, feedback: FeedbackSummary): AppResult<List<PlannedStage>> {
+    override suspend fun plan(
+        topic: String,
+        goal: String,
+        feedback: FeedbackSummary,
+        languages: ContentLanguages
+    ): AppResult<List<PlannedStage>> {
+        val told = if (languages.isEnglishOnly) emptyList() else languages.groups
         val answer = openAi.chatJson(
             system = PlanRoadmapPrompt.SYSTEM,
-            user = PlanRoadmapPrompt.user(topic, goal, feedback),
+            user = PlanRoadmapPrompt.user(topic, goal, feedback, told),
             deserializer = PlanAnswer.serializer(),
             isUsable = { planned(it, topic).size >= MIN_STAGES },
             unusable = AppError.TooFewStages
@@ -113,7 +120,8 @@ class DefaultRoadmapRepository @Inject constructor(
         regions: List<Region>,
         stages: List<PlannedStage>,
         videos: List<List<AssignedVideo>>,
-        searches: Int
+        searches: Int,
+        languages: ContentLanguages
     ): Long {
         val now = clock.now().toEpochMilliseconds()
         val start = roadmapId?.let { preferences.roadmapRegionStart(it) } ?: 0
@@ -129,11 +137,14 @@ class DefaultRoadmapRepository @Inject constructor(
                             topicNormalized = normalizeText(topic),
                             regions = regions.toStoredRegions(),
                             createdAt = now,
-                            builtAt = now
+                            builtAt = now,
+                            languages = languages.stored
                         )
                     )
                 } else {
-                    dao.update(old.copy(regions = regions.toStoredRegions(), builtAt = now))
+                    dao.update(
+                        old.copy(regions = regions.toStoredRegions(), builtAt = now, languages = languages.stored)
+                    )
                     dao.deleteVideos(old.id)
                     dao.deleteStages(old.id)
                     old.id
@@ -153,6 +164,7 @@ class DefaultRoadmapRepository @Inject constructor(
                             rank,
                             v.reason,
                             v.candidate.isSmallCreator,
+                            lang = v.lang,
                             contentChecked = v.contentChecked
                         )
                     }

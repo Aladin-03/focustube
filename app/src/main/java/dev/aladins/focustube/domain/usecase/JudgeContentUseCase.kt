@@ -4,6 +4,7 @@ import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Candidate
 import dev.aladins.focustube.domain.model.CaptionReading
 import dev.aladins.focustube.domain.model.CaptionSource
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.ContentVerdict
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.JudgeContext
@@ -84,31 +85,73 @@ class JudgeContentUseCase @Inject constructor(
         /** Videos per OpenAI call. */
         const val GROUP = 8
 
+        private val detect = DetectLanguageUseCase()
+
         /**
          * Step 3: [ranked] (title order) after judging: those with a passing verdict by content score
          * (ties keep title order), with the verdict's reason and level and `contentChecked = true`;
          * then those with no verdict in title order with `contentChecked = false`. Videos judged
-         * under 40 are left out.
+         * under 40 are left out. v1.1: each keeps its detected language tag ([DetectLanguageUseCase]
+         * from [reading]'s captions, the audio language and the verdict), and with [languages] a
+         * video in a language not chosen is left out.
          */
-        fun merge(ranked: List<RankedPick>, verdicts: Map<String, ContentVerdict>): List<RankedPick> {
-            val (judged, unjudged) = ranked.withIndex().partition { it.value.candidate.video.id in verdicts }
+        fun merge(
+            ranked: List<RankedPick>,
+            verdicts: Map<String, ContentVerdict>,
+            reading: CaptionReading? = null,
+            languages: ContentLanguages? = null
+        ): List<RankedPick> {
+            val tagged = tag(ranked, verdicts, reading, languages)
+            val (judged, unjudged) = tagged.withIndex().partition { it.value.candidate.video.id in verdicts }
             val kept =
                 judged
                     .map { it to verdicts.getValue(it.value.candidate.video.id) }
                     .filter { (_, verdict) -> verdict.passes }
-                    .sortedWith(
-                        compareByDescending<Pair<IndexedValue<RankedPick>, ContentVerdict>> {
-                            it.second.score
-                        }.thenBy { it.first.index }
-                    )
-                    .map { (pick, verdict) ->
-                        pick.value.copy(
-                            reason = verdict.reason,
-                            level = verdict.level ?: pick.value.level,
-                            contentChecked = true
-                        )
-                    }
+                    .sortedWith(byScore())
+                    .map { (pick, verdict) -> pick.value.judgedBy(verdict) }
             return kept + unjudged.map { it.value.copy(contentChecked = false) }
         }
+
+        /**
+         * The weak fits a thin For you Refresh is topped up with (ARCHITECTURE "Thin For you
+         * Refresh"): videos judged under 40 only because they fit the goal less (never clickbait:
+         * `delivers` under 40 never comes back), in a chosen language, highest score first (ties:
+         * title order), with their verdicts' reasons.
+         */
+        fun weakFits(
+            ranked: List<RankedPick>,
+            verdicts: Map<String, ContentVerdict>,
+            reading: CaptionReading? = null,
+            languages: ContentLanguages? = null
+        ): List<RankedPick> = tag(ranked, verdicts, reading, languages).withIndex()
+            .mapNotNull { pick -> verdicts[pick.value.candidate.video.id]?.let { pick to it } }
+            .filter { (_, verdict) -> !verdict.passes && verdict.delivers >= ContentVerdict.DELIVERS_MIN }
+            .sortedWith(byScore())
+            .map { (pick, verdict) -> pick.value.judgedBy(verdict) }
+
+        /** [ranked] with language tags, without the videos in a language not in [languages]. */
+        private fun tag(
+            ranked: List<RankedPick>,
+            verdicts: Map<String, ContentVerdict>,
+            reading: CaptionReading?,
+            languages: ContentLanguages?
+        ): List<RankedPick> = ranked.mapNotNull { pick ->
+            val video = pick.candidate.video
+            val codes =
+                detect(
+                    reading?.captions?.get(video.id)?.spokenLanguage,
+                    video.audioLanguage,
+                    verdicts[video.id]?.languages.orEmpty()
+                )
+            if (languages != null && !detect.allowed(codes, languages)) return@mapNotNull null
+            pick.copy(lang = detect.tag(codes)?.stored ?: pick.lang)
+        }
+
+        private fun byScore() = compareByDescending<Pair<IndexedValue<RankedPick>, ContentVerdict>> {
+            it.second.score
+        }.thenBy { it.first.index }
+
+        private fun RankedPick.judgedBy(verdict: ContentVerdict) =
+            copy(reason = verdict.reason, level = verdict.level ?: level, contentChecked = true)
     }
 }

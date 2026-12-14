@@ -19,7 +19,9 @@ import dev.aladins.focustube.data.remote.openai.prompts.RankPicksPrompt
 import dev.aladins.focustube.data.remote.openai.prompts.toRanked
 import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.PICKS_PER_PAGE
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.PickBatch
@@ -34,6 +36,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -53,8 +56,8 @@ class DefaultPicksRepository @Inject constructor(
     private val transaction: TransactionRunner,
     private val clock: Clock
 ) : PicksRepository {
-    override fun observeLatest(personaId: Long): Flow<PickBatch?> =
-        dao.observeLatest(personaId).flatMapLatest { batch ->
+    override fun observeLatest(personaId: Long, languages: ContentLanguages): Flow<PickBatch?> =
+        dao.observeLatest(personaId, languages.stored).flatMapLatest { batch ->
             if (batch == null) {
                 flowOf(null)
             } else {
@@ -63,6 +66,11 @@ class DefaultPicksRepository @Inject constructor(
                 }
             }
         }
+
+    override suspend fun batch(batchId: Long): PickBatch? {
+        val batch = dao.batch(batchId) ?: return null
+        return batch.toDomain(dao.observePicks(batchId).first().map { it.toDomain() }, decodePhrases(batch.phrases))
+    }
 
     override fun observePagesShown(personaId: Long, batchId: Long): Flow<Int> =
         preferences.picksPagesShown(personaId, batchId)
@@ -93,17 +101,19 @@ class DefaultPicksRepository @Inject constructor(
         goal: String,
         feedback: FeedbackSummary,
         previous: List<String>,
-        count: Int
-    ): AppResult<List<String>> {
+        groups: List<LanguageGroup>,
+        languages: ContentLanguages
+    ): AppResult<List<Pair<String, LanguageGroup>>> {
+        val told = if (languages.isEnglishOnly) emptyList() else groups
         val answer = openAi.chatJson(
             system = PickPhrasesPrompt.SYSTEM,
-            user = PickPhrasesPrompt.user(goal, feedback, previous, count),
+            user = PickPhrasesPrompt.user(goal, feedback, previous, groups.size, told),
             deserializer = PhrasesAnswer.serializer(),
-            isUsable = { usablePhrases(it, count).isNotEmpty() }
+            isUsable = { usablePhrases(it, groups).isNotEmpty() }
         )
         return when (answer) {
             is AppResult.Failure -> answer
-            is AppResult.Success -> AppResult.Success(usablePhrases(answer.value, count))
+            is AppResult.Success -> AppResult.Success(usablePhrases(answer.value, groups))
         }
     }
 
@@ -164,7 +174,8 @@ class DefaultPicksRepository @Inject constructor(
                 createdAt = batch.createdAt.toEpochMilliseconds(),
                 regions = batch.regions.toStoredRegions(),
                 goalHash = batch.goalHash,
-                phrases = json.encodeToString(PHRASES, batch.phrases)
+                phrases = json.encodeToString(PHRASES, batch.phrases),
+                languages = batch.languages.stored
             )
         )
         dao.insertPicks(batch.picks.map { it.toEntity(id) })
@@ -185,6 +196,7 @@ class DefaultPicksRepository @Inject constructor(
         reason,
         level?.toStored(),
         isNewVoice,
+        lang = lang,
         contentChecked = contentChecked
     )
 
@@ -192,9 +204,21 @@ class DefaultPicksRepository @Inject constructor(
         dao.deleteOlderThan((clock.now() - MAX_AGE).toEpochMilliseconds())
     }
 
-    /** Non-blank, cleaned, without repeats (ignoring case), at most [count]. */
-    private fun usablePhrases(answer: PhrasesAnswer, count: Int): List<String> =
-        answer.phrases.map { PromptText.clean(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(count)
+    /**
+     * Non-blank, cleaned phrases without repeats (ignoring case), at most one per item of [groups].
+     * With one group (English only) any usable phrases count; with several, each phrase takes the
+     * group asked for in its place.
+     */
+    private fun usablePhrases(answer: PhrasesAnswer, groups: List<LanguageGroup>): List<Pair<String, LanguageGroup>> {
+        val cleaned = answer.phrases.map { PromptText.clean(it) }
+        val paired =
+            if (groups.distinct().size == 1) {
+                cleaned.map { it to groups.first() }
+            } else {
+                cleaned.take(groups.size).mapIndexed { i, phrase -> phrase to groups[i] }
+            }
+        return paired.filter { it.first.isNotBlank() }.distinctBy { it.first.lowercase() }.take(groups.size)
+    }
 
     /** OpenAI's items in its order, each number used once and inside the list, with a reason; at most [limit]. */
     private fun decodePhrases(stored: String): List<String> = try {

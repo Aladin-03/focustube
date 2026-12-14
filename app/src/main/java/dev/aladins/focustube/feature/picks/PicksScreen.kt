@@ -25,6 +25,7 @@ import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 import dev.aladins.focustube.core.ui.MissingKeyState
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.feature.picks.components.ForYouContent
@@ -43,6 +44,8 @@ data class PicksActions(
     val onToggleWatchLater: (Pick) -> Unit,
     val onAddChannel: (Pick) -> Unit,
     val onRegionsApply: (List<Region>) -> Unit,
+    /** v1.1: a content-language choice for For you. */
+    val onLanguagesApply: (ContentLanguages) -> Unit,
     val onUndo: () -> Unit,
     val onUndoDismissed: () -> Unit,
     val onAddGoal: () -> Unit,
@@ -118,7 +121,7 @@ fun PicksScreen(state: PicksUiState, actions: PicksActions, modifier: Modifier =
 }
 
 /** Callbacks that do nothing (previews and tests). */
-internal val NoPicksActions = PicksActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+internal val NoPicksActions = PicksActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
 @PreviewLightDark
 @Composable

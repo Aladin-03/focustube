@@ -125,6 +125,18 @@
     <string name="regions_search_country">Search countries</string>
     <string name="regions_reset">Reset to defaults</string>
     <string name="regions_need_one">Keep at least one region.</string>
+    <!-- Content languages (v1.1, sheet 24) -->
+    <string name="languages_title">Content languages</string>
+    <string name="languages_line">Results mix the languages you pick.</string>
+    <string name="languages_add">Add a language</string>
+    <string name="languages_search">Search languages</string>
+    <string name="languages_need_one">Keep at least one language.</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi_urdu">Hindi · Urdu</string>
+    <string name="language_hindi_urdu_spoken">Hindi and Urdu</string>
+    <string name="language_hindi_urdu_short">HI·UR</string>
+    <string name="languages_chip_description">Content languages: %1$s. Change languages</string>
+    <string name="language_tag_description">Language: %1$s</string>
     <string name="regions_chip_description">Regions: %1$s. Change regions</string>
 
     <!-- 14/15 Player -->

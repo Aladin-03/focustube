@@ -12,7 +12,9 @@ data class RoadmapVideo(
     val reason: String,
     val isNewVoice: Boolean,
     /** As [Pick.contentChecked]. */
-    val contentChecked: Boolean? = null
+    val contentChecked: Boolean? = null,
+    /** As [Pick.lang]. */
+    val lang: String? = null
 )
 
 /** A stage of a roadmap: its [name], the "what you'll learn" line, Done, and 0 to 5 alternative videos. */
@@ -34,7 +36,9 @@ data class Roadmap(
     val regions: List<Region>,
     val createdAt: Instant,
     val builtAt: Instant,
-    val stages: List<RoadmapStage>
+    val stages: List<RoadmapStage>,
+    /** v1.1: the content languages it was built with (changing them rebuilds it). */
+    val languages: ContentLanguages = ContentLanguages.ENGLISH
 )
 
 /** A roadmap in the list (screen 20): "2 OF 5 STAGES DONE · SAVED 2 D AGO". */
@@ -50,4 +54,9 @@ data class RoadmapSummary(
 data class PlannedStage(val name: StageName, val learnLine: String, val searchPhrase: String)
 
 /** A candidate OpenAI chose for a stage, with its reason. */
-data class AssignedVideo(val candidate: Candidate, val reason: String, val contentChecked: Boolean? = null)
+data class AssignedVideo(
+    val candidate: Candidate,
+    val reason: String,
+    val contentChecked: Boolean? = null,
+    val lang: String? = null
+)

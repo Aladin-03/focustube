@@ -37,8 +37,13 @@ class YouTubeDataSource @Inject constructor(
     }
 
     /** One page of video ids (100 units). */
-    suspend fun search(query: String, regionCode: String, pageToken: String?): AppResult<SearchListResponse> = call {
-        api.search(query = query, regionCode = regionCode, pageToken = pageToken)
+    suspend fun search(
+        query: String,
+        regionCode: String,
+        pageToken: String?,
+        relevanceLanguage: String? = null
+    ): AppResult<SearchListResponse> = call {
+        api.search(query = query, regionCode = regionCode, pageToken = pageToken, relevanceLanguage = relevanceLanguage)
     }
 
     /** Details for up to 50 ids per call (1 unit per call). Missing ids are simply absent. */

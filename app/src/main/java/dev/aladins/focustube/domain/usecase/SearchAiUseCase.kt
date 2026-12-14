@@ -7,6 +7,7 @@ import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.BuildProgress
 import dev.aladins.focustube.domain.model.BuildStep
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.JudgeContext
@@ -39,7 +40,8 @@ data class AiSearchState(val progress: BuildProgress? = null, val key: SearchKey
 }
 
 /**
- * AI search (ARCHITECTURE "AI search"): the query as typed in up to [REGIONS] regions in turn, the
+ * AI search (ARCHITECTURE "AI search"): the query as typed in up to [REGIONS] regions in turn (v1.1:
+ * with other content languages, once per language in its home countries, [PlanLanguageSearches]), the
  * persona's own uploads that mention every word, [FilterCandidatesUseCase] (hide all, keep
  * [KEEP] in YouTube's order, at least [SMALL_FLOOR] small creators), OpenAI ranks up to [RANKED] by
  * title, then (v1.1) all of them are judged by their content ([JudgeContentUseCase]; captions for
@@ -125,7 +127,8 @@ class SearchAiUseCase @Inject constructor(
         if (!settings.observeHasKey(ApiKey.OpenAi).first()) return AppResult.Failure(AppError.NoOpenAiKey)
         if (key.query.isBlank()) return AppResult.Success(Unit)
         val goal = persona.goal?.takeIf { it.isNotBlank() }
-        val cacheKey = Triple(key.normalizedQuery, key.regionsKey, goal?.let(searches::goalHash))
+        val cacheKey =
+            Triple(key.normalizedQuery, key.regionsKey + "|" + key.languages.stored, goal?.let(searches::goalHash))
         val gathered =
             waitingForRank.get(key.personaId, cacheKey)
                 ?: when (val result = gather(key, progress)) {
@@ -159,7 +162,7 @@ class SearchAiUseCase @Inject constructor(
             judge.judge(key.personaId, context, summary, ranked.map { it.candidate }, reading) { done, total ->
                 progress.count(done, total)
             }
-        val kept = JudgeContentUseCase.merge(ranked, verdicts).take(RESULTS)
+        val kept = JudgeContentUseCase.merge(ranked, verdicts, reading, key.languages).take(RESULTS)
         // Everything judged under 40: nothing saved, the old results (if any) stay.
         if (kept.isEmpty()) return AppResult.Failure(AppError.NoResults)
         searches.saveAi(key, gathered.searched, goal, kept)
@@ -169,16 +172,23 @@ class SearchAiUseCase @Inject constructor(
     /** Pre-check, the searches (interleaved by region), own-channel matches, details and the filter. */
     @Suppress("ReturnCount")
     private suspend fun gather(key: SearchKey, progress: BuildProgressReporter): AppResult<Gathered> {
-        checkQuota(MIN_UNITS)?.let { return AppResult.Failure(it) }
-        val searched = searches.searchOrder(key.personaId, key.regions).take(REGIONS)
-        progress.step(BuildStep.SearchingYouTube, total = searched.size)
+        checkQuota(minUnits(key.languages))?.let { return AppResult.Failure(it) }
+        // English only: the query in 2 of the persona's regions; otherwise once per language (at most 3).
+        val plan =
+            PlanLanguageSearches.aiSearch(
+                key.query,
+                key.languages,
+                searches.searchOrder(key.personaId, key.regions),
+                REGIONS
+            )
+        progress.step(BuildStep.SearchingYouTube, total = plan.searches.size)
         val perRegion = mutableListOf<List<String>>()
-        for (region in searched) {
-            when (val result = candidates.search(listOf(key.query), listOf(region))) {
+        for (search in plan.searches) {
+            when (val result = candidates.search(listOf(search))) {
                 is AppResult.Failure -> return result
                 is AppResult.Success -> perRegion += result.value
             }
-            progress.count(perRegion.size, searched.size)
+            progress.count(perRegion.size, plan.searches.size)
         }
         progress.step(BuildStep.CheckingChannels)
         // First of each region, then the second..., keeping YouTube's relevance order.
@@ -208,15 +218,17 @@ class SearchAiUseCase @Inject constructor(
                 is AppResult.Success -> result.value
             }
         val now = clock.now()
-        val fromSearch = filter(details, hidden, rules(key.regions, KEEP, SMALL_FLOOR, now))
-        val fromOwn = filter(own, hidden, rules(key.regions, OwnChannelMatchesUseCase.MAX, 0, now))
-        return AppResult.Success(Gathered(fromSearch + fromOwn, searched))
+        val extra = PlanLanguageSearches.extraCountries(key.languages)
+        val fromSearch = filter(details, hidden, rules(key.regions, extra, KEEP, SMALL_FLOOR, now))
+        val fromOwn = filter(own, hidden, rules(key.regions, extra, OwnChannelMatchesUseCase.MAX, 0, now))
+        return AppResult.Success(Gathered(fromSearch + fromOwn, plan.personaRegions))
     }
 
-    private fun rules(regions: List<Region>, keep: Int, floor: Int, now: kotlin.time.Instant) =
+    private fun rules(regions: List<Region>, extra: List<Region>, keep: Int, floor: Int, now: kotlin.time.Instant) =
         FilterCandidatesUseCase.Rules(
             hideRule = HideRule.HideAll,
             regions = regions,
+            extraCountries = extra,
             keep = keep,
             smallCreatorFloor = floor,
             now = now,
@@ -244,6 +256,16 @@ class SearchAiUseCase @Inject constructor(
 
         /** An AI search doesn't start with less than this left today (it spends 105 to 210). */
         const val MIN_UNITS = 220L
+
+        /** v1.1: an AI search in other languages needs 105 units per language searched. */
+        const val UNITS_PER_LANGUAGE = 105L
+
+        /** Units an AI search needs before it starts: [MIN_UNITS] for English only, else 105 per language. */
+        fun minUnits(languages: ContentLanguages): Long = if (languages.isEnglishOnly) {
+            MIN_UNITS
+        } else {
+            UNITS_PER_LANGUAGE * minOf(languages.groups.size, PlanLanguageSearches.MAX_GROUPS)
+        }
     }
 
     override val nestingOrder = PersonaWork.SEARCH

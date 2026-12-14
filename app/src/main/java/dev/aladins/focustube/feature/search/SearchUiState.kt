@@ -4,6 +4,7 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.BuildProgress
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RecentSearch
@@ -27,6 +28,8 @@ data class SearchUiState(
     val missingKeys: List<ApiKey> = emptyList(),
     /** The persona's regions (the chip and the region sheet). */
     val regions: List<Region> = emptyList(),
+    /** v1.1: the content languages AI search uses (the language chip). */
+    val languages: ContentLanguages = ContentLanguages.ENGLISH,
     val defaultRegions: List<Region> = Region.Defaults,
     val filter: ShortsFilter = ShortsFilter.All,
     /** Null until a search is made (then Recent shows instead of results). */
