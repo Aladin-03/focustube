@@ -259,18 +259,25 @@ time: AI for a persona with a goal and a saved key, otherwise Classic).
 
 ## v1.1 scope (agreed 14 Dec 2026, Milestone 10)
 
-Three additions: AI picks judge videos by what is said in them (captions), content languages
-chosen per search, and the Summarize button. Backup moves to v1.2.
+Four additions: AI picks judge videos by what is said in them (captions), content languages
+chosen per search, the Summarize button, and chapters in the player. Backup moves to v1.2.
 
 ### Judge videos by their content (captions)
 - **For you, Roadmap and AI search** look inside the best videos before showing them, not only at
   the title and description. It matters most on roadmaps, where a video must really teach its
   stage at the right level (Aladin, 14 Dec 2026).
-- **Which videos are read:** the title-based ranking runs as today; then the videos about to be
-  shown are read: on For you the first 12 plus 4 spares, on AI search the top 20, of which the
-  best 15 are kept. "Show more" on For you reads the next 12 the same way (no YouTube units, one
-  OpenAI call, a few seconds). On a roadmap, each stage's 6 to 7 best title matches are read and
-  the 3 to 5 that really teach that stage, at that stage's level, are kept.
+- **Which videos are judged:** the title-based ranking runs as today; then the videos about to
+  be shown are judged: on For you the first 12 plus 4 spares, on AI search the top 20, of which
+  the best 15 are kept. "Show more" on For you judges the next 12 the same way (no YouTube units,
+  a few seconds). On a roadmap, each stage's 6 best title matches are judged and the 3 to 5 that
+  really teach that stage, at that stage's level, are kept.
+- **Captions where YouTube allows, descriptions otherwise** (decided 14 Dec 2026 after stop 1):
+  YouTube blocks caption downloads for the whole home network for over an hour after about 30
+  quick downloads. So each build downloads at most 15 captions (a roadmap: the top 4 per stage),
+  the app never downloads more than about 25 in 10 minutes, and a video already read is never
+  downloaded again. The other videos are judged from their description and chapters. If YouTube
+  blocks captions anyway, everything is judged from descriptions and the app tries one caption
+  again every 30 minutes. The build never fails or waits because of it.
 - **Captions:** a caption track a person wrote is preferred, then an auto-generated one. Language
   order: the video's own language, then English. A video with no captions is judged from its
   description and chapters.
@@ -286,18 +293,19 @@ chosen per search, and the Summarize button. Backup moves to v1.2.
 - **Saved once:** each video's captions and its score (per persona and goal, or per search) are
   saved on the phone, so a video is read only once. Reopening costs nothing. Saved captions
   follow the 30-day rule like other YouTube data.
-- **Fails quietly:** if captions can't be read (YouTube changes something, the phone is offline,
-  OpenAI fails), the list falls back to the title ranking and each unread card shows a small
-  muted note: "Ranked by title". Nothing else breaks and nothing is lost. Picks, roadmaps and
+- **Fails quietly:** if judging fails (OpenAI fails or the phone is offline), the list falls back
+  to the title ranking and each card that wasn't judged shows a small muted note: "Ranked by
+  title". Nothing else breaks and nothing is lost. Picks, roadmaps and
   searches saved before v1.1 show no note.
 - **Cost:** reading captions uses no YouTube units (it doesn't go through the Data API). It adds
   about 2 to 3 OpenAI calls per Refresh or AI search (well under 1 cent) and a few seconds; the status
-  line says "READING THE VIDEOS…". A roadmap build reads more videos (about 25 to 35), so it takes
+  line says "READING THE VIDEOS…". A roadmap build reads more videos (up to 20 captions), so it takes
   longer (about 15 to 30 seconds; fine, Aladin 14 Dec 2026) and about 4 to 5 extra OpenAI calls
   (still about 1 cent).
 - **Step-by-step progress:** while a Refresh, roadmap build or AI search runs, the screen shows
   what is happening now: searching YouTube (2 of 4), checking channels, choosing by title, reading
-  captions (8 of 30), judging the content. Done steps are ticked.
+  captions (8 of 15), judging the content. Done steps are ticked. When captions are blocked, the
+  reading step says "Captions paused by YouTube, using descriptions".
 - "Captions" means the same thing as YouTube's transcript: the transcript YouTube shows is built
   from the video's caption track, whether a person wrote it or YouTube generated it.
 - Known risk: YouTube has no official way to read other people's captions, so the caption reader
@@ -328,6 +336,11 @@ chosen per search, and the Summarize button. Backup moves to v1.2.
 - Applying a different language choice starts a Refresh (For you) or reruns the search, like the
   region chip. Saved picks and searches are kept per language choice: switching back to a choice
   that was saved costs nothing.
+
+### Chapters in the player (added 14 Dec 2026)
+- When a video's description has chapters (the timestamps YouTube turns into chapters), the player
+  shows a **Chapters** list. Tapping a chapter jumps the video there and plays.
+- The chapter playing now is highlighted. No chapters: nothing extra shows. Works offline, 0 units.
 
 ### Summarize (player)
 - A **Summarize** button in the player's actions (needs an OpenAI key; without one it opens the

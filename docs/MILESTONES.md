@@ -18,7 +18,7 @@ Status: update this table as milestones finish.
 | 7 | AI search (with 7.1 fix-ups) | Done |
 | 8 | Persona delete (home page moved to Later) | Done |
 | 9 | Polish and release | Done |
-| 10 | v1.1: content-judged picks, languages, Summarize | Planned (in review) |
+| 10 | v1.1: content-judged picks, languages, Summarize, chapters | Stop 1 done |
 
 ## 1. Foundation
 **Scope:** Gradle project (version catalog, Kotlin, Compose, Hilt, KSP, Spotless/ktlint), app id
@@ -279,18 +279,24 @@ MigrationTest case for 8 -> 9.
 - Unit tests with saved sample answers (manual, auto, none, blocked, empty body, 429).
 
 **Stop 2: Judge content in For you, Roadmap and AI search**
-- `JudgeContentUseCase`, `JudgeContentPrompt`, `content_score`, the For you flow (judge first 16,
-  Show more judges the next 12), the roadmap flow (6 to 7 per stage by title, judged against the
+- `JudgeContentUseCase`, `JudgeContentPrompt`, `content_score`, `CaptionBudget` (15 per build,
+  25 per 10 min, 2 at a time, probe every 30 min after a block, description fallback), the For
+  you flow (judge first 16, Show more judges the next 12), the roadmap flow (6 per stage by title,
+  captions for the top 4, judged against the
   stage and its level, keep 3 to 5), the AI search flow (rank 20, judge 20, keep 15), clickbait cap,
   "Ranked by title" note, status line, step-by-step `BuildProgress` on all three (and Show more), persona delete covers `content_score`.
 - Walk (Guitar, then a throwaway persona): Refresh shows reasons that mention what is said in the
   video; at least one known clickbait-style title is dropped or ranked low; Show more takes a few
   seconds and spends 0 units; reopen and restart spend nothing; with captions forced to fail
-  (debug switch) the list matches title ranking and every card says "Ranked by title"; OpenAI
-  failure keeps the old batch as today. Roadmap "Learn blues guitar licks": every stage's videos
+  (debug switch) every video is still judged from its description, the progress card says
+  "Captions paused by YouTube, using descriptions", and no card says "Ranked by title"; with
+  OpenAI judging forced to fail the list matches title ranking and every new card says "Ranked by
+  title". A Refresh, a roadmap build and an AI search run back to back within 10 minutes never
+  get a 429 (caption downloads per run and per 10 minutes reported). A block, real or simulated,
+  is probed again after 30 minutes and captions come back on. Roadmap "Learn blues guitar licks": every stage's videos
   match that stage's level (no advanced video under Beginner), reasons name what the video
   teaches, and the build finishes in under about 30 s. During every run the progress card ticks
-  through its steps with live counts ("Reading captions 8 of 30"), light and dark screenshots. Units unchanged (about 408 per Refresh,
+  through its steps with live counts ("Reading captions 8 of 15"), light and dark screenshots. Units unchanged (about 408 per Refresh,
   305 to 510 per roadmap); OpenAI calls and tokens per Refresh, Show more, roadmap build and AI
   search reported.
 
@@ -305,11 +311,15 @@ MigrationTest case for 8 -> 9.
   A roadmap built in Hindi · Urdu keeps that choice; changing it on the roadmap rebuilds it.
   Units per Refresh still about 408; AI search per group as planned.
 
-**Stop 4: Summarize, then release v1.1.0**
+**Stop 4: Summarize and chapters, then release v1.1.0**
 - Summarize button and sheet (25), `SummarizeVideoUseCase`, `video_summary`.
+- Chapters card in the player (26), `ParseChaptersUseCase` (shared with the description fallback),
+  tap to jump.
 - Walk: summarize an English video, a Hindi video, a Short and a video with no captions (source
   line says description); second open is instant; no key shows the missing-key screen; offline
-  shows Try again.
+  shows Try again. Chapters: a video with chapters shows the card; tapping a chapter jumps there
+  and plays; the playing chapter is highlighted; a video without chapters shows no card.
+- Staging: run once on the staging build (R8) before the release APK.
 - Release: version 1.1.0, upgrade test from the v1.0.0 release build on the phone keeps every
   persona, channel, Watch later, History, pick, roadmap and search (install over, never
   uninstall), `verifyReleaseHasNoKey`, signed APK, tag and GitHub Release only on Aladin's go

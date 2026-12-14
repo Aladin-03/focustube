@@ -601,24 +601,41 @@ most there).
   track. Returns the spoken language too (used by content languages).
 - **Errors** map to `CaptionResult.None` (no tracks), `Blocked` (empty body, 429, PO token asked
   for, unreadable answer) or `Network`. None of them is shown as an error: the caller falls back.
-  A PO-token track (`exp=xpe` in its URL) is `Blocked` for that video only. The reader rests for
-  1 hour (in memory) only when the whole route looks blocked: a 429, a reCAPTCHA page, the "not a
-  bot" check, or 3 `Blocked` answers in a row (decided 14 Dec 2026).
+  A PO-token track (`exp=xpe` in its URL) is `Blocked` for that video only.
+- **YouTube's download limit (found at stop 1, 14 Dec 2026):** the watch page and track list
+  always worked, but after about 26 to 30 caption downloads within a few minutes YouTube answered
+  429 to every caption download from the whole home network (phone and Mac) for more than 70
+  minutes. So downloads are budgeted (`CaptionBudget`, in memory, app-wide):
+  - at most **15 downloads per build** (For you Refresh, Show more, AI search); a roadmap reads
+    the top **4 per stage** (up to 20 for 5 stages);
+  - at most **25 downloads in any 10 minutes** across the app, **2 at a time**; stop 2 may tune
+    these from the walk, and says so;
+  - saved captions (`video_caption`) never count, and a video is never downloaded twice;
+  - over the budget, the remaining videos are judged from their description and chapters.
+- **When blocked** (a 429, a reCAPTCHA page, the "not a bot" check, or 3 `Blocked` answers in a
+  row): captions are off and every build judges from descriptions. **Every 30 minutes** after the
+  last failure, the next build tries one download as a probe; success turns captions back on.
+  This replaces the fixed 1-hour rest (decided 14 Dec 2026).
+- **Route:** the faster `CachedKey` variant (watch page once per app run, 2 requests per read,
+  full route as fallback) is used.
+- **Spoken language:** auto-dubbed videos list an `asr` track per dub, so the original track is
+  chosen (fixed at stop 1). Urdu and Hinglish videos read as `hi`: captions can't tell Hindi,
+  Urdu and Hinglish apart, which is fine because Hindi · Urdu is one choice.
 - **Trim (`TrimCaptionsUseCase`, pure Kotlin):** the first ~1,500 words, plus 3 samples of ~150
   words from about 40%, 65% and 90% of the length, joined with "[…]". No captions: the description
   (first 1,500 characters) and its chapter lines.
 - **Saved:** `video_caption` (one row per video, trimmed text only, never the whole transcript).
   Kept and removed by the same 30-day rule as `video` rows (`removeStale`). Read through
-  `CaptionRepository` (cache first, 4 reads at a time, the rest rule, a debug-only force-fail
+  `CaptionRepository` (cache first, the budget and block rules above, a debug-only force-fail
   switch). `ContentScoreRepository` and `SummaryRepository` sit beside it in the existing
   `domain/repository` and `data/repository` packages.
-- Reads run in parallel, at most 4 at a time.
 
 ### Content judging (`JudgeContentUseCase`)
 - Input: the persona's goal (For you), the topic plus the stage name and learn line (Roadmap) or
   the query plus goal (AI search), the feedback summary,
   and per video its candidate line (as today) plus the trimmed captions and their source
-  (MANUAL / AUTO / DESCRIPTION).
+  (MANUAL / AUTO / DESCRIPTION). Every video in the judged set is judged: from captions when
+  they were read (or saved), otherwise from its description and chapters (first 1,500 characters).
 - `JudgeContentPrompt` (with a `VERSION`), gpt-6-luna as everywhere (`OpenAiModels`). Videos are
   sent in groups of 8 per call, groups in parallel (so 2 calls for 16, 3 for 20). Each answer:
   `{n, fit 0-100, delivers 0-100, level, reason, languages}`. `delivers` = does the content deliver
@@ -632,23 +649,23 @@ most there).
   older than 30 days are deleted on app start (saved picks, roadmaps and searches keep their own
   reason and checked flag, so nothing visible changes).
 - **For you:** `RefreshPicksUseCase` ranks up to 36 by title as today, runs a first New voice
-  pass on that title order (so page 1's small creators are among those read), then judges the first 16:
-  the best 12 form page 1, the other judged ones lead page 2. `ApplyNewVoiceQuotaUseCase` and the
+  pass on that title order (so page 1's small creators are among those read), then judges the first 16
+  (captions for the first 12 of them, within the budget): the best 12 form page 1, the other judged ones lead page 2. `ApplyNewVoiceQuotaUseCase` and the
   Shorts cap run after judging, on the judged order. "Show more" judges the next 12 unjudged
   (`JudgePicksPageUseCase`, 0 units, about 2 OpenAI calls, in `@ApplicationScope` under the same
   per-persona lock and state as Refresh) before showing the page. Pages already seen never change;
   only pages not shown yet are reordered and re-quota'd, and dropped picks leave the batch.
-- **Roadmap:** `BuildRoadmapUseCase` step 4 asks `AssignRoadmapPrompt` (VERSION bump) for up to 7
-  per stage instead of 3 to 5, then judges each stage's videos against that stage (level fit counts:
+- **Roadmap:** `BuildRoadmapUseCase` step 4 asks `AssignRoadmapPrompt` (VERSION bump) for up to 6
+  per stage instead of 3 to 5 (captions for the top 4 of each stage, the other 2 from descriptions), then judges each stage's videos against that stage (level fit counts:
   a video above or below the stage's level scores low). Each stage keeps its best 3 to 5 by content
   score (first stage wins a video still). A stage with fewer than 3 that pass is filled up to 3
-  only with videos that couldn't be read (title order); a video judged under 40 never shows, even
+  only with videos that couldn't be judged (title order); a video judged under 40 never shows, even
   if the stage ends with 1 or 2 (decided 14 Dec 2026). Judging runs before the save, so a failed
-  build still keeps the old roadmap; a judging failure never fails the build. About 25 to 35 reads
-  and 4 to 5 judge calls per build (`roadmap_video` gets `content_checked`).
+  build still keeps the old roadmap; a judging failure never fails the build. Up to 20 caption
+  downloads and 2 to 5 judge calls (one per stage) per build (`roadmap_video` gets `content_checked`).
 - **AI search:** `SearchAiUseCase` ranks up to 20 by title (`RankSearchPrompt` VERSION bump: 20
-  instead of 15), judges all 20, keeps the best 15.
-- **Fallback:** a video that couldn't be read or judged keeps its title rank and reason, sits after
+  instead of 15), judges all 20 (captions for the top 15, within the budget), keeps the best 15.
+- **Fallback:** a video that couldn't be judged (OpenAI failed for its group) keeps its title rank and reason, sits after
   the judged ones, and gets `content_checked = false`, shown as "Ranked by title" on its card.
   `content_checked` is nullable: null = saved before v1.1, shows no note. If
   every video fails, the list is exactly what v1.0 would have shown.
@@ -688,6 +705,15 @@ most there).
 - **Saved per choice:** `pick_batch.languages`, `roadmap.languages` and `search_cache.languages` (sorted codes, default
   "en"). The search's unique key becomes persona + query + mode + regions + languages; For you shows
   the newest batch for the current choice. `pick.lang` / `search_result.lang` hold the tag.
+
+### Chapters in the player (v1.1, stop 4)
+- `ParseChaptersUseCase` (domain, pure Kotlin) reads chapters from the description the way
+  YouTube does: lines with a timestamp (`0:00`, `1:02:30`) and a title, the first at 0:00, at
+  least 3, in rising order, each at least 10 s long. Otherwise there are no chapters. The same
+  parser feeds the description fallback for judging and Summarize (no second copy).
+- The player shows them when there are any; tapping one calls the player's `seekTo` and plays.
+  The current chapter is worked out from the playback position (already tracked for History).
+  0 units, no network.
 
 ### Summarize (`SummarizeVideoUseCase`)
 - Player action. Gets the saved captions (or reads them now), then one OpenAI call
@@ -736,7 +762,7 @@ Build types (Milestone 9):
 | Build | App id | Signed with | For |
 | --- | --- | --- | --- |
 | debug | `dev.aladins.focustube.debug` | debug key | Development and on-device tests, with its own data (tests: `dev.aladins.focustube.debug.test`) |
-| staging | `dev.aladins.focustube.staging` | debug key | Release settings (R8, not debuggable, profileable): R8 checks and performance numbers |
+| staging | `dev.aladins.focustube.staging` | debug key | Release settings (R8, not debuggable, profileable): R8 checks and performance numbers. Kept, but used only once before each release APK (decided 14 Dec 2026) |
 | release | `dev.aladins.focustube` | release keystore | The real app on Aladin's and others' phones; published as GitHub Releases (`RELEASING.md`) |
 | releaseMove | `dev.aladins.focustube` | release keystore | One-off helper, never shared: release but debuggable, so `run-as` can copy data into or out of the real app (`RELEASING.md`) |
 Version: `versionName` in `defaultConfig`; `versionCode` = major x 10000 + minor x 100 + patch
