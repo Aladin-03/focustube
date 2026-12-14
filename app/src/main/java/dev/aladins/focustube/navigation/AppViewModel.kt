@@ -5,12 +5,15 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.domain.model.ApiKey
 import dev.aladins.focustube.domain.model.Persona
+import dev.aladins.focustube.domain.repository.CaptionRepository
 import dev.aladins.focustube.domain.repository.ChannelRepository
+import dev.aladins.focustube.domain.repository.ContentScoreRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
 import dev.aladins.focustube.domain.repository.PicksRepository
 import dev.aladins.focustube.domain.repository.RelevanceRepository
 import dev.aladins.focustube.domain.repository.SearchRepository
 import dev.aladins.focustube.domain.repository.SettingsRepository
+import dev.aladins.focustube.domain.repository.SummaryRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +40,8 @@ sealed interface AppUiState {
 
 /**
  * Activity-level state: which persona is current, or whether the keys welcome or Welcome is needed. On start it also
- * drops saved searches, picks batches and unfollowed channels older than 30 days (YouTube API policy).
+ * drops saved searches, picks batches, unfollowed channels, captions, content scores and summaries older than
+ * 30 days (YouTube API policy).
  */
 @HiltViewModel
 class AppViewModel @Inject constructor(
@@ -46,7 +50,10 @@ class AppViewModel @Inject constructor(
     channels: ChannelRepository,
     relevance: RelevanceRepository,
     picks: PicksRepository,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    captions: CaptionRepository,
+    contentScores: ContentScoreRepository,
+    summaries: SummaryRepository
 ) : ViewModel() {
     val uiState: StateFlow<AppUiState> =
         combine(
@@ -75,8 +82,11 @@ class AppViewModel @Inject constructor(
             if (anyPersona) settings.setKeysIntroSeen()
         }
         viewModelScope.launch {
-            // Picks first, so their videos can go in the same start's video cleanup.
+            // Picks and summaries first, so their videos can go in the same start's video cleanup.
             picks.removeStale()
+            summaries.removeStale()
+            captions.removeStale()
+            contentScores.removeStale()
             searches.removeStale()
             channels.removeStale()
             relevance.removeStale()

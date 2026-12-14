@@ -7,7 +7,9 @@ import dagger.hilt.components.SingletonComponent
 import dev.aladins.focustube.data.local.database.RoomTransactionRunner
 import dev.aladins.focustube.data.local.database.TransactionRunner
 import dev.aladins.focustube.data.repository.DefaultCandidateRepository
+import dev.aladins.focustube.data.repository.DefaultCaptionRepository
 import dev.aladins.focustube.data.repository.DefaultChannelRepository
+import dev.aladins.focustube.data.repository.DefaultContentScoreRepository
 import dev.aladins.focustube.data.repository.DefaultFeedbackRepository
 import dev.aladins.focustube.data.repository.DefaultHiddenChannelRepository
 import dev.aladins.focustube.data.repository.DefaultHistoryRepository
@@ -18,10 +20,13 @@ import dev.aladins.focustube.data.repository.DefaultRelevanceRepository
 import dev.aladins.focustube.data.repository.DefaultRoadmapRepository
 import dev.aladins.focustube.data.repository.DefaultSearchRepository
 import dev.aladins.focustube.data.repository.DefaultSettingsRepository
+import dev.aladins.focustube.data.repository.DefaultSummaryRepository
 import dev.aladins.focustube.data.repository.DefaultVideoRepository
 import dev.aladins.focustube.data.repository.DefaultWatchLaterRepository
 import dev.aladins.focustube.domain.repository.CandidateRepository
+import dev.aladins.focustube.domain.repository.CaptionRepository
 import dev.aladins.focustube.domain.repository.ChannelRepository
+import dev.aladins.focustube.domain.repository.ContentScoreRepository
 import dev.aladins.focustube.domain.repository.FeedbackRepository
 import dev.aladins.focustube.domain.repository.HiddenChannelRepository
 import dev.aladins.focustube.domain.repository.HistoryRepository
@@ -32,6 +37,7 @@ import dev.aladins.focustube.domain.repository.RelevanceRepository
 import dev.aladins.focustube.domain.repository.RoadmapRepository
 import dev.aladins.focustube.domain.repository.SearchRepository
 import dev.aladins.focustube.domain.repository.SettingsRepository
+import dev.aladins.focustube.domain.repository.SummaryRepository
 import dev.aladins.focustube.domain.repository.VideoRepository
 import dev.aladins.focustube.domain.repository.WatchLaterRepository
 
@@ -83,4 +89,13 @@ interface RepositoryModule {
 
     @Binds
     fun bindRoadmapRepository(impl: DefaultRoadmapRepository): RoadmapRepository
+
+    @Binds
+    fun bindCaptionRepository(impl: DefaultCaptionRepository): CaptionRepository
+
+    @Binds
+    fun bindContentScoreRepository(impl: DefaultContentScoreRepository): ContentScoreRepository
+
+    @Binds
+    fun bindSummaryRepository(impl: DefaultSummaryRepository): SummaryRepository
 }
