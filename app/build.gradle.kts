@@ -29,7 +29,7 @@ val keystoreProperties =
     }
 
 /** The app's version. Bump it for every release. */
-val appVersion = "1.0.0"
+val appVersion = "1.1.0"
 
 /** "1.2.3" -> 10203. Each part must stay under 100 (minor, patch) so codes keep rising. */
 fun versionCodeOf(version: String): Int {

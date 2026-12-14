@@ -1,4 +1,4 @@
-# FocusTube v1 milestones
+# FocusTube milestones
 
 Built in this order. Each milestone: plan -> approval -> build on a branch -> test on the
 connected phone -> report -> Aladin tests -> merge to `main`. See `CLAUDE.md`.
@@ -18,6 +18,7 @@ Status: update this table as milestones finish.
 | 7 | AI search (with 7.1 fix-ups) | Done |
 | 8 | Persona delete (home page moved to Later) | Done |
 | 9 | Polish and release | Done |
+| 10 | v1.1: content-judged picks, languages, Summarize, chapters | Done (v1.1.0, 14 Dec 2026) |
 
 ## 1. Foundation
 **Scope:** Gradle project (version catalog, Kotlin, Compose, Hilt, KSP, Spotless/ktlint), app id
@@ -257,9 +258,93 @@ merged 5 Dec 2026; released as `v1.0.0` (GitHub Release). Aladin's phone moved t
 - The release APK installs on a second phone. A GitHub release `v1.0.0` has the APK attached and
   no secret in the repo or the release.
 
+## 10. v1.1: Content-judged picks, languages, Summarize
+Planned 14 Dec 2026 (outline for Aladin's review; no prompt yet). Branch `m10-v1.1`, from `main`
+at v1.0.0. Released as `v1.1.0`. Phone only, 100% text size. Backup moves to v1.2.
+Room v9 (auto-migration: 3 new tables, new columns with defaults, the search key index), with a
+MigrationTest case for 8 -> 9.
+
+**Stop 1: Caption reader proof (decides whether we go on)**
+- Check youtube-transcript-api's current source for the route, then build `CaptionReader`,
+  `PickCaptionTrackUseCase`, `TrimCaptionsUseCase`, `video_caption` and Room v9.
+- A debug-only receiver reads a list of video ids on the phone and prints a table (no text):
+  found / none / blocked, manual or auto, language, words, milliseconds.
+- Walk: about 30 real videos picked to cover English, Hindi, Urdu, Hinglish, Spanish, Shorts,
+  music with no captions and a live replay. Report the success rate and speed.
+- **Gate:** a video counts against the reader only when YouTube lists a caption track for it but
+  the text can't be fetched or parsed, or the request is blocked (`contentDetails.caption` misses
+  auto captions, so it isn't the measure; videos with no tracks don't count). If fewer than about
+  7 in 10 of the counted videos are read, or one read takes more than about 2 s, stop and discuss
+  (the fallback route is description-only judging).
+- Unit tests with saved sample answers (manual, auto, none, blocked, empty body, 429).
+
+**Stop 2: Judge content in For you, Roadmap and AI search**
+- `JudgeContentUseCase`, `JudgeContentPrompt`, `content_score`, `CaptionBudget` (15 per build,
+  25 per 10 min, 2 at a time, probe every 30 min after a block, description fallback), the For
+  you flow (judge first 16, Show more judges the next 12), the roadmap flow (6 per stage by title,
+  captions for the top 4, judged against the
+  stage and its level, keep 3 to 5), the AI search flow (rank 20, judge 20, keep 15), clickbait cap,
+  "Ranked by title" note, status line, step-by-step `BuildProgress` on all three (and Show more), persona delete covers `content_score`.
+- Walk (Guitar, then a throwaway persona): Refresh shows reasons that mention what is said in the
+  video; at least one known clickbait-style title is dropped or ranked low; Show more takes a few
+  seconds and spends 0 units; reopen and restart spend nothing; with captions forced to fail
+  (debug switch) every video is still judged from its description, the progress card says
+  "Captions paused by YouTube, using descriptions", and no card says "Ranked by title"; with
+  OpenAI judging forced to fail the list matches title ranking and every new card says "Ranked by
+  title". A Refresh, a roadmap build and an AI search run back to back within 10 minutes never
+  get a 429 (caption downloads per run and per 10 minutes reported). A block, real or simulated,
+  is probed again after 30 minutes and captions come back on. Roadmap "Learn blues guitar licks": every stage's videos
+  match that stage's level (no advanced video under Beginner), reasons name what the video
+  teaches, and the build finishes in under about 30 s. During every run the progress card ticks
+  through its steps with live counts ("Reading captions 8 of 15"), light and dark screenshots. Units unchanged (about 408 per Refresh,
+  305 to 510 per roadmap); OpenAI calls and tokens per Refresh, Show more, roadmap build and AI
+  search reported.
+
+**Stop 3: Content languages** (plus two stop 2 fixes: the caption block state saved across
+restarts, and a thin For you Refresh topped up to 12 without clickbait)
+- Language chip + sheet (24) on For you, Roadmap (20, 21) and AI search, `ContentLanguages`, per-language search with `relevanceLanguage`,
+  language countries (IN, PK for Hindi · Urdu), `DetectLanguageUseCase`, language tags, saved
+  batches and searches keyed by languages, remembered choice per persona.
+- Walk: For you with English + Hindi · Urdu gives a mix with HI / HI+EN tags and Indian or
+  Pakistani creators even though the persona's regions don't include them; English only shows no
+  tags and matches stop 2; switching back to a saved choice spends nothing; restart remembers the
+  choice. AI search "guitar chords" in Hindi · Urdu only shows Hindi or Urdu videos (Hinglish allowed).
+  A roadmap built in Hindi · Urdu keeps that choice; changing it on the roadmap rebuilds it.
+  Units per Refresh still about 408; AI search per group as planned.
+- **Done 14 Dec 2026**, with these fix-ups after the walk: the judge gives no language when a
+  description doesn't make it clear; videos whose YouTube audio language wasn't chosen are dropped
+  before ranking; a non-English AI search also searches the query written in that language; English
+  only never drops by language; unclear-language videos rank after confirmed ones when English
+  isn't chosen; a roadmap stage has at most 2 Shorts and 2 videos per channel.
+
+**Stop 4: Summarize and chapters, then release v1.1.0**
+- Summarize button and sheet (25), `SummarizeVideoUseCase`, `video_summary`.
+- Chapters card in the player (26), `ParseChaptersUseCase` (shared with the description fallback),
+  tap to jump.
+- Walk: summarize an English video, a Hindi video, a Short and a video with no captions (source
+  line says description); second open is instant; no key shows the missing-key screen; offline
+  shows Try again. Chapters: a video with chapters shows the card; tapping a chapter jumps there
+  and plays; the playing chapter is highlighted; a video without chapters shows no card.
+- Staging: run once on the staging build (R8) before the release APK.
+- Release: version 1.1.0, upgrade test from the v1.0.0 release build on the phone keeps every
+  persona, channel, Watch later, History, pick, roadmap and search (install over, never
+  uninstall), `verifyReleaseHasNoKey`, signed APK, tag and GitHub Release only on Aladin's go
+  (`RELEASING.md`).
+- **Done 14 Dec 2026**, released as v1.1.0. Walk fix-ups: "Captions paused by YouTube" shows only
+  when YouTube held captions back; the OpenAI key texts name Summarize. YouTube's caption block was
+  still on, so every walk summary came from the description. On-device tests: call counts by type
+  (the judge's calls), and a blank `KeepInFrontActivity` kept open for every test against the
+  phone's app freezer; 88 of 88 pass. Staging walked in part (Aladin's call). Upgrade of the real
+  app from v1.0.0: backup with the v1.0.0 `releaseMove`, `install -r`, all 19 old tables kept their
+  row counts, database 8 -> 9, keys kept.
+
+**Acceptance (whole milestone):** the four walks above pass; `lintDebug` and
+`testDebugUnitTest` pass; on-device tests run with `am instrument` (never uninstalling); the 8 -> 9
+MigrationTest passes; the persona-tables test includes `content_score`; no key in any commit.
+
 ## Later (not planned yet)
 - **Home page changes:** Aladin will describe them after using the app. They get their own plan.
-- v1.1: Summarize button in the player, Backup export / import.
+- v1.2: Backup export / import to a file (moved from v1.1 on 14 Dec 2026).
 - **Picture guides:** screenshots in the two "How to get it" guides (cropped, nothing private
   showing). v1 ships them as text only.
 - Siblings / parent PIN, landing page.

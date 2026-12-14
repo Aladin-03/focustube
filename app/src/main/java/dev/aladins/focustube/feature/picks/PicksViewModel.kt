@@ -6,7 +6,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.HiddenSet
+import dev.aladins.focustube.domain.model.LanguageView
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.PickBatch
@@ -47,7 +49,7 @@ import kotlinx.coroutines.launch
 /**
  * Picks tab for the current persona. Everything shown comes from the saved batch: reopening the
  * tab or restarting the app costs nothing. Only Find picks, Refresh, Try again and applying a
- * different region choice start a Refresh (about 408 units and 2 OpenAI calls). Watched,
+ * different region choice (or, v1.1, a content-language choice with no saved batch) start a Refresh (about 408 units and 2 OpenAI calls). Watched,
  * completed, thumbed-down and hidden-channel picks drop out the moment that happens.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -72,15 +74,29 @@ class PicksViewModel @Inject constructor(
 
     private val persona = personas.observeCurrent().filterNotNull()
 
-    /** The newest batch, how many pages are open, and what is hidden: the cards on screen. */
-    private data class BatchView(val batch: PickBatch?, val pagesShown: Int, val hidden: HiddenSet)
+    /**
+     * The newest batch for the persona's content languages, how many pages are open, and what is
+     * hidden: the cards on screen.
+     */
+    private data class BatchView(
+        val batch: PickBatch?,
+        val pagesShown: Int,
+        val hidden: HiddenSet,
+        val languages: ContentLanguages
+    )
 
     private val batchView: Flow<BatchView> = persona.flatMapLatest { p ->
-        combine(picks.observeLatest(p.id), observeHidden(p.id), ::Pair).flatMapLatest { (batch, hidden) ->
-            if (batch == null) {
-                flowOf(BatchView(null, 1, hidden))
-            } else {
-                picks.observePagesShown(p.id, batch.id).map { BatchView(batch, it, hidden) }
+        personas.observeLanguages(p.id, LanguageView.Picks).flatMapLatest { languages ->
+            combine(
+                picks.observeLatest(p.id, languages),
+                observeHidden(p.id),
+                ::Pair
+            ).flatMapLatest { (batch, hidden) ->
+                if (batch == null) {
+                    flowOf(BatchView(null, 1, hidden, languages))
+                } else {
+                    picks.observePagesShown(p.id, batch.id).map { BatchView(batch, it, hidden, languages) }
+                }
             }
         }
     }
@@ -130,6 +146,7 @@ class PicksViewModel @Inject constructor(
             goal = p.goal,
             missingKeys = missing,
             regions = p.regions,
+            languages = view.languages,
             defaultRegions = defaults,
             hasBatch = view.batch != null,
             savedAt = view.batch?.createdAt,
@@ -138,6 +155,8 @@ class PicksViewModel @Inject constructor(
             isBatchUsedUp = list?.isBatchUsedUp == true,
             isGoalChanged = view.batch != null && goalHash != null && view.batch.goalHash != goalHash,
             isRefreshing = run.isRunning,
+            progress = run.progress,
+            isShowingMore = run.isShowMore,
             error = run.error?.takeIf { it != AppError.QuotaExceeded },
             isLimitReached = exhausted || run.error == AppError.QuotaExceeded,
             watchLaterIds = m.watchLater,
@@ -159,13 +178,15 @@ class PicksViewModel @Inject constructor(
         refresh.launch(state.personaId)
     }
 
-    /** "Show more": the next page of the saved batch (0 units, 0 OpenAI calls). */
+    /**
+     * "Show more": the next page of the saved batch, judged by its content first (0 units, about 2
+     * OpenAI calls), in the background under the same per-persona lock as Refresh.
+     */
     fun onShowMore() {
+        if (uiState.value.isRefreshing) return
         viewModelScope.launch {
-            val p = persona.first()
-            val view = batchView.first()
-            val batch = view.batch ?: return@launch
-            picks.setPagesShown(p.id, batch.id, buildList.nextPagesShown(batch, view.hidden, view.pagesShown))
+            val batch = batchView.first().batch ?: return@launch
+            refresh.launchShowMore(persona.first().id, batch.id)
         }
     }
 
@@ -221,6 +242,22 @@ class PicksViewModel @Inject constructor(
             if (regions == p.regions) return@launch
             personas.setRegions(p.id, regions)
             refresh.launch(p.id)
+        }
+    }
+
+    /**
+     * Saves the persona's content languages for For you (v1.1). A choice with a saved batch shows
+     * it (0 units); otherwise a Refresh starts with it.
+     */
+    fun onLanguagesApply(languages: ContentLanguages) {
+        viewModelScope.launch {
+            val p = persona.first()
+            if (languages == personas.observeLanguages(p.id, LanguageView.Picks).first()) return@launch
+            personas.setLanguages(p.id, LanguageView.Picks, languages)
+            val state = uiState.value
+            if (picks.observeLatest(p.id, languages).first() == null && state.canRefresh && state.hasGoal) {
+                refresh.launch(p.id)
+            }
         }
     }
 

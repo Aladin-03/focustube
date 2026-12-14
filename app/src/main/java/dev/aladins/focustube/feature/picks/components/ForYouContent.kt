@@ -45,13 +45,18 @@ import dev.aladins.focustube.core.designsystem.components.ThumbButton
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.BuildProgressCard
+import dev.aladins.focustube.core.ui.ContentLanguagesChip
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
+import dev.aladins.focustube.core.ui.LanguageSheet
+import dev.aladins.focustube.core.ui.LanguageTag
 import dev.aladins.focustube.core.ui.PickOptions
 import dev.aladins.focustube.core.ui.PickOptionsSheet
 import dev.aladins.focustube.core.ui.RegionSheet
 import dev.aladins.focustube.core.ui.VideoLevelMeter
 import dev.aladins.focustube.core.ui.WatchLaterPill
+import dev.aladins.focustube.core.ui.buildStatusText
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.core.ui.videoMetaDetails
@@ -70,6 +75,7 @@ import kotlin.time.Clock
 fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier = Modifier) {
     val spacing = FocusTubeTheme.spacing
     var showRegions by rememberSaveable { mutableStateOf(false) }
+    var showLanguages by rememberSaveable { mutableStateOf(false) }
     var optionsFor by remember { mutableStateOf<Pick?>(null) }
     val now = remember(state.savedAt) { Clock.System.now() }
 
@@ -93,7 +99,13 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
         verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         item(key = "header") {
-            Header(state, onRegions = { showRegions = true }, onRefresh = actions.onRefresh, now = now)
+            Header(
+                state,
+                onRegions = { showRegions = true },
+                onLanguages = { showLanguages = true },
+                onRefresh = actions.onRefresh,
+                now = now
+            )
         }
         if (state.isLimitReached) item(key = "limit") { LimitNote() }
         if (state.isGoalChanged) {
@@ -115,7 +127,7 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
                 )
             }
         }
-        if (!state.hasBatch && state.isRefreshing) {
+        if (!state.hasBatch && state.isRefreshing && state.progress == null) {
             item(key = "finding") {
                 Box(Modifier.fillMaxWidth().padding(spacing.xxxl), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -134,7 +146,10 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
         }
         if (state.hasBatch) {
             item(key = "footer") {
-                if (state.hasMore) {
+                val showingMore = state.progress?.takeIf { state.isShowingMore }
+                if (showingMore != null) {
+                    BuildProgressCard(showingMore)
+                } else if (state.hasMore) {
                     SecondaryButton(
                         text = stringResource(R.string.action_show_more),
                         onClick = actions.onShowMore,
@@ -165,6 +180,16 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
             onDismiss = { showRegions = false }
         )
     }
+    if (showLanguages) {
+        LanguageSheet(
+            selected = state.languages,
+            onApply = {
+                showLanguages = false
+                actions.onLanguagesApply(it)
+            },
+            onDismiss = { showLanguages = false }
+        )
+    }
     optionsFor?.let { pick ->
         PickOptionsSheet(
             options =
@@ -184,7 +209,13 @@ fun ForYouContent(state: PicksUiState, actions: PicksActions, modifier: Modifier
 }
 
 @Composable
-private fun Header(state: PicksUiState, onRegions: () -> Unit, onRefresh: () -> Unit, now: kotlin.time.Instant) {
+private fun Header(
+    state: PicksUiState,
+    onRegions: () -> Unit,
+    onLanguages: () -> Unit,
+    onRefresh: () -> Unit,
+    now: kotlin.time.Instant
+) {
     val spacing = FocusTubeTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         state.goal?.let {
@@ -195,13 +226,13 @@ private fun Header(state: PicksUiState, onRegions: () -> Unit, onRefresh: () -> 
                 maxLines = 2
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.picks_title),
-                style = FocusTubeTheme.typography.section,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f).semantics { heading() }
-            )
+        Text(
+            text = stringResource(R.string.picks_title),
+            style = FocusTubeTheme.typography.section,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() }
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             RegionChip(
                 regionCodes = state.regions.map { it.code },
                 onClick = onRegions,
@@ -214,10 +245,13 @@ private fun Header(state: PicksUiState, onRegions: () -> Unit, onRefresh: () -> 
                     )
                 )
             )
+            ContentLanguagesChip(state.languages, onClick = onLanguages)
         }
         val status =
             when {
-                state.isRefreshing -> stringResource(R.string.picks_finding)
+                state.isRefreshing ->
+                    state.progress?.let { buildStatusText(it, stringResource(R.string.picks_finding)) }
+                        ?: stringResource(R.string.picks_finding)
 
                 state.savedAt != null ->
                     pluralStringResource(
@@ -235,6 +269,8 @@ private fun Header(state: PicksUiState, onRegions: () -> Unit, onRefresh: () -> 
             refreshEnabled = state.canRefresh,
             refreshDescription = stringResource(R.string.picks_refresh_description)
         )
+        // A Refresh's steps under the status line; Show more draws its own at the bottom.
+        state.progress?.takeIf { !state.isShowingMore }?.let { BuildProgressCard(it) }
     }
 }
 
@@ -257,6 +293,7 @@ private fun PickItem(
     modifier: Modifier = Modifier
 ) {
     val video = pick.video
+    val languageTag = state.languages.tagLabel(pick.lang)
     PickCard(
         title = video.title,
         channel = video.channelTitle,
@@ -266,16 +303,21 @@ private fun PickItem(
         onClick = { actions.onOpenVideo(video.id) },
         modifier = modifier,
         tags =
-            if (pick.isNewVoice || video.isShort) {
+            if (pick.isNewVoice || video.isShort || languageTag != null) {
                 {
                     if (pick.isNewVoice) Tag(stringResource(R.string.tag_new_voice), TagStyle.NewVoice)
                     if (video.isShort) Tag(stringResource(R.string.tag_short), TagStyle.Short)
+                    languageTag?.let { LanguageTag(it) }
                 }
             } else {
                 null
             },
         reason = {
-            ReasonBox(reason = pick.reason, level = pick.level?.let { level -> { VideoLevelMeter(level) } })
+            ReasonBox(
+                reason = pick.reason,
+                note = stringResource(R.string.ranked_by_title).takeIf { pick.contentChecked == false },
+                level = pick.level?.let { level -> { VideoLevelMeter(level) } }
+            )
         },
         actions = {
             ThumbButton(

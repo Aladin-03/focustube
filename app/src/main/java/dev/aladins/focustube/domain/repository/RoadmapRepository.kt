@@ -3,6 +3,7 @@ package dev.aladins.focustube.domain.repository
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.AssignedVideo
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.PlannedStage
 import dev.aladins.focustube.domain.model.Region
@@ -27,11 +28,19 @@ interface RoadmapRepository {
      */
     suspend fun searchOrder(roadmapId: Long?, regions: List<Region>): List<Region>
 
-    /** OpenAI plans 2 to 5 stages, in order, for the topic (too few: [AppError.TooFewStages]). */
-    suspend fun plan(topic: String, goal: String, feedback: FeedbackSummary): AppResult<List<PlannedStage>>
+    /**
+     * OpenAI plans 2 to 5 stages, in order, for the topic (too few: [AppError.TooFewStages]). Unless
+     * [languages] is English only, the stages' search phrases take its groups in turn.
+     */
+    suspend fun plan(
+        topic: String,
+        goal: String,
+        feedback: FeedbackSummary,
+        languages: ContentLanguages
+    ): AppResult<List<PlannedStage>>
 
     /**
-     * OpenAI assigns up to 5 [candidates] to each stage, best first; a video is in one stage only
+     * OpenAI assigns up to 6 [candidates] to each stage, best first; a video is in one stage only
      * (the first wins). [foundFor]: the stage index (0-based) whose search found each candidate.
      */
     suspend fun assign(
@@ -43,8 +52,9 @@ interface RoadmapRepository {
 
     /**
      * Saves a build in one transaction: a new roadmap, or roadmap [roadmapId] rebuilt in place,
-     * keeping the Done tick of each stage whose name it had before. [searches] advances its region
-     * turn. Returns the roadmap id.
+     * keeping the Done tick of each stage whose name it had before. [searches] (those in the
+     * persona's regions) advances its region turn; [languages] is the choice it was built with.
+     * Returns the roadmap id.
      */
     suspend fun save(
         personaId: Long,
@@ -53,7 +63,8 @@ interface RoadmapRepository {
         regions: List<Region>,
         stages: List<PlannedStage>,
         videos: List<List<AssignedVideo>>,
-        searches: Int
+        searches: Int,
+        languages: ContentLanguages
     ): Long
 
     /** Ticks a stage Done (it collapses) or not (it opens again). */

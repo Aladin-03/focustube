@@ -1,6 +1,7 @@
 package dev.aladins.focustube.feature.search.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,29 +25,32 @@ import dev.aladins.focustube.core.designsystem.components.ReasonBox
 import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.BuildProgressCard
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
 import dev.aladins.focustube.core.ui.PickOptions
 import dev.aladins.focustube.core.ui.PickOptionsSheet
 import dev.aladins.focustube.core.ui.VideoLevelMeter
 import dev.aladins.focustube.core.ui.VideoListItem
+import dev.aladins.focustube.core.ui.buildStatusText
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.core.ui.oneLine
+import dev.aladins.focustube.domain.model.BuildProgress
+import dev.aladins.focustube.domain.model.BuildStep
 import dev.aladins.focustube.domain.model.SearchResult
 import dev.aladins.focustube.domain.model.Video
-import dev.aladins.focustube.domain.usecase.AiSearchStep
 import dev.aladins.focustube.feature.search.SearchActions
 import dev.aladins.focustube.feature.search.SearchUiState
 import kotlin.time.Instant
 
-/** "SEARCHING…" / "RANKING…" while an AI search runs. */
+/** "SEARCHING…", "RANKING…", then "READING THE VIDEOS…" while an AI search runs. */
 @Composable
-fun aiStepText(step: AiSearchStep): String = stringResource(
-    when (step) {
-        AiSearchStep.Searching -> R.string.search_ai_searching
-        AiSearchStep.Ranking -> R.string.search_ai_ranking
-    }
+fun aiStepText(progress: BuildProgress): String = buildStatusText(
+    progress,
+    stringResource(
+        if (progress.current == BuildStep.ChoosingByTitle) R.string.search_ai_ranking else R.string.search_ai_searching
+    )
 )
 
 /**
@@ -62,10 +66,10 @@ fun AiResultsList(state: SearchUiState, actions: SearchActions, now: Instant, mo
     val boxPadding = Modifier.padding(horizontal = spacing.screenHorizontal, vertical = spacing.sm)
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = spacing.xxl)) {
         item {
-            val step = state.aiStep
+            val progress = state.aiProgress
             StatusLine(
-                text = if (step != null) {
-                    aiStepText(step)
+                text = if (progress != null) {
+                    aiStepText(progress)
                 } else {
                     pluralStringResource(
                         R.plurals.search_results_saved,
@@ -80,6 +84,7 @@ fun AiResultsList(state: SearchUiState, actions: SearchActions, now: Instant, mo
                 modifier = Modifier.padding(start = spacing.screenHorizontal, end = spacing.xs)
             )
         }
+        state.aiProgress?.let { progress -> item(key = "progress") { BuildProgressCard(progress, boxPadding) } }
         if (state.goalChanged) {
             item { InfoBox(text = stringResource(R.string.search_goal_changed), modifier = boxPadding) }
         }
@@ -148,26 +153,32 @@ private fun AiSearchRow(
         onToggleComplete = { actions.onToggleComplete(video) },
         isNewVoice = result.isNewVoice,
         isYourChannel = video.channelId in state.followedChannelIds,
+        languageTag = state.languages.tagLabel(result.lang),
         below = result.reason?.let { reason ->
             {
-                ReasonBox(reason = reason, level = result.level?.let { level -> { VideoLevelMeter(level) } })
+                ReasonBox(
+                    reason = reason,
+                    note = stringResource(R.string.ranked_by_title).takeIf { result.contentChecked == false },
+                    level = result.level?.let { level -> { VideoLevelMeter(level) } }
+                )
             }
         },
         onMore = onMore
     )
 }
 
-/** While the first copy of an AI search runs: the step and a spinner. */
+/** While the first copy of an AI search runs: the status line and the step-by-step progress (or a spinner). */
 @Composable
-fun AiSearching(step: AiSearchStep?, modifier: Modifier = Modifier) {
+fun AiSearching(progress: BuildProgress?, modifier: Modifier = Modifier) {
     val spacing = FocusTubeTheme.spacing
     Box(modifier.fillMaxSize()) {
-        if (step != null) {
-            StatusLine(
-                text = aiStepText(step),
-                modifier = Modifier.padding(horizontal = spacing.screenHorizontal)
-            )
+        if (progress != null) {
+            Column(Modifier.padding(horizontal = spacing.screenHorizontal)) {
+                StatusLine(text = aiStepText(progress))
+                BuildProgressCard(progress)
+            }
+        } else {
+            CircularProgressIndicator(Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
         }
-        CircularProgressIndicator(Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
     }
 }

@@ -12,8 +12,10 @@ import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.di.ApplicationScope
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.HiddenSet
 import dev.aladins.focustube.domain.model.HideRule
+import dev.aladins.focustube.domain.model.LanguageView
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RecentSearch
@@ -113,13 +115,19 @@ class SearchViewModel @Inject constructor(
             }
         }.distinctUntilChanged()
 
+    /** v1.1: the content languages AI search uses, remembered per persona. */
+    private val languages: Flow<ContentLanguages> =
+        persona.flatMapLatest { personas.observeLanguages(it.id, LanguageView.Search) }.distinctUntilChanged()
+
     private val saved = submitted.flatMapLatest { key -> if (key == null) flowOf(null) else searches.observe(key) }
 
     private val recent =
-        combine(persona, mode, ::Pair).flatMapLatest { (p, m) ->
+        combine(persona, mode, languages, ::Triple).flatMapLatest { (p, m, langs) ->
             val regionsKey = p.regions.map { it.code }.sorted()
+            // AI: only searches in the current content languages (a tap reopens them for free).
+            val wanted = if (m == SearchMode.Ai) langs else ContentLanguages.ENGLISH
             searches.observeRecent(p.id, m).map { list ->
-                list.filter { it.regions.map { r -> r.code }.sorted() == regionsKey }
+                list.filter { it.regions.map { r -> r.code }.sorted() == regionsKey && it.languages == wanted }
             }
         }
 
@@ -142,9 +150,19 @@ class SearchViewModel @Inject constructor(
             combine(submitted, saved, filter, ::Triple),
             combine(request, recent.onStart { emit(emptyList()) }, local, ::Triple),
             combine(library, mode, combine(missingClassic, missingAi, ::Pair), ::Triple),
-            ai
-        ) { (p, defaults, q), (key, savedSearch, filterValue), (req, rec, l), (marks, m, missing), extras ->
-            val classic = buildState(p, defaults, q, key, savedSearch, filterValue, req, rec).copy(marks = marks)
+            combine(ai, languages.onStart { emit(ContentLanguages.ENGLISH) }, ::Pair)
+        ) { (p, defaults, q), (key, savedSearch, filterValue), (req, rec, l), (marks, m, missing), (extras, langs) ->
+            val classic =
+                buildState(
+                    p,
+                    defaults,
+                    q,
+                    key,
+                    savedSearch,
+                    filterValue,
+                    req,
+                    rec
+                ).copy(marks = marks, languages = langs)
             if (m == SearchMode.Classic) {
                 classic.copy(missingKeys = missing.first)
             } else {
@@ -243,7 +261,7 @@ class SearchViewModel @Inject constructor(
     fun onRecentRemove(recent: RecentSearch) {
         viewModelScope.launch {
             val p = currentPersona() ?: return@launch
-            searches.remove(SearchKey(p.id, recent.query, currentMode(), recent.regions))
+            searches.remove(SearchKey(p.id, recent.query, currentMode(), recent.regions, recent.languages))
         }
     }
 
@@ -254,6 +272,17 @@ class SearchViewModel @Inject constructor(
             val p = currentPersona() ?: return@launch
             personas.setRegions(p.id, regions)
             if (submitted.value != null) search(p.id, regions, refresh = false)
+        }
+    }
+
+    /** v1.1: saves the persona's content languages for AI search; an open AI search runs again with them. */
+    fun onLanguagesApply(choice: ContentLanguages) {
+        viewModelScope.launch {
+            val p = currentPersona() ?: return@launch
+            if (choice == languages.first()) return@launch
+            personas.setLanguages(p.id, LanguageView.Search, choice)
+            val open = submitted.value
+            if (open != null && open.mode == SearchMode.Ai) search(p.id, open.regions, refresh = false)
         }
     }
 
@@ -314,7 +343,7 @@ class SearchViewModel @Inject constructor(
     private suspend fun clearAiNetworkError() {
         val p = currentPersona() ?: return
         val run = searchAi.observe(p.id).first()
-        if (run.step != null || run.error != AppError.Network) return
+        if (run.isRunning || run.error != AppError.Network) return
         searchAi.clearError(p.id) { it == AppError.Network }
         val key = submitted.value ?: return
         val failed = run.key ?: return
@@ -333,7 +362,9 @@ class SearchViewModel @Inject constructor(
     private suspend fun search(personaId: Long, regions: List<Region>, refresh: Boolean, mode: SearchMode? = null) {
         val text = query.text.toString().trim()
         if (text.isEmpty()) return
-        val key = SearchKey(personaId, text, mode ?: currentMode(), regions)
+        val searchMode = mode ?: currentMode()
+        val langs = if (searchMode == SearchMode.Ai) languages.first() else ContentLanguages.ENGLISH
+        val key = SearchKey(personaId, text, searchMode, regions, langs)
         // A new search (AI or Classic) clears an AI network error; other errors stay until AI acts again.
         searchAi.clearError(personaId) { it == AppError.Network }
         submitted.value = key
@@ -391,10 +422,10 @@ class SearchViewModel @Inject constructor(
         val goal = base.persona?.goal?.takeIf { it.isNotBlank() }
         return base.copy(
             filter = ShortsFilter.All,
-            isLoading = run.step != null,
+            isLoading = run.isRunning,
             isLoadingMore = false,
             error = run.error,
-            aiStep = run.step,
+            aiProgress = run.progress,
             aiResults = saved?.results.orEmpty().filterNot { extras.hidden.hides(it.video, HideRule.HideAll) },
             followedChannelIds = extras.followed,
             goalChanged = saved != null && saved.goalHash != goal?.let(searches::goalHash),
@@ -403,10 +434,10 @@ class SearchViewModel @Inject constructor(
         )
     }
 
-    /** Same persona, mode, words and regions (what the saved copy is keyed by). */
+    /** Same persona, mode, words, regions and languages (what the saved copy is keyed by). */
     private fun SearchKey.sameSearch(other: SearchKey) =
         personaId == other.personaId && mode == other.mode && normalizedQuery == other.normalizedQuery &&
-            regionsKey == other.regionsKey
+            regionsKey == other.regionsKey && languages == other.languages
 
     private data class RequestState(
         val isLoading: Boolean = false,

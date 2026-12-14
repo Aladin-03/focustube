@@ -50,14 +50,20 @@ import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.BuildProgressCard
+import dev.aladins.focustube.core.ui.ContentLanguagesChip
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
+import dev.aladins.focustube.core.ui.LanguageSheet
 import dev.aladins.focustube.core.ui.RegionSheet
+import dev.aladins.focustube.core.ui.buildStatusText
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.BuildProgress
+import dev.aladins.focustube.domain.model.BuildStep
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.RoadmapSummary
-import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import kotlin.time.Clock
 
 /** Entry point of the Roadmap view (screen 20), shown under the Picks tabs. */
@@ -78,6 +84,7 @@ fun RoadmapListRoute(
         state = state,
         onBuild = viewModel::onBuild,
         onRegionsApply = viewModel::onRegionsApply,
+        onLanguagesApply = viewModel::onLanguagesApply,
         onOpen = { onOpenRoadmap(OpenRoadmap(it, sameTopic = false)) },
         onUndoDelete = viewModel::onUndoDelete,
         onDeleteConfirmed = viewModel::onDeleteConfirmed,
@@ -96,6 +103,7 @@ fun RoadmapListContent(
     state: RoadmapListUiState,
     onBuild: (String) -> Unit,
     onRegionsApply: (List<dev.aladins.focustube.domain.model.Region>) -> Unit,
+    onLanguagesApply: (ContentLanguages) -> Unit,
     onOpen: (Long) -> Unit,
     onUndoDelete: (Long) -> Unit,
     onDeleteConfirmed: (Long) -> Unit,
@@ -113,6 +121,7 @@ fun RoadmapListContent(
         }
     }
     var showRegions by rememberSaveable { mutableStateOf(false) }
+    var showLanguages by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val deletedText = stringResource(R.string.roadmap_deleted)
     val undoLabel = stringResource(R.string.action_undo)
@@ -156,6 +165,7 @@ fun RoadmapListContent(
                                 )
                             )
                         )
+                        ContentLanguagesChip(state.languages, onClick = { showLanguages = true })
                         PrimaryButton(
                             text = stringResource(R.string.action_build_roadmap),
                             onClick = { onBuild(topic.text.toString()) },
@@ -163,18 +173,9 @@ fun RoadmapListContent(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    state.step?.let { step ->
-                        StatusLine(
-                            text = stringResource(
-                                if (step ==
-                                    RoadmapBuildStep.Planning
-                                ) {
-                                    R.string.roadmap_planning
-                                } else {
-                                    R.string.roadmap_finding
-                                }
-                            )
-                        )
+                    state.progress?.let { progress ->
+                        StatusLine(text = roadmapStatus(progress))
+                        BuildProgressCard(progress)
                     }
                 }
             }
@@ -227,6 +228,16 @@ fun RoadmapListContent(
             onDismiss = { showRegions = false }
         )
     }
+    if (showLanguages) {
+        LanguageSheet(
+            selected = state.languages,
+            onApply = {
+                showLanguages = false
+                onLanguagesApply(it)
+            },
+            onDismiss = { showLanguages = false }
+        )
+    }
 }
 
 /** A saved roadmap: topic, "2 OF 5 STAGES DONE · SAVED 2 D AGO", chevron. */
@@ -271,3 +282,18 @@ private fun RoadmapListRow(roadmap: RoadmapSummary, now: kotlin.time.Instant, on
 
 /** Longest roadmap topic (DESIGN screen 20). */
 private const val TOPIC_MAX = 300
+
+/** The roadmap status line while a build runs: planning, finding videos, then reading them. */
+@Composable
+internal fun roadmapStatus(progress: BuildProgress): String = buildStatusText(
+    progress,
+    stringResource(
+        if (progress.current ==
+            BuildStep.PlanningStages
+        ) {
+            R.string.roadmap_planning
+        } else {
+            R.string.roadmap_finding
+        }
+    )
+)

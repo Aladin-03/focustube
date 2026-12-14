@@ -84,6 +84,15 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
 
                     system.startsWith("You rank YouTube search results") -> searchRank(request)
 
+                    // The query in each numbered language: "<query> in <n>".
+                    system.startsWith("You write a YouTube search query in other languages") -> {
+                        val user = request.messages.last().content
+                        val query = user.lineSequence().first().removePrefix("Query: ")
+                        val count = user.lineSequence().count { Regex("""^\d+\. """).containsMatchIn(it) }
+                        val list = (1..count).joinToString(",") { "\"$query in $it\"" }
+                        """{"queries":[$list]}"""
+                    }
+
                     system.startsWith("You plan a learning roadmap") -> plan(request)
 
                     system.startsWith("You choose YouTube videos for each stage") -> assign(request)
@@ -111,14 +120,21 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
         fun isSearchRank(request: ChatRequest) =
             request.messages.first().content.startsWith("You rank YouTube search results")
 
-        /** AI search: the candidates in order, at most 15, each "Matches n" and "intermediate". */
+        /** AI search: the candidates in order, at most 20 (RankSearchPrompt v2), each "Matches n" and "intermediate". */
         fun searchRank(request: ChatRequest): String {
             val count = request.messages.last().content.lineSequence().count { CANDIDATE_LINE.matches(it) }
-            val items = (1..minOf(count, 15)).joinToString(",") { n ->
+            val items = (1..minOf(count, 20)).joinToString(",") { n ->
                 """{"n":$n,"reason":"Matches $n","level":"intermediate"}"""
             }
             return """{"items":[$items]}"""
         }
+
+        fun isWriteQuery(request: ChatRequest) =
+            request.messages.first().content.startsWith("You write a YouTube search query in other languages")
+
+        /** The content judge (JudgeContentPrompt): one call per group of up to 8 videos. */
+        fun isJudge(request: ChatRequest) =
+            request.messages.first().content.trimStart().startsWith("You judge YouTube videos")
 
         fun isPlan(request: ChatRequest) = request.messages.first().content.startsWith("You plan a learning roadmap")
 

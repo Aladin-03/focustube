@@ -7,16 +7,21 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aladins.focustube.core.common.network.NetworkMonitor
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.di.ApplicationScope
+import dev.aladins.focustube.domain.model.Chapter
+import dev.aladins.focustube.domain.model.SummaryStep
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.Video
 import dev.aladins.focustube.domain.repository.FeedbackRepository
 import dev.aladins.focustube.domain.repository.HistoryRepository
 import dev.aladins.focustube.domain.repository.PersonaRepository
+import dev.aladins.focustube.domain.repository.SettingsRepository
 import dev.aladins.focustube.domain.repository.VideoRepository
 import dev.aladins.focustube.domain.repository.WatchLaterRepository
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.MarkWatchedUseCase
+import dev.aladins.focustube.domain.usecase.ParseChaptersUseCase
 import dev.aladins.focustube.domain.usecase.SetThumbUseCase
+import dev.aladins.focustube.domain.usecase.SummarizeVideoUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
 import javax.inject.Inject
@@ -27,9 +32,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -42,7 +49,8 @@ import kotlinx.coroutines.launch
  * Watch progress goes to History through [MarkWatchedUseCase], without a write every second: only
  * after about 10 s of play, then every 15 s, when paused, the moment it counts as watched, when it
  * ends, and when the screen goes away. Writes run in the app scope so leaving never loses one.
- * A video not yet watched resumes where the persona stopped.
+ * A video not yet watched resumes where the persona stopped. v1.1: the Chapters card (from the
+ * description, 0 units) and Summarize (one OpenAI call, saved per video).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -57,6 +65,9 @@ class PlayerViewModel @Inject constructor(
     private val undoComplete: UndoCompleteUseCase,
     private val feedback: FeedbackRepository,
     private val setThumb: SetThumbUseCase,
+    private val settings: SettingsRepository,
+    private val parseChapters: ParseChaptersUseCase,
+    private val summarize: SummarizeVideoUseCase,
     @ApplicationScope private val appScope: CoroutineScope,
     network: NetworkMonitor
 ) : ViewModel() {
@@ -84,14 +95,26 @@ class PlayerViewModel @Inject constructor(
             }
         }
 
+    /** The chapters (read once per description, not on every progress tick) and the card's collapsed state. */
+    private val chapters =
+        combine(
+            videos.observe(videoId)
+                .map { video -> video?.let { parseChapters(it.description, it.durationSeconds) }.orEmpty() }
+                .distinctUntilChanged(),
+            settings.observeChaptersCollapsed()
+        ) { list, collapsed -> list to collapsed }
+
     val uiState: StateFlow<PlayerUiState> =
         combine(
             playback,
             videos.observe(videoId),
             personas.observeCurrent(),
-            marks.onStart { emit(Marks()) }
-        ) { state, video, persona, m ->
+            marks.onStart { emit(Marks()) },
+            chapters.onStart { emit(emptyList<Chapter>() to false) }
+        ) { state, video, persona, m, (chapterList, collapsed) ->
             state.copy(
+                chapters = chapterList,
+                chaptersCollapsed = collapsed,
                 video = video,
                 personaName = persona?.name,
                 isLoading = state.isLoading,
@@ -196,6 +219,49 @@ class PlayerViewModel @Inject constructor(
         val video = currentVideo() ?: return
         appScope.launch { setThumb(id, video, thumb) }
     }
+
+    /** A chapter was tapped: playback jumps to [seconds] (a seek, so it doesn't count as play). */
+    fun onSeek(seconds: Float) {
+        lastReported = seconds
+        playback.update { it.copy(positionSeconds = seconds, hasEnded = false) }
+    }
+
+    fun onToggleChapters() {
+        val collapsed = uiState.value.chaptersCollapsed
+        viewModelScope.launch { settings.setChaptersCollapsed(!collapsed) }
+    }
+
+    /**
+     * Opens the summary sheet. Summarize starts unless it is done or already running (so a second
+     * open is instant); after a failure (or a key added since) it runs again.
+     */
+    fun onSummarize() {
+        val video = currentVideo() ?: return
+        playback.update { it.copy(isSummaryOpen = true) }
+        when (playback.value.summary) {
+            is SummaryState.Ready, is SummaryState.Working -> return
+            is SummaryState.Failed, null -> Unit
+        }
+        playback.update { it.copy(summary = SummaryState.Working(SummaryStep.ReadingVideo)) }
+        viewModelScope.launch {
+            val result =
+                summarize(video) { step ->
+                    playback.update { state ->
+                        val working = state.summary as? SummaryState.Working ?: return@update state
+                        val paused = working.captionsPaused || step == SummaryStep.CaptionsPaused
+                        state.copy(summary = SummaryState.Working(step, paused))
+                    }
+                }
+            val done =
+                when (result) {
+                    is AppResult.Success -> SummaryState.Ready(result.value)
+                    is AppResult.Failure -> SummaryState.Failed(result.error)
+                }
+            playback.update { it.copy(summary = done) }
+        }
+    }
+
+    fun onDismissSummary() = playback.update { it.copy(isSummaryOpen = false) }
 
     /** In History once it has played ~10 s, or if it was already there. */
     private fun inHistory(): Boolean = hadHistory || playedSeconds >= ENTER_HISTORY_SECONDS

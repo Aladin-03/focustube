@@ -14,9 +14,21 @@ class PersonaRowFakes {
     val roadmaps = FakeRoadmapDao(videos)
     val watchLater = FakeWatchLaterDao()
     val history = FakeHistoryDao(videos)
+    val contentScores = FakeContentScoreDao()
 
     val daos =
-        PersonaRowDaos(search, picks, roadmaps, channels, relevance, feedback, hiddenChannels, watchLater, history)
+        PersonaRowDaos(
+            search,
+            picks,
+            roadmaps,
+            channels,
+            relevance,
+            feedback,
+            hiddenChannels,
+            watchLater,
+            history,
+            contentScores
+        )
 }
 
 /** Fakes with no rows, for tests that never delete. */

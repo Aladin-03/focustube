@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -43,8 +44,11 @@ import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.BuildProgressCard
+import dev.aladins.focustube.core.ui.ContentLanguagesChip
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
+import dev.aladins.focustube.core.ui.LanguageSheet
 import dev.aladins.focustube.core.ui.PickOptions
 import dev.aladins.focustube.core.ui.PickOptionsSheet
 import dev.aladins.focustube.core.ui.PickUndo
@@ -53,10 +57,10 @@ import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.RoadmapStage
 import dev.aladins.focustube.domain.model.RoadmapVideo
 import dev.aladins.focustube.domain.model.Video
-import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import dev.aladins.focustube.feature.picks.roadmap.components.RoadmapStageHeader
 import kotlin.time.Clock
 import kotlinx.coroutines.launch
@@ -67,6 +71,8 @@ data class RoadmapActions(
     val onOpenVideo: (String) -> Unit,
     val onRefresh: () -> Unit,
     val onRegionsApply: (List<dev.aladins.focustube.domain.model.Region>) -> Unit,
+    /** v1.1: other content languages rebuild the roadmap. */
+    val onLanguagesApply: (ContentLanguages) -> Unit,
     val onToggleStage: (RoadmapStage) -> Unit,
     val onToggleDone: (RoadmapStage) -> Unit,
     val onToggleWatchLater: (Video) -> Unit,
@@ -92,6 +98,7 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
     val spacing = FocusTubeTheme.spacing
     val snackbar = remember { SnackbarHostState() }
     var showRegions by rememberSaveable { mutableStateOf(false) }
+    var showLanguages by rememberSaveable { mutableStateOf(false) }
     var optionsFor by remember { mutableStateOf<Video?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     val now = remember(state.roadmap?.builtAt) { Clock.System.now() }
@@ -160,30 +167,31 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
                         Modifier.padding(horizontal = spacing.screenHorizontal),
                         verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
-                        RegionChip(
-                            regionCodes = roadmap.regions.map { it.code },
-                            onClick = { showRegions = true },
-                            contentDescription = stringResource(
-                                R.string.regions_chip_description,
-                                regionSummary(
-                                    roadmap.regions.map {
-                                        it.code
-                                    }
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            RegionChip(
+                                regionCodes = roadmap.regions.map { it.code },
+                                onClick = { showRegions = true },
+                                contentDescription = stringResource(
+                                    R.string.regions_chip_description,
+                                    regionSummary(
+                                        roadmap.regions.map {
+                                            it.code
+                                        }
+                                    )
                                 )
                             )
-                        )
+                            ContentLanguagesChip(roadmap.languages, onClick = { showLanguages = true })
+                        }
                         val status =
-                            when (state.step) {
-                                RoadmapBuildStep.Planning -> stringResource(R.string.roadmap_planning)
-                                RoadmapBuildStep.Finding -> stringResource(R.string.roadmap_finding)
-                                null -> stringResource(R.string.roadmap_saved, elapsedText(roadmap.builtAt, now))
-                            }
+                            state.progress?.let { roadmapStatus(it) }
+                                ?: stringResource(R.string.roadmap_saved, elapsedText(roadmap.builtAt, now))
                         StatusLine(
                             text = status,
                             onRefresh = actions.onRefresh,
                             refreshEnabled = state.canRefresh,
                             refreshDescription = stringResource(R.string.roadmap_refresh_description)
                         )
+                        state.progress?.let { BuildProgressCard(it) }
                         if (state.isLimitReached) {
                             LimitBanner(
                                 title = stringResource(R.string.limit_title),
@@ -256,6 +264,16 @@ fun RoadmapScreen(state: RoadmapUiState, actions: RoadmapActions, modifier: Modi
             onDismiss = { showRegions = false }
         )
     }
+    if (showLanguages && roadmap != null) {
+        LanguageSheet(
+            selected = roadmap.languages,
+            onApply = {
+                showLanguages = false
+                actions.onLanguagesApply(it)
+            },
+            onDismiss = { showLanguages = false }
+        )
+    }
     optionsFor?.let { video ->
         PickOptionsSheet(
             options =
@@ -292,7 +310,16 @@ private fun RoadmapRow(
         onToggleComplete = { actions.onToggleComplete(item.video) },
         showWatchedTag = true,
         isNewVoice = item.isNewVoice,
-        below = { ReasonBox(reason = item.reason) },
+        languageTag = state.roadmap?.languages?.tagLabel(item.lang),
+        below = {
+            ReasonBox(
+                reason = item.reason,
+                note = stringResource(R.string.ranked_by_title).takeIf {
+                    item.contentChecked ==
+                        false
+                }
+            )
+        },
         onMore = onMore
     )
 }

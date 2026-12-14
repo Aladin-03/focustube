@@ -1,0 +1,6 @@
+{
+  "playabilityStatus": {"status": "OK"},
+  "captions": {"playerCaptionsTracklistRenderer": {"captionTracks": [
+    {"baseUrl": "{{BASE}}/api/timedtext?v=vid4&kind=asr&lang=en&exp=xpe&fmt=srv3", "languageCode": "en", "kind": "asr"}
+  ]}}
+}

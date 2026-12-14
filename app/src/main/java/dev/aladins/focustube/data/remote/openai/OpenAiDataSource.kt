@@ -104,7 +104,7 @@ class OpenAiDataSource @Inject constructor(
 
     private fun logUsage(promptTokens: Int, completionTokens: Int) {
         if (BuildConfig.DEBUG) {
-            Log.d(
+            Log.i(
                 LOG_TAG,
                 "OpenAI call: $promptTokens prompt tokens, $completionTokens completion tokens"
             )

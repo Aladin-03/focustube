@@ -3,6 +3,7 @@ package dev.aladins.focustube.data.repository
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.PlannedStage
 import dev.aladins.focustube.domain.model.StageName
@@ -40,7 +41,14 @@ class DefaultRoadmapRepositoryTest {
                 """{"name":"Pro","learn":"e","search":"p"},{"name":"Intro","learn":"i","search":"i"},""" +
                 """{"name":"Intermediate","learn":"b","search":"mid"}]}"""
         }
-        val plan = (rig.roadmaps.plan("Learn regression", "Learn", FeedbackSummary()) as AppResult.Success).value
+        val plan = (
+            rig.roadmaps.plan(
+                "Learn regression",
+                "Learn",
+                FeedbackSummary(),
+                ContentLanguages.ENGLISH
+            ) as AppResult.Success
+            ).value
         assertEquals(
             listOf(StageName.Intro, StageName.Beginner, StageName.Intermediate, StageName.Advanced, StageName.Pro),
             plan.map { it.name }
@@ -54,20 +62,23 @@ class DefaultRoadmapRepositoryTest {
         val rig = rig()
         rig.openAi.answer =
             { """{"stages":[{"name":"Beginner","learn":"a","search":"x"},{"name":"Nope","learn":"b","search":"y"}]}""" }
-        assertEquals(AppResult.Failure(AppError.TooFewStages), rig.roadmaps.plan("t", "g", FeedbackSummary()))
+        assertEquals(
+            AppResult.Failure(AppError.TooFewStages),
+            rig.roadmaps.plan("t", "g", FeedbackSummary(), ContentLanguages.ENGLISH)
+        )
         assertEquals(2, rig.openAi.chatRequests.size)
     }
 
     @Test
-    fun assignFirstStageWins_atMostFive_unknownNumbersAndStagesDropped_shortStagesKeepWhatTheyHave() = runTest {
+    fun assignFirstStageWins_atMostSix_unknownNumbersAndStagesDropped_shortStagesKeepWhatTheyHave() = runTest {
         val rig = rig()
         rig.openAi.answer = {
             fun v(vararg n: Int) = n.joinToString(",") { """{"n":$it,"reason":"r$it"}""" }
             """{"stages":[{"stage":2,"videos":[${v(1, 7, 8)}]},{"stage":9,"videos":[${v(9)}]},""" +
-                """{"stage":1,"videos":[${v(1, 2, 3, 4, 5, 6, 99)}]}]}"""
+                """{"stage":1,"videos":[${v(1, 2, 3, 4, 5, 6, 9, 99)}]}]}"""
         }
         val result = (rig.roadmaps.assign("t", stages, candidates, emptyMap()) as AppResult.Success).value
-        assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), result[0].map { it.candidate.video.id })
+        assertEquals(listOf("c1", "c2", "c3", "c4", "c5", "c6"), result[0].map { it.candidate.video.id })
         // c1 is already in stage 1: stage 2 keeps the other two.
         assertEquals(listOf("c7", "c8"), result[1].map { it.candidate.video.id })
         assertTrue(result[2].isEmpty())

@@ -1,0 +1,6 @@
+{
+  "playabilityStatus": {"status": "OK"},
+  "captions": {"playerCaptionsTracklistRenderer": {"captionTracks": [
+    {"baseUrl": "https://example.invalid/api/timedtext?v=vid5&lang=en", "languageCode": "en"}
+  ]}}
+}

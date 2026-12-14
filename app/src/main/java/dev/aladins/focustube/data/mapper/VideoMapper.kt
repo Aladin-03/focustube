@@ -21,7 +21,8 @@ fun VideoDto.toEntity(fetchedAt: Instant): VideoEntity {
         isShort = isShort(durationSec, player?.embedWidth, player?.embedHeight),
         description = snippet.description,
         thumbnailUrl = snippet.thumbnails?.let { it.high ?: it.medium ?: it.default }?.url,
-        fetchedAt = fetchedAt.toEpochMilliseconds()
+        fetchedAt = fetchedAt.toEpochMilliseconds(),
+        audioLanguage = snippet.defaultAudioLanguage?.takeIf { it.isNotBlank() }
     )
 }
 
@@ -35,7 +36,8 @@ fun VideoEntity.toDomain(): Video = Video(
     viewCount = viewCount,
     isShort = isShort,
     description = description,
-    thumbnailUrl = thumbnailUrl
+    thumbnailUrl = thumbnailUrl,
+    audioLanguage = audioLanguage
 )
 
 /** "PT11M4S" -> 664, "P1DT2H" -> 93600; missing or unparsable (e.g. live "P0D") -> 0. */

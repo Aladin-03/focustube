@@ -3,7 +3,9 @@ package dev.aladins.focustube.data.local.database
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import dev.aladins.focustube.data.local.dao.CaptionDao
 import dev.aladins.focustube.data.local.dao.ChannelDao
+import dev.aladins.focustube.data.local.dao.ContentScoreDao
 import dev.aladins.focustube.data.local.dao.FeedbackDao
 import dev.aladins.focustube.data.local.dao.HiddenChannelDao
 import dev.aladins.focustube.data.local.dao.HistoryDao
@@ -13,11 +15,13 @@ import dev.aladins.focustube.data.local.dao.QuotaDao
 import dev.aladins.focustube.data.local.dao.RelevanceDao
 import dev.aladins.focustube.data.local.dao.RoadmapDao
 import dev.aladins.focustube.data.local.dao.SearchDao
+import dev.aladins.focustube.data.local.dao.SummaryDao
 import dev.aladins.focustube.data.local.dao.VideoDao
 import dev.aladins.focustube.data.local.dao.WatchLaterDao
 import dev.aladins.focustube.data.local.entity.ChannelEntity
 import dev.aladins.focustube.data.local.entity.ChannelSearchEntity
 import dev.aladins.focustube.data.local.entity.ChannelUploadEntity
+import dev.aladins.focustube.data.local.entity.ContentScoreEntity
 import dev.aladins.focustube.data.local.entity.FeedbackEntity
 import dev.aladins.focustube.data.local.entity.HiddenChannelEntity
 import dev.aladins.focustube.data.local.entity.HistoryEntity
@@ -31,8 +35,10 @@ import dev.aladins.focustube.data.local.entity.RoadmapStageEntity
 import dev.aladins.focustube.data.local.entity.RoadmapVideoEntity
 import dev.aladins.focustube.data.local.entity.SearchCacheEntity
 import dev.aladins.focustube.data.local.entity.SearchResultEntity
+import dev.aladins.focustube.data.local.entity.VideoCaptionEntity
 import dev.aladins.focustube.data.local.entity.VideoEntity
 import dev.aladins.focustube.data.local.entity.VideoRelevanceEntity
+import dev.aladins.focustube.data.local.entity.VideoSummaryEntity
 import dev.aladins.focustube.data.local.entity.WatchLaterEntity
 
 /**
@@ -62,9 +68,12 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         HiddenChannelEntity::class,
         RoadmapEntity::class,
         RoadmapStageEntity::class,
-        RoadmapVideoEntity::class
+        RoadmapVideoEntity::class,
+        VideoCaptionEntity::class,
+        ContentScoreEntity::class,
+        VideoSummaryEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         // v2 (Milestone 3): video, search_cache, search_result, quota_log.
@@ -80,7 +89,11 @@ import dev.aladins.focustube.data.local.entity.WatchLaterEntity
         // v7 (Milestone 6.1): roadmap, roadmap_stage, roadmap_video.
         AutoMigration(from = 6, to = 7),
         // v8 (Milestone 7): search_cache.goal_hash, search_result.is_new_voice.
-        AutoMigration(from = 7, to = 8)
+        AutoMigration(from = 7, to = 8),
+        // v9 (Milestone 10, v1.1): video_caption, content_score, video_summary; video.audio_language;
+        // languages on pick_batch, roadmap and search_cache (and in the search's unique index);
+        // lang and content_checked (null = saved before v1.1) on pick, roadmap_video and search_result.
+        AutoMigration(from = 8, to = 9)
     ]
 )
 abstract class FocusTubeDatabase : RoomDatabase() {
@@ -107,6 +120,12 @@ abstract class FocusTubeDatabase : RoomDatabase() {
     abstract fun hiddenChannelDao(): HiddenChannelDao
 
     abstract fun roadmapDao(): RoadmapDao
+
+    abstract fun captionDao(): CaptionDao
+
+    abstract fun contentScoreDao(): ContentScoreDao
+
+    abstract fun summaryDao(): SummaryDao
 
     companion object {
         const val NAME = "focustube.db"

@@ -2,7 +2,8 @@ package dev.aladins.focustube.domain.repository
 
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Candidate
-import dev.aladins.focustube.domain.model.Region
+import dev.aladins.focustube.domain.model.Video
+import dev.aladins.focustube.domain.model.YouTubeSearch
 
 /**
  * Gathers videos from YouTube for AI lists (For you; Roadmap and AI search later). Every call goes
@@ -10,10 +11,10 @@ import dev.aladins.focustube.domain.model.Region
  */
 interface CandidateRepository {
     /**
-     * One `search.list` per phrase (50 results, 100 units each), `regionCode` taking [regions] in
-     * turn. Video ids in order, without duplicates. Stops at the first error.
+     * One `search.list` per [searches] item (50 results, 100 units each) with its region and
+     * `relevanceLanguage`. Video ids in order, without duplicates. Stops at the first error.
      */
-    suspend fun search(phrases: List<String>, regions: List<Region>): AppResult<List<String>>
+    suspend fun search(searches: List<YouTubeSearch>, onSearched: (done: Int) -> Unit = {}): AppResult<List<String>>
 
     /**
      * Details of [ids] (`videos.list`) and of their channels (`channels.list`), 50 per call (1 unit
@@ -21,4 +22,10 @@ interface CandidateRepository {
      * no longer has are left out.
      */
     suspend fun details(ids: List<String>): AppResult<List<Candidate>>
+
+    /**
+     * [videos] as candidates with their channels' saved numbers (0 units): for work on picks that
+     * were already saved (Show more). A channel not saved gives no subscriber count.
+     */
+    suspend fun saved(videos: List<Video>): List<Candidate>
 }

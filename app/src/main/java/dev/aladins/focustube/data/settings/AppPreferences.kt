@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import dev.aladins.focustube.domain.model.LanguageView
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +57,13 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
 
     suspend fun setLibraryRefreshedAt(epochMillis: Long) {
         dataStore.edit { it[LIBRARY_REFRESHED_AT] = epochMillis }
+    }
+
+    /** Whether the player's Chapters card is collapsed (app-wide, v1.1). */
+    val chaptersCollapsed: Flow<Boolean> = dataStore.data.map { it[CHAPTERS_COLLAPSED] ?: false }
+
+    suspend fun setChaptersCollapsed(collapsed: Boolean) {
+        dataStore.edit { it[CHAPTERS_COLLAPSED] = collapsed }
     }
 
     /** Keys of the Channels feed sections the persona collapsed. */
@@ -122,7 +130,42 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
     }
 
     /**
-     * Forgets everything kept for a deleted persona: its 6 keys and, through [clearRoadmap], the 2
+     * The content languages the persona last chose in [view] (sorted codes, "en,hi,ur"); null at
+     * first (English). Remembered per persona and per view (v1.1).
+     */
+    fun contentLanguages(personaId: Long, view: LanguageView): Flow<String?> =
+        dataStore.data.map { it[languagesKey(personaId, view)] }
+
+    suspend fun setContentLanguages(personaId: Long, view: LanguageView, codes: String) {
+        dataStore.edit { it[languagesKey(personaId, view)] = codes }
+    }
+
+    /**
+     * The caption block (v1.1, app-wide, not per persona): blocked since (epoch ms) and the last
+     * failed probe (epoch ms, null: none yet); null when captions aren't blocked.
+     */
+    suspend fun captionBlock(): Pair<Long, Long?>? {
+        val prefs = dataStore.data.first()
+        val since = prefs[CAPTION_BLOCK_SINCE] ?: return null
+        return since to prefs[CAPTION_BLOCK_LAST_PROBE]
+    }
+
+    /** Saves the caption block; a null [since] clears it. */
+    suspend fun setCaptionBlock(since: Long?, lastProbe: Long?) {
+        dataStore.edit {
+            if (since == null) it.remove(CAPTION_BLOCK_SINCE) else it[CAPTION_BLOCK_SINCE] = since
+            if (since == null ||
+                lastProbe == null
+            ) {
+                it.remove(CAPTION_BLOCK_LAST_PROBE)
+            } else {
+                it[CAPTION_BLOCK_LAST_PROBE] = lastProbe
+            }
+        }
+    }
+
+    /**
+     * Forgets everything kept for a deleted persona: its 9 keys and, through [clearRoadmap], the 2
      * keys of each of its roadmaps. A new per-persona key must be added here.
      */
     suspend fun clearPersona(personaId: Long, roadmapIds: List<Long>) {
@@ -133,6 +176,7 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
             it.remove(picksViewKey(personaId))
             it.remove(searchModeKey(personaId))
             it.remove(searchRegionStartKey(personaId))
+            LanguageView.entries.forEach { view -> it.remove(languagesKey(personaId, view)) }
         }
         roadmapIds.forEach { clearRoadmap(it) }
     }
@@ -165,6 +209,9 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
 
         fun searchRegionStartKey(personaId: Long) = intPreferencesKey("search_region_start_$personaId")
 
+        fun languagesKey(personaId: Long, view: LanguageView) =
+            stringPreferencesKey("${view.keyPrefix}_langs_$personaId")
+
         fun roadmapCollapsedKey(roadmapId: Long) = stringSetPreferencesKey("roadmap_collapsed_$roadmapId")
 
         fun roadmapRegionStartKey(roadmapId: Long) = intPreferencesKey("roadmap_region_start_$roadmapId")
@@ -174,5 +221,16 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         val LIBRARY_REFRESHED_AT = longPreferencesKey("library_refreshed_at")
         val KEYS_INTRO_SEEN = booleanPreferencesKey("keys_intro_seen")
         val DEV_KEY_OFF = booleanPreferencesKey("dev_key_off")
+        val CHAPTERS_COLLAPSED = booleanPreferencesKey("chapters_collapsed")
+        val CAPTION_BLOCK_SINCE = longPreferencesKey("caption_block_since")
+        val CAPTION_BLOCK_LAST_PROBE = longPreferencesKey("caption_block_last_probe")
     }
 }
+
+/** The key prefix of a view's remembered language choice. */
+private val LanguageView.keyPrefix: String
+    get() = when (this) {
+        LanguageView.Picks -> "picks"
+        LanguageView.Roadmap -> "roadmap"
+        LanguageView.Search -> "search"
+    }

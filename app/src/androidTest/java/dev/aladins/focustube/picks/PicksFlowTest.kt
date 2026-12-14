@@ -32,6 +32,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -91,7 +92,13 @@ class PicksFlowTest {
         // 4 searches of 6 videos: 24 picks in two pages.
         waitFor(status(12))
         assertEquals(4, youTube.searchCalls)
-        assertEquals(2, openAi.chatRequests.size)
+        // One phrases call and one rank call; every other call is the content judge.
+        assertEquals(1, openAi.chatRequests.count { FakeOpenAiApi.isPhrases(it) })
+        assertEquals(1, openAi.chatRequests.count { FakeOpenAiApi.isRank(it) })
+        val judgeCalls = openAi.chatRequests.count { FakeOpenAiApi.isJudge(it) }
+        assertTrue(judgeCalls > 0)
+        assertEquals(2 + judgeCalls, openAi.chatRequests.size)
+        val callsAfterFind = openAi.chatRequests.size
 
         val notForMe = text(R.string.pick_not_for_my_goal)
         composeRule.onAllNodesWithContentDescription(notForMe)[0].performClick()
@@ -109,11 +116,17 @@ class PicksFlowTest {
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(text(R.string.action_show_more)))
         // The "won't be shown again" snackbar may cover the button: use its click action, not a touch.
         composeRule.onNodeWithText(text(R.string.action_show_more)).performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(text(R.string.picks_batch_end)))
+        // Show more judges its page first (OpenAI calls), so the batch end shows once that is done.
+        composeRule.waitUntil(TIMEOUT) {
+            runCatching {
+                composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(text(R.string.picks_batch_end)))
+            }.isSuccess
+        }
         composeRule.onNode(hasScrollAction()).performScrollToIndex(0)
         waitFor(status(23))
         assertEquals(4, youTube.searchCalls) // Show more is free
-        assertEquals(2, openAi.chatRequests.size)
+        // Show more judges its own page: no phrases or rank call again.
+        assertTrue(openAi.chatRequests.drop(callsAfterFind).all { FakeOpenAiApi.isJudge(it) })
 
         // The hidden channel is listed on Edit persona, and Unhide brings its pick back.
         composeRule.onNodeWithText("Guitar").performClick()

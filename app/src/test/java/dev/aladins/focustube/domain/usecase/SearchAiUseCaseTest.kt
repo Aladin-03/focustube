@@ -3,11 +3,14 @@ package dev.aladins.focustube.domain.usecase
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.ChannelQuery
+import dev.aladins.focustube.domain.model.ContentLanguages
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SearchKey
 import dev.aladins.focustube.domain.model.SearchMode
 import dev.aladins.focustube.domain.model.WatchProgress
+import dev.aladins.focustube.testing.FakeContentScoreRepository
 import dev.aladins.focustube.testing.FakeOpenAiApi
 import dev.aladins.focustube.testing.PicksTestRig
 import kotlin.time.Instant
@@ -51,7 +54,11 @@ class SearchAiUseCaseTest {
             listOf("travis-picking-US-p1-0", "travis-picking-GB-p1-0", "travis-picking-US-p1-1"),
             saved.results.take(3).map { it.video.id }
         )
-        assertEquals("Matches 1", saved.results.first().reason)
+        // v1.1: all 20 ranked are judged (captions for the top 15, 3 groups), the best 15 kept.
+        assertEquals("Judged travis-picking-US-p1-0", saved.results.first().reason)
+        assertTrue(saved.results.all { it.contentChecked == true })
+        assertEquals(listOf(8, 8, 4), rig.contentScores.calls.map { it.second.size })
+        assertEquals(15, rig.captions.reads.single().second)
         assertEquals(Level.Intermediate, saved.results.first().level)
         assertTrue(saved.results.all { it.isNewVoice }) // 50K subscribers each
         assertEquals(rig.searches.goalHash("Learn guitar"), saved.goalHash)
@@ -204,5 +211,94 @@ class SearchAiUseCaseTest {
         assertEquals(listOf("DE", "US"), nextTry())
         rig.searchAi(key("d", regions = three), refresh = false)
         assertEquals(listOf("GB", "DE"), nextTry())
+    }
+
+    @Test
+    fun judgingKeepsTheBest15_andVideosJudgedUnder40AreLeftOut() = runTest {
+        val rig = rig()
+        val poor = setOf("travis-picking-US-p1-0", "travis-picking-GB-p1-0", "travis-picking-US-p1-1")
+        rig.contentScores.verdict = { _, input ->
+            val id = input.candidate.video.id
+            FakeContentScoreRepository.ok(id, fit = if (id in poor) 30 else 70)
+        }
+        rig.searchAi(key("travis picking"), refresh = false)
+
+        val saved = rig.saved(key("travis picking"))!!
+        assertEquals(15, saved.results.size)
+        assertTrue(saved.results.none { it.video.id in poor })
+
+        // Most of them poor: fewer than 15 is fine.
+        rig.contentScores.verdict =
+            { _, input ->
+                FakeContentScoreRepository.ok(
+                    input.candidate.video.id,
+                    fit = if (input.candidate.video.id.last() in
+                        "0123456"
+                    ) {
+                        30
+                    } else {
+                        70
+                    }
+                )
+            }
+        rig.searchAi(key("fingerstyle"), refresh = false)
+        assertTrue(rig.saved(key("fingerstyle"))!!.results.size < 15)
+    }
+
+    @Test
+    fun judgingFailing_keepsTheTitleRanking_top15_markedRankedByTitle() = runTest {
+        val rig = rig()
+        rig.contentScores.failWhen = { true }
+        rig.searchAi(key("travis picking"), refresh = false)
+
+        val saved = rig.saved(key("travis picking"))!!
+        assertEquals(15, saved.results.size)
+        assertEquals("Matches 1", saved.results.first().reason)
+        assertTrue(saved.results.all { it.contentChecked == false })
+    }
+
+    @Test
+    fun hindiUrduOnly_searchesAsTypedAndWrittenInHindi_dropsOtherLanguages_andIsSavedApartFromEnglish() = runTest {
+        val rig = rig()
+        val hindi = ContentLanguages.of(listOf(LanguageGroup.HI_UR))
+        val hindiKey = key("guitar chords").copy(languages = hindi)
+        // The judge hears English in every third result.
+        var n = 0
+        rig.contentScores.verdict = { _, input ->
+            val lang = if (n++ % 3 == 0) listOf("en") else listOf("hi")
+            FakeContentScoreRepository.ok(input.candidate.video.id).copy(languages = lang)
+        }
+        assertEquals(AppResult.Success(Unit), rig.searchAi(hindiKey, refresh = false))
+
+        // The query as typed in India, and written in Hindi (1 OpenAI call) in Pakistan, with relevanceLanguage hi.
+        assertEquals(listOf("IN", "PK"), rig.api.searchedRegions)
+        assertEquals(listOf("hi", "hi"), rig.api.searchedLanguages)
+        assertEquals(listOf("guitar chords", "guitar chords in 1"), rig.api.searchedQueries)
+        assertEquals(1, rig.openAi.chatRequests.count { FakeOpenAiApi.isWriteQuery(it) })
+        assertEquals(204L, rig.api.unitsSpent)
+        val saved = rig.saved(hindiKey)!!
+        assertTrue(saved.results.all { it.lang == "hi" })
+
+        // English is another saved search; going back to Hindi · Urdu costs nothing.
+        assertNull(rig.saved(key("guitar chords")))
+        rig.searchAi(key("guitar chords"), refresh = false)
+        // English only writes no query.
+        assertEquals(1, rig.openAi.chatRequests.count { FakeOpenAiApi.isWriteQuery(it) })
+        val units = rig.api.unitsSpent
+        assertEquals(AppResult.Success(Unit), rig.searchAi(hindiKey, refresh = false))
+        assertEquals(units, rig.api.unitsSpent)
+    }
+
+    @Test
+    fun whenWritingTheQueryFails_theSearchRunsAsTypedOnly() = runTest {
+        val rig = rig()
+        val good = rig.openAi.answer
+        rig.openAi.answer = { request -> if (FakeOpenAiApi.isWriteQuery(request)) "not json" else good(request) }
+        rig.contentScores.verdict = { _, input ->
+            FakeContentScoreRepository.ok(input.candidate.video.id).copy(languages = listOf("hi"))
+        }
+        val hindiKey = key("guitar chords").copy(languages = ContentLanguages.of(listOf(LanguageGroup.HI_UR)))
+        assertEquals(AppResult.Success(Unit), rig.searchAi(hindiKey, refresh = false))
+        assertEquals(listOf("IN"), rig.api.searchedRegions)
     }
 }

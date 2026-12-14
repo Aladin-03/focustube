@@ -3,6 +3,8 @@ package dev.aladins.focustube.feature.picks
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.BuildProgress
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.Pick
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Thumb
@@ -24,6 +26,8 @@ data class PicksUiState(
     val missingKeys: List<ApiKey> = emptyList(),
     val view: PicksView = PicksView.ForYou,
     val regions: List<Region> = emptyList(),
+    /** v1.1: the content languages For you shows (each choice keeps its own batch). */
+    val languages: ContentLanguages = ContentLanguages.ENGLISH,
     val defaultRegions: List<Region> = Region.Defaults,
     val hasBatch: Boolean = false,
     val savedAt: Instant? = null,
@@ -33,6 +37,9 @@ data class PicksUiState(
     /** The goal changed since the batch was made: "Your goal changed. Refresh for new picks." */
     val isGoalChanged: Boolean = false,
     val isRefreshing: Boolean = false,
+    /** v1.1: where the running Refresh or Show more is; [isShowingMore] for Show more. */
+    val progress: BuildProgress? = null,
+    val isShowingMore: Boolean = false,
     /** The last Refresh's error (not the daily limit, which shows [isLimitReached]). */
     val error: AppError? = null,
     val isLimitReached: Boolean = false,

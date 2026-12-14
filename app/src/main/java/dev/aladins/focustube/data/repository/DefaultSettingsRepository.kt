@@ -90,4 +90,8 @@ class DefaultSettingsRepository @Inject constructor(
 
     override suspend fun setSectionCollapsed(personaId: Long, section: FeedSection, collapsed: Boolean) =
         preferences.setSectionCollapsed(personaId, section.key, collapsed)
+
+    override fun observeChaptersCollapsed(): Flow<Boolean> = preferences.chaptersCollapsed
+
+    override suspend fun setChaptersCollapsed(collapsed: Boolean) = preferences.setChaptersCollapsed(collapsed)
 }

@@ -19,6 +19,8 @@ interface YouTubeApi {
         @Query("q") query: String,
         @Query("regionCode") regionCode: String,
         @Query("pageToken") pageToken: String? = null,
+        /** v1.1: a content language ("hi"); null sends none. */
+        @Query("relevanceLanguage") relevanceLanguage: String? = null,
         @Query("part") part: String = "id",
         @Query("type") type: String = "video",
         @Query("videoEmbeddable") videoEmbeddable: String = "true",

@@ -35,6 +35,7 @@ fun PicksRoute(
                 onToggleWatchLater = viewModel::onToggleWatchLater,
                 onAddChannel = viewModel::onAddChannel,
                 onRegionsApply = viewModel::onRegionsApply,
+                onLanguagesApply = viewModel::onLanguagesApply,
                 onUndo = viewModel::onUndo,
                 onUndoDismissed = viewModel::onUndoDismissed,
                 onAddGoal = { onEditPersona(state.personaId) },

@@ -18,5 +18,7 @@ data class VideoEntity(
     @ColumnInfo(name = "is_short") val isShort: Boolean,
     val description: String,
     @ColumnInfo(name = "thumbnail_url") val thumbnailUrl: String?,
-    @ColumnInfo(name = "fetched_at") val fetchedAt: Long
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long,
+    /** YouTube's `snippet.defaultAudioLanguage` (v9), e.g. "hi" or "en-US"; null when YouTube has none. */
+    @ColumnInfo(name = "audio_language") val audioLanguage: String? = null
 )

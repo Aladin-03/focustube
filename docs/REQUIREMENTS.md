@@ -1,7 +1,7 @@
 # FocusTube requirements
 
 Signed off by Aladin on 26 Nov 2026, with decisions added on 27 and 29 Nov 2026 (Picks reshaped
-into For you and Roadmap on 29 Nov 2026). This is the source of
+into For you and Roadmap on 29 Nov 2026; v1.1 scope added 14 Dec 2026). This is the source of
 truth for behaviour. If code and this file disagree, ask.
 
 ## Who it's for
@@ -186,6 +186,8 @@ time: AI for a persona with a goal and a saved key, otherwise Classic).
 - Defaults (set in Settings): United States, United Kingdom, Germany, France, Spain, Italy,
   Netherlands. Users can add other countries.
 - Each persona remembers its own region choice; new personas start from the defaults.
+- From v1.1, choosing a non-English content language also searches that language's countries,
+  for that search only (see "Content languages").
 
 ### Player
 - Embedded YouTube player. Title, channel, views, date, description (collapsed).
@@ -255,9 +257,112 @@ time: AI for a persona with a goal and a saved key, otherwise Classic).
 - Keys are sent only to Google (YouTube key) and OpenAI (OpenAI key), never anywhere else, never
   logged, never in backups or git.
 
-## Not in v1 (leave room in the code and UI)
-- Summarize button in the player (transcript + cheap OpenAI model; fallback to description).
-- Backup export / import to a file.
+## v1.1 scope (agreed 14 Dec 2026, Milestone 10)
+
+Four additions: AI picks judge videos by what is said in them (captions), content languages
+chosen per search, the Summarize button, and chapters in the player. Backup moves to v1.2.
+
+### Judge videos by their content (captions)
+- **For you, Roadmap and AI search** look inside the best videos before showing them, not only at
+  the title and description. It matters most on roadmaps, where a video must really teach its
+  stage at the right level (Aladin, 14 Dec 2026).
+- **Which videos are judged:** the title-based ranking runs as today; then the videos about to
+  be shown are judged: on For you the first 12 plus 4 spares, on AI search the top 20, of which
+  the best 15 are kept. "Show more" on For you judges the next 12 the same way (no YouTube units,
+  a few seconds). On a roadmap, each stage's 6 best title matches are judged and the 3 to 5 that
+  really teach that stage, at that stage's level, are kept.
+- **Captions where YouTube allows, descriptions otherwise** (decided 14 Dec 2026 after stop 1):
+  YouTube blocks caption downloads for the whole home network for over an hour after about 30
+  quick downloads. So each build downloads at most 15 captions (a roadmap: the top 4 per stage),
+  the app never downloads more than about 25 in 10 minutes, and a video already read is never
+  downloaded again. The other videos are judged from their description and chapters. If YouTube
+  blocks captions anyway, everything is judged from descriptions and the app tries one caption
+  again every 30 minutes. The build never fails or waits because of it.
+- **Captions:** a caption track a person wrote is preferred, then an auto-generated one. Language
+  order: the video's own language, then English. A video with no captions is judged from its
+  description and chapters.
+- **Trimmed, not whole:** the AI reads the start (about 1,500 words) plus a few short samples from
+  the middle and the end, so it sees depth and level, not just the intro.
+- **What the AI judges:** fit with the goal (For you), the stage and its "what you'll learn" line
+  (Roadmap) or the query (AI search), the level
+  (beginner, intermediate, advanced), and whether the video delivers what its title promises.
+  The one-line reason is written from the content. Clickbait and poor fits are left out.
+- **Final order:** the content score decides the order. Everything else stays as in v1: hidden
+  videos never show, thumbs up and down still teach the persona, about 3 New voice per page of
+  12, at most 2 Shorts per page.
+- **Saved once:** each video's captions and its score (per persona and goal, or per search) are
+  saved on the phone, so a video is read only once. Reopening costs nothing. Saved captions
+  follow the 30-day rule like other YouTube data.
+- **Fails quietly:** if judging fails (OpenAI fails or the phone is offline), the list falls back
+  to the title ranking and each card that wasn't judged shows a small muted note: "Ranked by
+  title". Nothing else breaks and nothing is lost. Picks, roadmaps and
+  searches saved before v1.1 show no note.
+- **Cost:** reading captions uses no YouTube units (it doesn't go through the Data API). It adds
+  about 2 to 3 OpenAI calls per Refresh or AI search (well under 1 cent) and a few seconds; the status
+  line says "READING THE VIDEOS…". A roadmap build reads more videos (up to 20 captions), so it takes
+  longer (about 15 to 30 seconds; fine, Aladin 14 Dec 2026) and about 4 to 5 extra OpenAI calls
+  (still about 1 cent).
+- **Step-by-step progress:** while a Refresh, roadmap build or AI search runs, the screen shows
+  what is happening now: searching YouTube (2 of 4), checking channels, choosing by title, reading
+  captions (8 of 15), judging the content. Done steps are ticked. When captions are blocked, the
+  reading step says "Captions paused by YouTube, using descriptions".
+- "Captions" means the same thing as YouTube's transcript: the transcript YouTube shows is built
+  from the video's caption track, whether a person wrote it or YouTube generated it.
+- Known risk: YouTube has no official way to read other people's captions, so the caption reader
+  uses the same public route as the open-source youtube-transcript-api library. If YouTube blocks
+  it, everything falls back to title ranking until the reader is fixed.
+
+### Content languages (per search)
+- **Language chip** next to the region chip on For you, Roadmap and AI search. It opens a sheet with
+  checkboxes: English (on by default), **Hindi · Urdu** (one choice: they're understood alike,
+  so picking it allows both), Spanish, and "+ Add a language" for others.
+- The choice is for **this Refresh or this search**, not a setting. Each persona remembers its last
+  choice, separately for For you, Roadmap and AI search, so Hindi doesn't need picking every time.
+  A saved roadmap keeps the languages it was built with; changing them on the roadmap rebuilds it,
+  like its regions.
+- Results mix all chosen languages. A video that mixes Hindi and English (Hinglish) counts as both,
+  so it shows if either is chosen.
+- **Real language:** YouTube's language tags are often missing or wrong, so the spoken language of
+  the caption track decides; without captions, YouTube's audio language, then the AI's reading of
+  the title and description (the AI gives no language when it can't tell from them, since many
+  creators write in English but speak another language).
+- **English only (the default) never leaves a video out by language.** When other languages are
+  chosen, a video in a language that wasn't chosen is left out (videos whose YouTube audio language
+  says so are left out before the AI ranks them). A video whose language is unclear stays, but when
+  English isn't chosen it always comes after the videos confirmed in a chosen language.
+- **Countries follow the language:** a non-English language also searches the countries where it
+  is spoken (Hindi · Urdu: India and Pakistan; Spanish: Spain, Mexico, Argentina, Colombia) for that
+  search only, even if they're not in the persona's regions. The persona's regions don't change.
+- **Card tag:** when more than one language is chosen, each card shows a small language tag
+  (EN, HI, UR, HI+EN). With English only, no tags.
+- **Cost:** the same number of YouTube searches as today, shared out between the languages
+  (For you: 4 searches; Roadmap: one per stage as today, given out across the languages). AI
+  search runs the query as typed once per language (at most 3) and, for each language other than
+  English, also the query written in that language (one extra OpenAI call): Hindi · Urdu only is 2
+  searches, about 205 units.
+- **Roadmap stages:** each stage shows at most 2 Shorts and at most 2 videos from one channel; the
+  next best video takes the place of one left out.
+- Applying a different language choice starts a Refresh (For you) or reruns the search, like the
+  region chip. Saved picks and searches are kept per language choice: switching back to a choice
+  that was saved costs nothing.
+
+### Chapters in the player (added 14 Dec 2026)
+- When a video's description has chapters (the timestamps YouTube turns into chapters), the player
+  shows a **Chapters** list. Tapping a chapter jumps the video there and plays.
+- The chapter playing now is highlighted. No chapters: nothing extra shows. Works offline, 0 units.
+
+### Summarize (player)
+- A **Summarize** button in the player's actions (needs an OpenAI key; without one it opens the
+  missing-key screen for OpenAI).
+- Opens a sheet with a short summary in English: what the video covers in 4 to 6 points, and who
+  it's for (level). A line says where it came from: "From the captions" or "From the description
+  (no captions)".
+- Uses the same caption reader and saved captions as picks and roadmaps. The summary is saved per video, so
+  opening it again is instant and free. Errors show in the sheet with Try again.
+- Works for any video in any persona, including Shorts.
+
+## Not in v1.1 (leave room in the code and UI)
+- Backup export / import to a file (v1.2).
 - Siblings / parent PIN. Landing page.
 - A sync backend (likely Firebase, which would also give crash reports and analytics). Later.
 

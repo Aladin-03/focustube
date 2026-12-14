@@ -29,6 +29,7 @@ fun SearchRoute(
                 onRecentClick = viewModel::onRecentClick,
                 onRecentRemove = viewModel::onRecentRemove,
                 onRegionsApply = viewModel::onRegionsApply,
+                onLanguagesApply = viewModel::onLanguagesApply,
                 onOpenVideo = onOpenVideo,
                 onToggleWatchLater = viewModel::onToggleWatchLater,
                 onModeChange = viewModel::onModeChange,

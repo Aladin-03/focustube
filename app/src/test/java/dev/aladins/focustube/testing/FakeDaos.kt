@@ -84,16 +84,33 @@ class FakeSearchDao(private val videos: FakeVideoDao) : SearchDao {
         videos.referencedIds = { results.value.map { it.videoId }.toSet() }
     }
 
-    private fun match(c: SearchCacheEntity, personaId: Long, query: String, mode: String, regions: String) =
-        c.personaId == personaId && c.queryNormalized == query && c.mode == mode && c.regions == regions
+    private fun match(
+        c: SearchCacheEntity,
+        personaId: Long,
+        query: String,
+        mode: String,
+        regions: String,
+        languages: String
+    ) = c.personaId == personaId && c.queryNormalized == query && c.mode == mode && c.regions == regions &&
+        c.languages == languages
 
-    override fun observeCache(personaId: Long, query: String, mode: String, regions: String): Flow<SearchCacheEntity?> =
-        caches.map { m ->
-            m.values.firstOrNull { match(it, personaId, query, mode, regions) }
-        }
+    override fun observeCache(
+        personaId: Long,
+        query: String,
+        mode: String,
+        regions: String,
+        languages: String
+    ): Flow<SearchCacheEntity?> = caches.map { m ->
+        m.values.firstOrNull { match(it, personaId, query, mode, regions, languages) }
+    }
 
-    override suspend fun getCache(personaId: Long, query: String, mode: String, regions: String): SearchCacheEntity? =
-        caches.value.values.firstOrNull { match(it, personaId, query, mode, regions) }
+    override suspend fun getCache(
+        personaId: Long,
+        query: String,
+        mode: String,
+        regions: String,
+        languages: String
+    ): SearchCacheEntity? = caches.value.values.firstOrNull { match(it, personaId, query, mode, regions, languages) }
 
     override fun observeResultVideos(cacheId: Long): Flow<List<VideoEntity>> = combine(results, videos.rows) { r, v ->
         r.filter { it.cacheId == cacheId }.sortedBy { it.rank }.mapNotNull { v[it.videoId] }
@@ -101,7 +118,9 @@ class FakeSearchDao(private val videos: FakeVideoDao) : SearchDao {
 
     override fun observeResults(cacheId: Long): Flow<List<SearchResultRow>> = combine(results, videos.rows) { r, v ->
         r.filter { it.cacheId == cacheId }.sortedBy { it.rank }.mapNotNull { res ->
-            v[res.videoId]?.let { SearchResultRow(it, res.rank, res.reason, res.level, res.isNewVoice) }
+            v[res.videoId]?.let {
+                SearchResultRow(it, res.rank, res.reason, res.level, res.isNewVoice, res.contentChecked, res.lang)
+            }
         }
     }
 

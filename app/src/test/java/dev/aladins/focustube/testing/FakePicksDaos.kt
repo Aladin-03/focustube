@@ -29,15 +29,19 @@ class FakePicksDao(private val videos: FakeVideoDao) : PicksDao {
         it.personaId == personaId
     }.sortedWith(compareByDescending<PickBatchEntity> { it.createdAt }.thenByDescending { it.id })
 
-    override fun observeLatest(personaId: Long): Flow<PickBatchEntity?> = batches.map {
-        newestFirst(personaId, it).firstOrNull()
+    override fun observeLatest(personaId: Long, languages: String): Flow<PickBatchEntity?> = batches.map {
+        newestFirst(personaId, it).firstOrNull { batch -> batch.languages == languages }
     }
+
+    override suspend fun batch(batchId: Long): PickBatchEntity? = batches.value.firstOrNull { it.id == batchId }
 
     override suspend fun latest(personaId: Long): PickBatchEntity? = newestFirst(personaId, batches.value).firstOrNull()
 
     override fun observePicks(batchId: Long): Flow<List<PickRow>> = combine(picks, videos.rows) { all, rows ->
         all.filter { it.batchId == batchId }.sortedWith(compareBy({ it.page }, { it.rank })).mapNotNull { p ->
-            rows[p.videoId]?.let { PickRow(it, p.rank, p.page, p.reason, p.level, p.isNewVoice) }
+            rows[p.videoId]?.let {
+                PickRow(it, p.rank, p.page, p.reason, p.level, p.isNewVoice, p.contentChecked, p.lang)
+            }
         }
     }
 
@@ -45,6 +49,10 @@ class FakePicksDao(private val videos: FakeVideoDao) : PicksDao {
         val id = nextId++
         batches.update { it + batch.copy(id = id) }
         return id
+    }
+
+    override suspend fun deletePicksFrom(batchId: Long, fromPage: Int) {
+        picks.update { all -> all.filterNot { it.batchId == batchId && it.page >= fromPage } }
     }
 
     override suspend fun insertPicks(picks: List<PickEntity>) = this.picks.update { it + picks }

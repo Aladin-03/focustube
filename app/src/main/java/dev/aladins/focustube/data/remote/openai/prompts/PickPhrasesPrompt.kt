@@ -1,6 +1,7 @@
 package dev.aladins.focustube.data.remote.openai.prompts
 
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.LanguageGroup
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,7 +10,8 @@ import kotlinx.serialization.Serializable
  * little different). Video titles are treated as data.
  */
 object PickPhrasesPrompt {
-    const val VERSION = 1
+    /** 2 (v1.1): an optional language per phrase. */
+    const val VERSION = 2
 
     val SYSTEM: String =
         """
@@ -17,12 +19,28 @@ object PickPhrasesPrompt {
         Write the requested number of different search phrases, 2 to 6 words each, in the language of the goal,
         that would find videos useful for the goal right now. Lean toward what the liked videos cover,
         away from the disliked ones, and don't repeat the previous phrases.
-        Reply with JSON only: {"phrases":["...","..."]}
+        If phrase languages are listed, ignore the goal's language: ${PromptText.LANGUAGE_RULE}
+        Reply with JSON only, the phrases in the order asked: {"phrases":["...","..."]}
         """.trimIndent()
 
-    fun user(goal: String, feedback: FeedbackSummary, previous: List<String>, count: Int): String = buildString {
+    /**
+     * [languages]: the language of each phrase in order (empty: all in the goal's language, as in
+     * v1.0, used for English only).
+     */
+    fun user(
+        goal: String,
+        feedback: FeedbackSummary,
+        previous: List<String>,
+        count: Int,
+        languages: List<LanguageGroup> = emptyList()
+    ): String = buildString {
         append("Goal: ").append(PromptText.oneLine(goal)).append('\n')
         append("Phrases wanted: ").append(count).append('\n')
+        if (languages.isNotEmpty()) {
+            append("Phrase languages: ")
+            append(languages.withIndex().joinToString("; ") { (i, g) -> "${i + 1} ${PromptText.languageName(g)}" })
+            append('\n')
+        }
         appendFeedback(feedback)
         if (previous.isNotEmpty()) {
             append("Previous phrases: ").append(previous.joinToString("; ") { PromptText.clean(it) }).append('\n')

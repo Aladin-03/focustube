@@ -28,6 +28,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -83,7 +84,12 @@ class RoadmapFlowTest {
         val beginner = text(R.string.stage_beginner)
         waitFor(hasContentDescription(text(R.string.action_mark_stage_done, beginner)))
         assertEquals(3, youTube.searchCalls)
-        assertEquals(2, openAi.chatRequests.size)
+        // One plan call and one assign call; every other call is the content judge.
+        assertEquals(1, openAi.chatRequests.count { FakeOpenAiApi.isPlan(it) })
+        assertEquals(1, openAi.chatRequests.count { FakeOpenAiApi.isAssign(it) })
+        val judgeCalls = openAi.chatRequests.count { FakeOpenAiApi.isJudge(it) }
+        assertTrue(judgeCalls > 0)
+        assertEquals(2 + judgeCalls, openAi.chatRequests.size)
         composeRule.onNodeWithText("Learn the Beginner part").assertExists()
 
         composeRule.onNodeWithContentDescription(text(R.string.action_mark_stage_done, beginner)).performClick()

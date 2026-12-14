@@ -1,5 +1,7 @@
 package dev.aladins.focustube.domain.repository
 
+import dev.aladins.focustube.domain.model.ContentLanguages
+import dev.aladins.focustube.domain.model.LanguageView
 import dev.aladins.focustube.domain.model.Persona
 import dev.aladins.focustube.domain.model.Region
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +31,11 @@ interface PersonaRepository {
 
     /** Replaces the persona's regions (at least one, in the user's order). */
     suspend fun setRegions(id: Long, regions: List<Region>)
+
+    /** The content languages the persona last chose in [view] (v1.1); English at first. */
+    fun observeLanguages(id: Long, view: LanguageView): Flow<ContentLanguages>
+
+    suspend fun setLanguages(id: Long, view: LanguageView, languages: ContentLanguages)
 
     suspend fun archive(id: Long)
 

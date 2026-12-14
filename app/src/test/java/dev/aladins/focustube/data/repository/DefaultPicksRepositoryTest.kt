@@ -3,7 +3,9 @@ package dev.aladins.focustube.data.repository
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.Level
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.testing.PicksTestRig
@@ -35,9 +37,10 @@ class DefaultPicksRepositoryTest {
             val good = """{"phrases":["  Pentatonic  box ","pentatonic box","a|b","", "e", "f", "g"]}"""
             if (calls == 1) "oops" else good
         }
+        val english = List(4) { LanguageGroup.ENGLISH }
         assertEquals(
-            AppResult.Success(listOf("Pentatonic box", "a/b", "e", "f")),
-            rig.picks.writePhrases("Learn", FeedbackSummary(), emptyList(), count = 4)
+            AppResult.Success(listOf("Pentatonic box", "a/b", "e", "f").map { it to LanguageGroup.ENGLISH }),
+            rig.picks.writePhrases("Learn", FeedbackSummary(), emptyList(), english, ContentLanguages.ENGLISH)
         )
         assertEquals(2, calls)
     }

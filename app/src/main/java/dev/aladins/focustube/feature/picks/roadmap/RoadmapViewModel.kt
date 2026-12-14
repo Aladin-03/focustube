@@ -8,6 +8,8 @@ import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.di.ApplicationScope
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.BuildProgress
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.HideRule
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.Roadmap
@@ -28,7 +30,6 @@ import dev.aladins.focustube.domain.usecase.LibraryMarks
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.ObserveHiddenForPersonaUseCase
 import dev.aladins.focustube.domain.usecase.ObserveLibraryMarksUseCase
-import dev.aladins.focustube.domain.usecase.RoadmapBuildStep
 import dev.aladins.focustube.domain.usecase.SetThumbUseCase
 import dev.aladins.focustube.domain.usecase.ToggleWatchLaterUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
@@ -60,7 +61,7 @@ data class RoadmapUiState(
     val marks: LibraryMarks = LibraryMarks(),
     val followedChannelIds: Set<String> = emptySet(),
     val defaultRegions: List<Region> = Region.Defaults,
-    val step: RoadmapBuildStep? = null,
+    val progress: BuildProgress? = null,
     val error: AppError? = null,
     val isLimitReached: Boolean = false,
     val hasKey: Boolean = true,
@@ -68,7 +69,7 @@ data class RoadmapUiState(
     /** Opened because its topic was built again with other regions: say so once. */
     val showSameTopicNote: Boolean = false
 ) {
-    val isBuilding: Boolean get() = step != null
+    val isBuilding: Boolean get() = progress != null
     val canRefresh: Boolean get() = hasKey && !isBuilding && !isLimitReached
 }
 
@@ -142,7 +143,7 @@ class RoadmapViewModel @Inject constructor(
                     marks = marks,
                     followedChannelIds = followed,
                     defaultRegions = defaults,
-                    step = run.step?.takeIf { mine },
+                    progress = run.progress?.takeIf { mine },
                     error = run.error?.takeIf { mine && it != AppError.QuotaExceeded },
                     isLimitReached = exhausted || (mine && run.error == AppError.QuotaExceeded),
                     hasKey = hasKey,
@@ -158,14 +159,21 @@ class RoadmapViewModel @Inject constructor(
     fun onRefresh() {
         val r = current() ?: return
         if (!uiState.value.canRefresh) return
-        build.launch(r.personaId, r.topic, r.regions, roadmapId)
+        build.launch(r.personaId, r.topic, r.regions, roadmapId, r.languages)
     }
 
     /** Different regions rebuild this roadmap with them (they apply to it only). */
     fun onRegionsApply(regions: List<Region>) {
         val r = current() ?: return
         if (regions.isEmpty() || regions == r.regions || !uiState.value.canRefresh) return
-        build.launch(r.personaId, r.topic, regions, roadmapId)
+        build.launch(r.personaId, r.topic, regions, roadmapId, r.languages)
+    }
+
+    /** v1.1: different content languages rebuild this roadmap with them (they apply to it only). */
+    fun onLanguagesApply(languages: ContentLanguages) {
+        val r = current() ?: return
+        if (languages == r.languages || !uiState.value.canRefresh) return
+        build.launch(r.personaId, r.topic, r.regions, roadmapId, languages)
     }
 
     fun onToggleStage(stage: RoadmapStage) {

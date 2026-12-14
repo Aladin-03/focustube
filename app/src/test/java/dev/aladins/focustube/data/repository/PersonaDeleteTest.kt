@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import dev.aladins.focustube.data.local.entity.ChannelUploadEntity
+import dev.aladins.focustube.data.local.entity.ContentScoreEntity
 import dev.aladins.focustube.data.local.entity.FeedbackEntity
 import dev.aladins.focustube.data.local.entity.HiddenChannelEntity
 import dev.aladins.focustube.data.local.entity.HistoryEntity
@@ -19,6 +20,7 @@ import dev.aladins.focustube.data.local.entity.SearchResultEntity
 import dev.aladins.focustube.data.local.entity.VideoRelevanceEntity
 import dev.aladins.focustube.data.local.entity.WatchLaterEntity
 import dev.aladins.focustube.data.settings.AppPreferences
+import dev.aladins.focustube.domain.model.LanguageView
 import dev.aladins.focustube.testing.DirectTransactionRunner
 import dev.aladins.focustube.testing.FakePersonaDao
 import dev.aladins.focustube.testing.PersonaRowFakes
@@ -72,12 +74,14 @@ class PersonaDeleteTest {
         rows.roadmaps.roadmapVideos.value += RoadmapVideoEntity(roadmapId, "v$p", 0, 0, "r", false)
         rows.watchLater.rows.value += WatchLaterEntity(p, "v$p", 1)
         rows.history.rows.value += ((p to "v$p") to HistoryEntity(p, "v$p", 1, 10, 100, false, null))
+        rows.contentScores.rows.value += ContentScoreEntity(p, "v$p", "h", 80, 90, null, "r", "en", 1)
         preferences.setSearchMode(p, "AI")
         preferences.setSearchRegionStart(p, 1)
         preferences.setPicksRegionStart(p, 1)
         preferences.setPicksView(p, "Roadmap")
         preferences.setPicksPagesShown(p, batchId, 2)
         preferences.setSectionCollapsed(p, "older", true)
+        LanguageView.entries.forEach { preferences.setContentLanguages(p, it, "en,hi,ur") }
         preferences.setRoadmapRegionStart(roadmapId, 2)
         preferences.setRoadmapStageCollapsed(roadmapId, "BEGINNER", true)
     }
@@ -101,7 +105,8 @@ class PersonaDeleteTest {
             "roadmap_stage" to rows.roadmaps.stages.value.count { it.roadmapId in maps },
             "roadmap_video" to rows.roadmaps.roadmapVideos.value.count { it.roadmapId in maps },
             "watch_later" to rows.watchLater.rows.value.count { it.personaId == p },
-            "history" to rows.history.rows.value.keys.count { it.first == p }
+            "history" to rows.history.rows.value.keys.count { it.first == p },
+            "content_score" to rows.contentScores.rows.value.count { it.personaId == p }
         )
     }
 
@@ -136,6 +141,9 @@ class PersonaDeleteTest {
                 "picks_view_1",
                 "picks_pages_1",
                 "collapsed_sections_1",
+                "picks_langs_1",
+                "roadmap_langs_1",
+                "search_langs_1",
                 "roadmap_region_start_10",
                 "roadmap_collapsed_10",
                 "current_persona_id"

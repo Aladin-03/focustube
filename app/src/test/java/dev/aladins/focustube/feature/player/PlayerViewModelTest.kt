@@ -4,16 +4,23 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.aladins.focustube.core.common.result.AppError
 import dev.aladins.focustube.core.common.result.AppResult
+import dev.aladins.focustube.domain.model.SummarySource
 import dev.aladins.focustube.domain.model.Thumb
 import dev.aladins.focustube.domain.model.WatchProgress
 import dev.aladins.focustube.domain.usecase.MarkCompleteUseCase
 import dev.aladins.focustube.domain.usecase.MarkWatchedUseCase
+import dev.aladins.focustube.domain.usecase.ParseChaptersUseCase
 import dev.aladins.focustube.domain.usecase.SetThumbUseCase
+import dev.aladins.focustube.domain.usecase.SummarizeVideoUseCase
+import dev.aladins.focustube.domain.usecase.TrimCaptionsUseCase
 import dev.aladins.focustube.domain.usecase.UndoCompleteUseCase
 import dev.aladins.focustube.navigation.Route
+import dev.aladins.focustube.testing.FakeCaptionRepository
 import dev.aladins.focustube.testing.FakeHistoryRepository
 import dev.aladins.focustube.testing.FakeNetworkMonitor
 import dev.aladins.focustube.testing.FakePersonaRepository
+import dev.aladins.focustube.testing.FakeSettingsRepository
+import dev.aladins.focustube.testing.FakeSummaryRepository
 import dev.aladins.focustube.testing.FakeVideoRepository
 import dev.aladins.focustube.testing.FakeWatchLaterRepository
 import dev.aladins.focustube.testing.MainDispatcherRule
@@ -58,9 +65,18 @@ class PlayerViewModelTest {
         UndoCompleteUseCase(history),
         feedback,
         SetThumbUseCase(feedback),
+        settings,
+        ParseChaptersUseCase(),
+        SummarizeVideoUseCase(captions, summaries, settings, TrimCaptionsUseCase(ParseChaptersUseCase())),
         CoroutineScope(UnconfinedTestDispatcher()),
         network
     )
+
+    private val settings = FakeSettingsRepository().apply { openAiKey.value = "test-openai-key" }
+    private val captions = FakeCaptionRepository()
+    private val summaries = FakeSummaryRepository()
+    private val chaptered =
+        video("c1").copy(description = "0:00 Intro\n1:00 The G chord\n3:00 Changing chords\nThanks")
 
     private val network = FakeNetworkMonitor()
 
@@ -252,6 +268,64 @@ class PlayerViewModelTest {
             assertFalse(back.isOffline)
             assertEquals(key + 1, back.playerKey)
             assertEquals(2f, back.positionSeconds)
+        }
+    }
+
+    @Test
+    fun chaptersComeFromTheDescription_theCurrentOneIsRightAfterResume_andAJumpMovesIt() = runTest {
+        history.save(1, "c1", WatchProgress(200, 664, false), Instant.fromEpochMilliseconds(0))
+        val vm = viewModel(FakeVideoRepository(mapOf("c1" to chaptered)), "c1")
+        vm.uiState.test {
+            val state = expectMostRecentItem()
+            assertEquals(listOf("Intro", "The G chord", "Changing chords"), state.chapters.map { it.title })
+            assertEquals(2, state.currentChapter)
+            vm.onSeek(60f)
+            assertEquals(1, expectMostRecentItem().currentChapter)
+        }
+    }
+
+    @Test
+    fun noChaptersShowNoCard_andCollapsingIsRememberedAppWide() = runTest {
+        viewModel(FakeVideoRepository(mapOf("v1" to longVideo)), "v1").uiState.test {
+            assertTrue(expectMostRecentItem().chapters.isEmpty())
+        }
+        val vm = viewModel(FakeVideoRepository(mapOf("c1" to chaptered)), "c1")
+        vm.uiState.test {
+            assertFalse(expectMostRecentItem().chaptersCollapsed)
+            vm.onToggleChapters()
+            assertTrue(expectMostRecentItem().chaptersCollapsed)
+        }
+        assertTrue(settings.chaptersCollapsed.value)
+    }
+
+    @Test
+    fun summarizeOpensTheSheet_aSecondOpenIsInstantAndFree() = runTest {
+        val vm = viewModel(FakeVideoRepository(mapOf("v1" to longVideo)), "v1")
+        vm.uiState.test {
+            expectMostRecentItem()
+            vm.onSummarize()
+            val state = expectMostRecentItem()
+            assertTrue(state.isSummaryOpen)
+            assertEquals(SummarySource.Captions, (state.summary as SummaryState.Ready).summary.source)
+            vm.onDismissSummary()
+            assertFalse(expectMostRecentItem().isSummaryOpen)
+            vm.onSummarize()
+            assertTrue(expectMostRecentItem().summary is SummaryState.Ready)
+        }
+        assertEquals(1, summaries.calls.size)
+    }
+
+    @Test
+    fun summarizeWithoutAnOpenAiKey_showsTheMissingKeyState_andRunsAgainOnceAdded() = runTest {
+        settings.openAiKey.value = null
+        val vm = viewModel(FakeVideoRepository(mapOf("v1" to longVideo)), "v1")
+        vm.uiState.test {
+            expectMostRecentItem()
+            vm.onSummarize()
+            assertEquals(SummaryState.Failed(AppError.NoOpenAiKey), expectMostRecentItem().summary)
+            settings.openAiKey.value = "test-openai-key"
+            vm.onSummarize()
+            assertTrue(expectMostRecentItem().summary is SummaryState.Ready)
         }
     }
 }

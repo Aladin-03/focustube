@@ -14,11 +14,15 @@ import dev.aladins.focustube.data.mapper.toStored
 import dev.aladins.focustube.data.remote.openai.OpenAiDataSource
 import dev.aladins.focustube.data.remote.openai.prompts.RankAnswer
 import dev.aladins.focustube.data.remote.openai.prompts.RankSearchPrompt
+import dev.aladins.focustube.data.remote.openai.prompts.TranslateQueryAnswer
+import dev.aladins.focustube.data.remote.openai.prompts.TranslateQueryPrompt
 import dev.aladins.focustube.data.remote.openai.prompts.toRanked
 import dev.aladins.focustube.data.remote.youtube.YouTubeDataSource
 import dev.aladins.focustube.data.settings.AppPreferences
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.FeedbackSummary
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
@@ -61,29 +65,47 @@ class DefaultSearchRepository @Inject constructor(
     private val openAi: OpenAiDataSource
 ) : SearchRepository {
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observe(key: SearchKey): Flow<SavedSearch?> =
-        searchDao.observeCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey)
-            .flatMapLatest { cache ->
-                if (cache == null || cache.isStale()) {
-                    flowOf(null)
-                } else {
-                    searchDao.observeResults(cache.id).map { rows ->
-                        SavedSearch(
-                            query = cache.query,
-                            results = rows.map {
-                                SearchResult(it.video.toDomain(), it.reason, it.level.toLevel(), it.isNewVoice)
-                            },
-                            savedAt = Instant.fromEpochMilliseconds(cache.createdAt),
-                            hasMore = nextPage(cache) != null,
-                            goalHash = cache.goalHash
-                        )
-                    }
+    override fun observe(key: SearchKey): Flow<SavedSearch?> = searchDao.observeCache(
+        key.personaId,
+        key.normalizedQuery,
+        key.mode.stored,
+        key.regionsKey,
+        key.languages.stored
+    )
+        .flatMapLatest { cache ->
+            if (cache == null || cache.isStale()) {
+                flowOf(null)
+            } else {
+                searchDao.observeResults(cache.id).map { rows ->
+                    SavedSearch(
+                        query = cache.query,
+                        results = rows.map {
+                            SearchResult(
+                                it.video.toDomain(),
+                                it.reason,
+                                it.level.toLevel(),
+                                it.isNewVoice,
+                                it.contentChecked,
+                                it.lang
+                            )
+                        },
+                        savedAt = Instant.fromEpochMilliseconds(cache.createdAt),
+                        hasMore = nextPage(cache) != null,
+                        goalHash = cache.goalHash
+                    )
                 }
             }
+        }
 
     override suspend fun search(key: SearchKey, refresh: Boolean): AppResult<Unit> {
         require(key.mode == SearchMode.Classic) { "AI searches go through SearchAiUseCase" }
-        val existing = searchDao.getCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey)
+        val existing = searchDao.getCache(
+            key.personaId,
+            key.normalizedQuery,
+            key.mode.stored,
+            key.regionsKey,
+            key.languages.stored
+        )
         val now = clock.now().toEpochMilliseconds()
         if (!refresh && existing != null && !existing.isStale()) {
             searchDao.touch(existing.id, now)
@@ -128,14 +150,28 @@ class DefaultSearchRepository @Inject constructor(
     }
 
     override suspend fun touch(key: SearchKey) {
-        val cache = searchDao.getCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey) ?: return
+        val cache =
+            searchDao.getCache(
+                key.personaId,
+                key.normalizedQuery,
+                key.mode.stored,
+                key.regionsKey,
+                key.languages.stored
+            )
+                ?: return
         searchDao.touch(cache.id, clock.now().toEpochMilliseconds())
     }
 
     override suspend fun saveAi(key: SearchKey, searched: List<Region>, goal: String?, results: List<RankedPick>) {
         val now = clock.now().toEpochMilliseconds()
         transaction {
-            val existing = searchDao.getCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey)
+            val existing = searchDao.getCache(
+                key.personaId,
+                key.normalizedQuery,
+                key.mode.stored,
+                key.regionsKey,
+                key.languages.stored
+            )
             val cache = SearchCacheEntity(
                 id = existing?.id ?: 0,
                 personaId = key.personaId,
@@ -148,7 +184,8 @@ class DefaultSearchRepository @Inject constructor(
                 pageTokens = encodeTokens(emptyMap()),
                 createdAt = now,
                 lastUsedAt = now,
-                goalHash = goal?.takeIf { it.isNotBlank() }?.let(GoalHash::forGoal)
+                goalHash = goal?.takeIf { it.isNotBlank() }?.let(GoalHash::forGoal),
+                languages = key.languages.stored
             )
             val cacheId = if (existing ==
                 null
@@ -166,7 +203,9 @@ class DefaultSearchRepository @Inject constructor(
                         i,
                         r.reason,
                         r.level?.toStored(),
-                        r.candidate.isSmallCreator
+                        r.candidate.isSmallCreator,
+                        lang = r.lang,
+                        contentChecked = r.contentChecked
                     )
                 }
             )
@@ -209,6 +248,20 @@ class DefaultSearchRepository @Inject constructor(
         is AppResult.Success -> AppResult.Success(answer.value.toRanked(candidates, limit))
     }
 
+    override suspend fun writeQuery(query: String, groups: List<LanguageGroup>): AppResult<Map<LanguageGroup, String>> {
+        if (groups.isEmpty()) return AppResult.Success(emptyMap())
+        return when (
+            val answer = openAi.chatJson(
+                system = TranslateQueryPrompt.SYSTEM,
+                user = TranslateQueryPrompt.user(query, groups),
+                deserializer = TranslateQueryAnswer.serializer()
+            )
+        ) {
+            is AppResult.Failure -> answer
+            is AppResult.Success -> AppResult.Success(answer.value.toQueries(query, groups))
+        }
+    }
+
     override fun observeMode(personaId: Long): Flow<SearchMode?> =
         preferences.searchMode(personaId).map { stored -> SearchMode.entries.firstOrNull { it.name == stored } }
 
@@ -216,7 +269,13 @@ class DefaultSearchRepository @Inject constructor(
 
     override suspend fun loadMore(key: SearchKey): AppResult<Unit> {
         val cache =
-            searchDao.getCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey)
+            searchDao.getCache(
+                key.personaId,
+                key.normalizedQuery,
+                key.mode.stored,
+                key.regionsKey,
+                key.languages.stored
+            )
                 ?: return search(key, refresh = false)
         val (region, token) = nextPage(cache) ?: return AppResult.Success(Unit)
 
@@ -250,12 +309,25 @@ class DefaultSearchRepository @Inject constructor(
             rows.filterNot { it.isStale() }.map {
                 // An AI search's region order lists only the regions it searched; its key has them all.
                 val regions = if (mode == SearchMode.Ai) it.regions else it.regionOrder
-                RecentSearch(it.query, regions.toRegions(), Instant.fromEpochMilliseconds(it.lastUsedAt))
+                RecentSearch(
+                    it.query,
+                    regions.toRegions(),
+                    Instant.fromEpochMilliseconds(it.lastUsedAt),
+                    ContentLanguages.fromStored(it.languages)
+                )
             }
         }
 
     override suspend fun remove(key: SearchKey) {
-        val cache = searchDao.getCache(key.personaId, key.normalizedQuery, key.mode.stored, key.regionsKey) ?: return
+        val cache =
+            searchDao.getCache(
+                key.personaId,
+                key.normalizedQuery,
+                key.mode.stored,
+                key.regionsKey,
+                key.languages.stored
+            )
+                ?: return
         searchDao.deleteCache(cache.id)
     }
 

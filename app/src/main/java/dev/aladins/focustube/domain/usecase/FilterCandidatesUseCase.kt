@@ -1,8 +1,10 @@
 package dev.aladins.focustube.domain.usecase
 
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.HiddenSet
 import dev.aladins.focustube.domain.model.HideRule
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.Region
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.days
@@ -30,7 +32,17 @@ class FilterCandidatesUseCase @Inject constructor() {
         /** For views per day. */
         val now: Instant,
         /** How the kept ones are chosen and ordered (For you and roadmaps: views per day). */
-        val order: CandidateOrder = CandidateOrder.ViewsPerDay
+        val order: CandidateOrder = CandidateOrder.ViewsPerDay,
+        /**
+         * v1.1: the chosen content languages' home countries, allowed too for this build only (the
+         * persona's [regions] don't change).
+         */
+        val extraCountries: List<Region> = emptyList(),
+        /**
+         * v1.1: the chosen content languages. With other languages than English only, a video whose
+         * YouTube audio language is set to one not chosen is dropped before ranking (0 units).
+         */
+        val languages: ContentLanguages = ContentLanguages.ENGLISH
     )
 
     /** How [invoke] orders candidates before keeping the best. */
@@ -57,12 +69,13 @@ class FilterCandidatesUseCase @Inject constructor() {
      * available. Returned best first.
      */
     operator fun invoke(candidates: List<Candidate>, hidden: HiddenSet, rules: Rules): List<Candidate> {
-        val regionCodes = rules.regions.map { it.code }.toSet()
+        val regionCodes = (rules.regions + rules.extraCountries).map { it.code }.toSet()
         val ordered =
             candidates.distinctBy { it.video.id }
                 .filter { it.video.durationSeconds > 0 }
                 .filterNot { hidden.hides(it.video, rules.hideRule) }
                 .filter { it.country == null || it.country.uppercase() in regionCodes }
+                .filter { rules.languages.keeps(listOfNotNull(it.video.audioLanguage?.let(LanguageGroup::baseCode))) }
                 .sortedWith(
                     when (rules.order) {
                         CandidateOrder.ViewsPerDay ->

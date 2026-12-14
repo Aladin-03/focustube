@@ -1,8 +1,10 @@
 package dev.aladins.focustube.domain.usecase
 
 import dev.aladins.focustube.domain.model.Candidate
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.HiddenSet
 import dev.aladins.focustube.domain.model.HideRule
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.testing.video
 import kotlin.time.Duration.Companion.days
@@ -123,5 +125,35 @@ class FilterCandidatesUseCaseTest {
         val gathered = rules().copy(order = FilterCandidatesUseCase.CandidateOrder.AsGathered)
         assertEquals(listOf("slow", "fast", "mid"), ids(filter(list, HiddenSet(), gathered)))
         assertEquals(listOf("slow", "fast"), ids(filter(list, HiddenSet(), gathered.copy(keep = 2))))
+    }
+
+    @Test
+    fun languageCountriesAreAllowedForThisBuildOnly() {
+        val indian = c("in", country = "IN")
+        val plain = rules()
+        assertEquals(emptyList<String>(), ids(filter(listOf(indian), HiddenSet(), plain)))
+        // A Hindi · Urdu build allows India and Pakistan too; the persona's regions are not changed.
+        val withHindi = plain.copy(extraCountries = listOf(Region("IN"), Region("PK")))
+        assertEquals(listOf("in"), ids(filter(listOf(indian), HiddenSet(), withHindi)))
+        assertEquals(listOf(Region("US"), Region("GB")), withHindi.regions)
+    }
+
+    @Test
+    fun withOtherLanguagesChosen_aSetAudioLanguageNotChosenIsDroppedBeforeRanking_englishOnlyDropsNone() {
+        fun audio(id: String, lang: String?) = c(id).let { it.copy(video = it.video.copy(audioLanguage = lang)) }
+        val list =
+            listOf(
+                audio("en", "en-US"),
+                audio("hi", "hi"),
+                audio("ur", "ur"),
+                audio("none", null),
+                audio("es", "es-419")
+            )
+        val hindi = rules().copy(languages = ContentLanguages.of(listOf(LanguageGroup.HI_UR)))
+        assertEquals(setOf("hi", "ur", "none"), ids(filter(list, HiddenSet(), hindi)).toSet())
+        val both = rules().copy(languages = ContentLanguages.of(listOf(LanguageGroup.ENGLISH, LanguageGroup.HI_UR)))
+        assertEquals(setOf("en", "hi", "ur", "none"), ids(filter(list, HiddenSet(), both)).toSet())
+        // English only (the default) keeps them all.
+        assertEquals(5, filter(list, HiddenSet(), rules()).size)
     }
 }

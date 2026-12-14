@@ -73,8 +73,8 @@ class SearchDaosTest {
         db.videoDao().upsertAll(listOf(video("a")))
         val id = dao.insertCache(cache())
         dao.insertResults(listOf(SearchResultEntity(id, "a", 0)))
-        assertNotNull(dao.getCache(personaId, "guitar", "CLASSIC", "US"))
-        assertNull(dao.getCache(personaId, "guitar", "CLASSIC", "GB"))
+        assertNotNull(dao.getCache(personaId, "guitar", "CLASSIC", "US", "en"))
+        assertNull(dao.getCache(personaId, "guitar", "CLASSIC", "GB", "en"))
 
         dao.deleteCache(id)
         assertEquals(emptyList<String>(), dao.resultVideoIds(id))
@@ -143,9 +143,9 @@ class SearchDaosTest {
         assertEquals(listOf("Why a", "Why b"), rows.map { it.reason })
         assertEquals(listOf("beginner", "advanced"), rows.map { it.level })
         assertEquals(listOf(true, false), rows.map { it.isNewVoice })
-        assertEquals("h1", dao.getCache(personaId, "guitar", "AI", "US")!!.goalHash)
+        assertEquals("h1", dao.getCache(personaId, "guitar", "AI", "US", "en")!!.goalHash)
         // A Classic search alongside keeps its own copy and no goal.
         dao.insertCache(cache())
-        assertEquals(null, dao.getCache(personaId, "guitar", "CLASSIC", "US")!!.goalHash)
+        assertEquals(null, dao.getCache(personaId, "guitar", "CLASSIC", "US", "en")!!.goalHash)
     }
 }

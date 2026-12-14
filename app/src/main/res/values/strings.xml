@@ -125,6 +125,18 @@
     <string name="regions_search_country">Search countries</string>
     <string name="regions_reset">Reset to defaults</string>
     <string name="regions_need_one">Keep at least one region.</string>
+    <!-- Content languages (v1.1, sheet 24) -->
+    <string name="languages_title">Content languages</string>
+    <string name="languages_line">Results mix the languages you pick.</string>
+    <string name="languages_add">Add a language</string>
+    <string name="languages_search">Search languages</string>
+    <string name="languages_need_one">Keep at least one language.</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi_urdu">Hindi · Urdu</string>
+    <string name="language_hindi_urdu_spoken">Hindi and Urdu</string>
+    <string name="language_hindi_urdu_short">HI·UR</string>
+    <string name="languages_chip_description">Content languages: %1$s. Change languages</string>
+    <string name="language_tag_description">Language: %1$s</string>
     <string name="regions_chip_description">Regions: %1$s. Change regions</string>
 
     <!-- 14/15 Player -->
@@ -132,6 +144,21 @@
     <string name="player_end">That\'s it. Nothing plays next.</string>
     <string name="action_replay">Replay</string>
     <string name="player_description">Description</string>
+    <!-- Summarize (v1.1, sheet 25) -->
+    <string name="summary_action">Summarize</string>
+    <string name="summary_title">Summary</string>
+    <string name="summary_reading">Reading the video…</string>
+    <string name="summary_writing">Writing the summary…</string>
+    <string name="summary_captions_paused">Captions paused by YouTube, using the description</string>
+    <string name="summary_from_captions">From the captions</string>
+    <string name="summary_from_description">From the description (no captions)</string>
+    <string name="summary_for_beginners">For: beginners</string>
+    <string name="summary_for_intermediate">For: intermediate</string>
+    <string name="summary_for_advanced">For: advanced</string>
+    <!-- Chapters (v1.1, card 26) -->
+    <string name="chapters_title">Chapters</string>
+    <plurals name="chapters_count"><item quantity="one">%1$d chapter</item><item quantity="other">%1$d chapters</item></plurals>
+    <string name="chapter_jump">Jump to %1$s, %2$s</string>
     <string name="action_show_more">Show more</string>
     <string name="action_show_less">Show less</string>
     <string name="player_unplayable">This video can\'t be played in FocusTube.</string>
@@ -216,7 +243,7 @@
 
     <!-- 10 Channel page -->
     <string name="error_no_openai_key_title">You haven\'t added your OpenAI key</string>
-    <string name="error_no_openai_key_message">AI picks and AI search need it. Add it in Settings.</string>
+    <string name="error_no_openai_key_message">AI picks, AI search and Summarize need it. Add it in Settings.</string>
     <string name="error_openai_key_rejected_title">OpenAI didn\'t accept your key</string>
     <string name="error_openai_key_rejected_message">Check it in Settings.</string>
     <string name="error_too_few_stages_title">Couldn\'t split this into stages</string>
@@ -331,7 +358,7 @@
     <string name="key_youtube_failed">YouTube didn\'t accept this key. Check that you copied all of it and that YouTube Data API v3 is enabled.</string>
     <string name="key_openai_failed">OpenAI didn\'t accept this key. Check that you copied all of it.</string>
     <string name="key_youtube_explainer">Channels and Search use YouTube. Your key is stored encrypted on this phone and only sent to Google.</string>
-    <string name="key_openai_explainer">AI picks, roadmaps and AI search use OpenAI. Your key is stored encrypted on this phone and only sent to OpenAI.</string>
+    <string name="key_openai_explainer">AI picks, roadmaps, AI search and Summarize use OpenAI. Your key is stored encrypted on this phone and only sent to OpenAI.</string>
     <string name="key_field">Key</string>
     <string name="key_hint">Paste your key</string>
     <string name="key_replace_hint">Paste a new key to replace the saved one</string>
@@ -342,13 +369,13 @@
     <string name="missing_key_openai_title">You haven\'t added your OpenAI key</string>
     <string name="missing_key_both_title">You haven\'t added your YouTube and OpenAI keys</string>
     <string name="missing_key_youtube_line">Channels and Search need it.</string>
-    <string name="missing_key_openai_line">AI picks and AI search need it.</string>
+    <string name="missing_key_openai_line">AI picks, AI search and Summarize need it.</string>
     <string name="missing_key_both_line">AI picks and AI search need both.</string>
     <string name="missing_key_add">Add key</string>
     <string name="keys_welcome_title">Two keys, your own</string>
     <string name="keys_welcome_intro">FocusTube talks to YouTube and OpenAI with your own keys. They stay on this phone.</string>
     <string name="keys_welcome_youtube_note">Needed for Channels and Search. Free.</string>
-    <string name="keys_welcome_openai_note">Optional. Unlocks AI picks and AI search. Costs a few cents a day.</string>
+    <string name="keys_welcome_openai_note">Optional. Unlocks AI picks, AI search and Summarize. Costs a few cents a day.</string>
     <string name="keys_welcome_continue">Continue</string>
     <string name="keys_welcome_close">Close</string>
     <string name="guide_youtube_title">Get a YouTube key</string>
@@ -369,4 +396,20 @@
     <string name="guide_openai_step_4">Copy the key (OpenAI shows it only once), then paste it here.</string>
     <string name="guide_openai_cost">Pay as you go from your credit. A For you refresh, a roadmap or an AI search costs well under a tenth of a cent.</string>
     <string name="guide_open_page">Open this page</string>
+    <!-- v1.1 build progress (DESIGN BuildProgress) -->
+    <string name="status_reading_videos">Reading the videos…</string>
+    <string name="progress_writing_searches">Writing searches</string>
+    <string name="progress_planning_stages">Planning stages</string>
+    <string name="progress_searching_youtube">Searching YouTube</string>
+    <string name="progress_checking_channels">Checking channels and numbers</string>
+    <string name="progress_choosing_by_title">Choosing by title</string>
+    <string name="progress_reading_captions">Reading captions</string>
+    <string name="progress_captions_paused">Captions paused by YouTube, using descriptions</string>
+    <string name="progress_judging_content">Judging the content</string>
+    <string name="progress_count">%1$d of %2$d</string>
+    <plurals name="progress_count_groups">
+        <item quantity="one">%1$d of %2$d group</item>
+        <item quantity="other">%1$d of %2$d groups</item>
+    </plurals>
+    <string name="ranked_by_title">Ranked by title</string>
 </resources>

@@ -57,7 +57,8 @@ class PersonaDeleteDatabaseTest {
                 db.feedbackDao(),
                 db.hiddenChannelDao(),
                 db.watchLaterDao(),
-                db.historyDao()
+                db.historyDao(),
+                db.contentScoreDao()
             )
         )
         sql.execSQL(
@@ -126,6 +127,11 @@ class PersonaDeleteDatabaseTest {
             "INSERT INTO history (persona_id, video_id, last_watched_at, position_sec, duration_sec, is_watched) " +
                 "VALUES ($id, 'v_shared', 1, 10, 600, 0)"
         )
+        sql.execSQL(
+            "INSERT INTO content_score (persona_id, video_id, context_hash, fit, delivers, reason, languages, " +
+                "scored_at) " +
+                "VALUES ($id, 'v_shared', 'h', 80, 90, 'r', 'en', 1)"
+        )
     }
 
     private fun count(query: String): Int = sql.query(query).use {
@@ -170,7 +176,7 @@ class PersonaDeleteDatabaseTest {
 
     @Test
     fun deletesEveryPersonaRow_noOrphans_otherPersonaAndSharedDataUntouched() = runTest {
-        assertEquals(9, personaTables().size)
+        assertEquals(10, personaTables().size)
         val other = rowsOf(1)
         assertTrue(rowsOf(2).values.all { it == 1 })
 

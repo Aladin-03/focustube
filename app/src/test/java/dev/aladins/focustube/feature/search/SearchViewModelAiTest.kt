@@ -89,8 +89,8 @@ class SearchViewModelAiTest {
         search(vm, "travis picking")
         val state = vm.uiState.value
         assertEquals(15, state.aiResults.size)
-        assertEquals("Matches 1", state.aiResults.first().reason)
-        assertNull(state.aiStep)
+        assertEquals("Judged travis-picking-US-p1-0", state.aiResults.first().reason)
+        assertNull(state.aiProgress)
         assertFalse(state.goalChanged)
         assertFalse(state.canLoadMore)
         val units = rig.api.unitsSpent

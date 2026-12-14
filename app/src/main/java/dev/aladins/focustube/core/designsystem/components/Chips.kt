@@ -85,6 +85,33 @@ fun RegionChip(
     }
 }
 
+/**
+ * Content languages chip (v1.1): the same shape as [RegionChip] with a translate icon and the
+ * chosen groups ("EN", "EN, HI·UR"). Opens the language sheet (24).
+ */
+@Composable
+fun LanguageChip(summary: String, onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = FocusTubeTheme.shapes.pill,
+        color = scheme.surface,
+        contentColor = scheme.onSurface,
+        border = BorderStroke(1.dp, scheme.outline),
+        modifier = modifier.heightIn(min = 36.dp).semantics { this.contentDescription = contentDescription }
+    ) {
+        Row(Modifier.padding(ChipPadding).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(FocusTubeIcons.Translate),
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.padding(end = 6.dp).size(16.dp)
+            )
+            Text(text = summary, style = FocusTubeTheme.typography.label)
+        }
+    }
+}
+
 /** "US, UK, DE +4": the first three labels, then how many more. */
 fun regionSummary(codes: List<String>, shown: Int = 3): String {
     val labels = codes.map(::regionLabel)

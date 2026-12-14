@@ -53,8 +53,10 @@ import dev.aladins.focustube.core.designsystem.components.StatusLine
 import dev.aladins.focustube.core.designsystem.components.regionSummary
 import dev.aladins.focustube.core.designsystem.icons.FocusTubeIcons
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
+import dev.aladins.focustube.core.ui.ContentLanguagesChip
 import dev.aladins.focustube.core.ui.ErrorEmptyState
 import dev.aladins.focustube.core.ui.ErrorInfoBox
+import dev.aladins.focustube.core.ui.LanguageSheet
 import dev.aladins.focustube.core.ui.MissingKeyState
 import dev.aladins.focustube.core.ui.PickUndo
 import dev.aladins.focustube.core.ui.RegionSheet
@@ -62,6 +64,7 @@ import dev.aladins.focustube.core.ui.VideoListItem
 import dev.aladins.focustube.core.ui.elapsedText
 import dev.aladins.focustube.core.ui.errorText
 import dev.aladins.focustube.domain.model.ApiKey
+import dev.aladins.focustube.domain.model.ContentLanguages
 import dev.aladins.focustube.domain.model.RecentSearch
 import dev.aladins.focustube.domain.model.Region
 import dev.aladins.focustube.domain.model.SearchMode
@@ -82,6 +85,8 @@ data class SearchActions(
     val onRecentClick: (RecentSearch) -> Unit,
     val onRecentRemove: (RecentSearch) -> Unit,
     val onRegionsApply: (List<Region>) -> Unit,
+    /** v1.1: AI search's content languages. */
+    val onLanguagesApply: (ContentLanguages) -> Unit,
     val onOpenVideo: (String) -> Unit,
     val onToggleWatchLater: (String) -> Unit,
     val onModeChange: (SearchMode) -> Unit = {},
@@ -108,6 +113,7 @@ data class SearchActions(
 fun SearchScreen(state: SearchUiState, query: TextFieldState, actions: SearchActions, modifier: Modifier = Modifier) {
     val spacing = FocusTubeTheme.spacing
     var regionSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var languageSheetOpen by rememberSaveable { mutableStateOf(false) }
     val now = remember(state.saved, state.recent) { Clock.System.now() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -161,6 +167,7 @@ fun SearchScreen(state: SearchUiState, query: TextFieldState, actions: SearchAct
                             regionSummary(codes, shown = codes.size)
                         )
                     )
+                    if (state.isAi) ContentLanguagesChip(state.languages, onClick = { languageSheetOpen = true })
                     // AI search has no Videos / Shorts filter: Shorts are mixed in with the tag.
                     if (!state.isAi) {
                         ShortsFilter.entries.forEach { option ->
@@ -323,6 +330,16 @@ fun SearchScreen(state: SearchUiState, query: TextFieldState, actions: SearchAct
             onDismiss = { regionSheetOpen = false }
         )
     }
+    if (languageSheetOpen) {
+        LanguageSheet(
+            selected = state.languages,
+            onApply = {
+                languageSheetOpen = false
+                actions.onLanguagesApply(it)
+            },
+            onDismiss = { languageSheetOpen = false }
+        )
+    }
 }
 
 /** AI search (11) under the toggle: no key, Recent AI searches, running, no matches, errors, or results. */
@@ -355,7 +372,7 @@ private fun AiBody(
                     idleMessage = R.string.search_ai_idle_message
                 )
 
-            saved == null && state.isLoading -> AiSearching(state.aiStep)
+            saved == null && state.isLoading -> AiSearching(state.aiProgress)
 
             saved == null && error == AppError.NoResults ->
                 EmptyState(

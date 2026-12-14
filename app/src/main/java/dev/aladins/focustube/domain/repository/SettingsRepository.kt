@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.map
 
 /**
  * App settings: default regions, the user's YouTube and OpenAI keys (encrypted; only where each
- * comes from and its last check are exposed, never the key), the keys welcome flag, and per persona
- * which feed sections are collapsed.
+ * comes from and its last check are exposed, never the key), the keys welcome flag, per persona
+ * which feed sections are collapsed, and whether the player's Chapters card is collapsed.
  */
 interface SettingsRepository {
     /** Regions new personas start with (Settings > Default regions). */
@@ -64,4 +64,9 @@ interface SettingsRepository {
     fun observeCollapsedSections(personaId: Long): Flow<Set<FeedSection>>
 
     suspend fun setSectionCollapsed(personaId: Long, section: FeedSection, collapsed: Boolean)
+
+    /** Whether the player's Chapters card is collapsed (app-wide; open by default). */
+    fun observeChaptersCollapsed(): Flow<Boolean>
+
+    suspend fun setChaptersCollapsed(collapsed: Boolean)
 }

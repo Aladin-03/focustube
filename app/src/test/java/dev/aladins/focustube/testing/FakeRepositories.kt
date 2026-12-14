@@ -9,6 +9,7 @@ import dev.aladins.focustube.domain.model.FeedSection
 import dev.aladins.focustube.domain.model.FeedbackSummary
 import dev.aladins.focustube.domain.model.KeyCheck
 import dev.aladins.focustube.domain.model.KeySource
+import dev.aladins.focustube.domain.model.LanguageGroup
 import dev.aladins.focustube.domain.model.QuotaStatus
 import dev.aladins.focustube.domain.model.RankedPick
 import dev.aladins.focustube.domain.model.RecentSearch
@@ -94,6 +95,14 @@ class FakeSettingsRepository(initial: List<Region> = Region.Defaults) : Settings
 
     override fun observeCollapsedSections(personaId: Long): Flow<Set<FeedSection>> =
         collapsed.map { it[personaId].orEmpty() }
+
+    val chaptersCollapsed = MutableStateFlow(false)
+
+    override fun observeChaptersCollapsed(): Flow<Boolean> = chaptersCollapsed
+
+    override suspend fun setChaptersCollapsed(collapsed: Boolean) {
+        chaptersCollapsed.value = collapsed
+    }
 
     override suspend fun setSectionCollapsed(personaId: Long, section: FeedSection, collapsed: Boolean) =
         this.collapsed.update { m ->
@@ -182,6 +191,9 @@ class FakeSearchRepository : SearchRepository {
         yours: Set<String>,
         limit: Int
     ): AppResult<List<RankedPick>> = AppResult.Failure(AppError.Unknown)
+
+    override suspend fun writeQuery(query: String, groups: List<LanguageGroup>): AppResult<Map<LanguageGroup, String>> =
+        AppResult.Success(emptyMap())
 
     override fun observeMode(personaId: Long): Flow<SearchMode?> = modes.map { it[personaId] }
 

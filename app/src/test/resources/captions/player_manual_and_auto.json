@@ -1,0 +1,15 @@
+{
+  "responseContext": {"visitorData": "test"},
+  "playabilityStatus": {"status": "OK", "playableInEmbed": true},
+  "captions": {
+    "playerCaptionsTracklistRenderer": {
+      "captionTracks": [
+        {"baseUrl": "{{BASE}}/api/timedtext?v=vid1&caps=asr&lang=en&fmt=srv3", "name": {"runs": [{"text": "English"}]}, "vssId": ".en", "languageCode": "en", "isTranslatable": true},
+        {"baseUrl": "{{BASE}}/api/timedtext?v=vid1&kind=asr&lang=hi&fmt=srv3", "name": {"runs": [{"text": "Hindi (auto-generated)"}]}, "vssId": "a.hi", "languageCode": "hi", "kind": "asr", "isTranslatable": true}
+      ],
+      "audioTracks": [{"captionTrackIndices": [0, 1]}],
+      "translationLanguages": [{"languageCode": "es", "languageName": {"runs": [{"text": "Spanish"}]}}]
+    }
+  },
+  "videoDetails": {"videoId": "vid1", "title": "Test", "lengthSeconds": "600"}
+}

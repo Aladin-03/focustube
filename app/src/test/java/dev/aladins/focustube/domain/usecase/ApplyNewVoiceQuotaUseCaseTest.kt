@@ -46,6 +46,19 @@ class ApplyNewVoiceQuotaUseCaseTest {
     }
 
     @Test
+    fun onlyPicksThatMayMoveUpAreSwappedOntoAnEarlierPage() {
+        // Page 1 has one small creator; page 2 has three, but only the last one (index 23) was judged.
+        val list = ranked(*Array(11) { "b" }, "s", *Array(9) { "b" }, "s", "s", "s")
+        val placed = apply(list, canMoveUp = { it.candidate.video.id == "23-s" })
+        val first = page(placed, 0).map { it.pick.candidate.video.id }
+        // Only the judged small creator came up, in place of the lowest-ranked big one.
+        assertEquals(12, first.size)
+        assertEquals((0..9).map { "$it-b" } + listOf("11-s", "23-s"), first)
+        assertTrue("21-s" !in first && "22-s" !in first)
+        assertEquals(list.size, placed.size)
+    }
+
+    @Test
     fun atMostTwoShortsPerPage_extraShortsMoveDown() {
         val list = ranked("bS", "bS", "bS", "bS", *Array(8) { "s" }, *Array(12) { "b" })
         val placed = apply(list)

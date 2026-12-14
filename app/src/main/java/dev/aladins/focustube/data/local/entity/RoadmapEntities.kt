@@ -23,7 +23,9 @@ data class RoadmapEntity(
     @ColumnInfo(name = "topic_normalized") val topicNormalized: String,
     val regions: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
-    @ColumnInfo(name = "built_at") val builtAt: Long
+    @ColumnInfo(name = "built_at") val builtAt: Long,
+    /** Content languages it was built for (v9): sorted codes, "en" by default. */
+    @ColumnInfo(defaultValue = "en") val languages: String = "en"
 )
 
 /** Row in `roadmap_stage` (since v7): stage [position] (0 first) of a roadmap; deleted with it. */
@@ -72,7 +74,11 @@ data class RoadmapVideoEntity(
     @ColumnInfo(name = "stage_position") val stagePosition: Int,
     val rank: Int,
     val reason: String,
-    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean
+    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean,
+    /** Language tag (v9), e.g. "hi" or "hi,en"; null when not known. */
+    val lang: String? = null,
+    /** v9: true = judged by its content, false = ranked by title, null = saved before v1.1. */
+    @ColumnInfo(name = "content_checked") val contentChecked: Boolean? = null
 )
 
 /** A roadmap video with its details. */
@@ -81,7 +87,9 @@ data class RoadmapVideoRow(
     @ColumnInfo(name = "stage_position") val stagePosition: Int,
     val rank: Int,
     val reason: String,
-    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean
+    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean,
+    @ColumnInfo(name = "content_checked") val contentChecked: Boolean? = null,
+    val lang: String? = null
 )
 
 /** A roadmap in the list: how many stages it has and how many are done. */

@@ -12,9 +12,19 @@ import androidx.compose.ui.unit.dp
 import dev.aladins.focustube.core.designsystem.theme.FocusTubeTheme
 
 /** The kinds of tag in DESIGN.md, each with its colours. */
-enum class TagStyle { NewVoice, Short, YourChannel, ComingLater, Watched, Completed }
+enum class TagStyle {
+    NewVoice,
+    Short,
+    YourChannel,
+    ComingLater,
+    Watched,
+    Completed,
 
-/** Small uppercase label with 6 dp corners: "NEW VOICE", "SHORT", "YOUR CHANNEL", "COMING LATER", "WATCHED", "COMPLETED". */
+    /** v1.1: a video's language ("EN", "HI+EN"), only when 2+ languages are chosen. Mono text. */
+    Language
+}
+
+/** Small uppercase label with 6 dp corners: "NEW VOICE", "SHORT", "YOUR CHANNEL", "COMING LATER", "WATCHED", "COMPLETED", and (v1.1) language tags in mono ("HI+EN"). */
 @Composable
 fun Tag(text: String, style: TagStyle, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
@@ -23,7 +33,7 @@ fun Tag(text: String, style: TagStyle, modifier: Modifier = Modifier) {
         when (style) {
             TagStyle.NewVoice -> extra.amberSoft to extra.amberTagInk
 
-            TagStyle.Short, TagStyle.ComingLater -> scheme.surfaceVariant to scheme.onSurfaceVariant
+            TagStyle.Short, TagStyle.ComingLater, TagStyle.Language -> scheme.surfaceVariant to scheme.onSurfaceVariant
 
             TagStyle.YourChannel, TagStyle.Watched, TagStyle.Completed ->
                 scheme.primaryContainer to
@@ -31,7 +41,12 @@ fun Tag(text: String, style: TagStyle, modifier: Modifier = Modifier) {
         }
     Text(
         text = text.uppercase(),
-        style = FocusTubeTheme.typography.label.copy(fontSize = FocusTubeTheme.typography.mono.fontSize),
+        style =
+            if (style == TagStyle.Language) {
+                FocusTubeTheme.typography.mono
+            } else {
+                FocusTubeTheme.typography.label.copy(fontSize = FocusTubeTheme.typography.mono.fontSize)
+            },
         fontWeight = FontWeight.SemiBold,
         color = content,
         modifier = modifier.background(
