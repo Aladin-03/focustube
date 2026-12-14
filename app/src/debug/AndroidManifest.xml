@@ -19,6 +19,11 @@
             android:name=".debug.DebugWorkReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Opened by the test runner for the whole on-device run (see KeepInFrontActivity). -->
+        <activity
+            android:name=".debug.KeepInFrontActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FocusTube" />
         <activity
             android:name=".debug.HiltTestActivity"
             android:exported="false"

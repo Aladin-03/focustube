@@ -132,6 +132,10 @@ class FakeOpenAiApi(var answer: (ChatRequest) -> String = { "{}" }) : OpenAiApi 
         fun isWriteQuery(request: ChatRequest) =
             request.messages.first().content.startsWith("You write a YouTube search query in other languages")
 
+        /** The content judge (JudgeContentPrompt): one call per group of up to 8 videos. */
+        fun isJudge(request: ChatRequest) =
+            request.messages.first().content.trimStart().startsWith("You judge YouTube videos")
+
         fun isPlan(request: ChatRequest) = request.messages.first().content.startsWith("You plan a learning roadmap")
 
         fun isAssign(request: ChatRequest) =
