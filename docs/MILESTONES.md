@@ -18,7 +18,7 @@ Status: update this table as milestones finish.
 | 7 | AI search (with 7.1 fix-ups) | Done |
 | 8 | Persona delete (home page moved to Later) | Done |
 | 9 | Polish and release | Done |
-| 10 | v1.1: content-judged picks, languages, Summarize, chapters | Stops 1 to 3 done |
+| 10 | v1.1: content-judged picks, languages, Summarize, chapters | Done (v1.1.0, 14 Dec 2026) |
 
 ## 1. Foundation
 **Scope:** Gradle project (version catalog, Kotlin, Compose, Hilt, KSP, Spotless/ktlint), app id
@@ -330,6 +330,13 @@ restarts, and a thin For you Refresh topped up to 12 without clickbait)
   persona, channel, Watch later, History, pick, roadmap and search (install over, never
   uninstall), `verifyReleaseHasNoKey`, signed APK, tag and GitHub Release only on Aladin's go
   (`RELEASING.md`).
+- **Done 14 Dec 2026**, released as v1.1.0. Walk fix-ups: "Captions paused by YouTube" shows only
+  when YouTube held captions back; the OpenAI key texts name Summarize. YouTube's caption block was
+  still on, so every walk summary came from the description. On-device tests: call counts by type
+  (the judge's calls), and a blank `KeepInFrontActivity` kept open for every test against the
+  phone's app freezer; 88 of 88 pass. Staging walked in part (Aladin's call). Upgrade of the real
+  app from v1.0.0: backup with the v1.0.0 `releaseMove`, `install -r`, all 19 old tables kept their
+  row counts, database 8 -> 9, keys kept.
 
 **Acceptance (whole milestone):** the four walks above pass; `lintDebug` and
 `testDebugUnitTest` pass; on-device tests run with `am instrument` (never uninstalling); the 8 -> 9

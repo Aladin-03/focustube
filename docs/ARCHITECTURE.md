@@ -124,7 +124,10 @@ Unit-test fakes live in `app/src/test/.../testing/`. Fakes needed by both unit a
 tests (e.g. `FakeYouTubeApi`) live once in `app/src/sharedTest/java/.../testing/`. Instrumented
 tests run with `HiltTestRunner`; `androidTest/.../di/` swaps in an in-memory database, a fresh
 DataStore and the fake YouTube API, so UI tests never spend real units. Composables that need Hilt
-ViewModels are tested inside `HiltTestActivity` (debug build only).
+ViewModels are tested inside `HiltTestActivity` (debug build only). `KeepInFrontListener` opens the
+blank `KeepInFrontActivity` (debug build only) before every test unless it is open: Aladin's phone
+(Transsion's Usf_Hiber) freezes an app a few seconds after its last screen closes, which froze the
+database and key-store tests part-way.
 
 Debug-only code lives in `app/src/debug/`: the key-redacting HTTP logger, `HiltTestActivity`, and
 `DebugQuotaReceiver`, which simulates the daily limit from adb (only callers with the DUMP
