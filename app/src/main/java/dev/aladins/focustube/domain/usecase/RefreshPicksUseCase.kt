@@ -188,7 +188,8 @@ class RefreshPicksUseCase @Inject constructor(
         val (passed, unjudged) = merged.partition { it.contentChecked == true }
         val short = topUpTo - passed.size
         if (short <= 0) return merged
-        return passed + JudgeContentUseCase.weakFits(ranked, verdicts, reading, languages).take(short) + unjudged
+        val weak = JudgeContentUseCase.weakFits(ranked, verdicts, reading, languages).take(short)
+        return JudgeContentUseCase.confirmedFirst(passed + weak + unjudged, languages)
     }
 
     private fun reporter(personaId: Long, start: BuildProgress, isShowMore: Boolean) =

@@ -667,7 +667,9 @@ most there).
   a video above or below the stage's level scores low). Each stage keeps its best 3 to 5 by content
   score (first stage wins a video still). A stage with fewer than 3 that pass is filled up to 3
   only with videos that couldn't be judged (title order); a video judged under 40 never shows, even
-  if the stage ends with 1 or 2 (decided 14 Dec 2026). Judging runs before the save, so a failed
+  if the stage ends with 1 or 2 (decided 14 Dec 2026). A stage holds at most 2 Shorts and at most 2
+  videos from one channel; a skipped video's place goes to the next best judged one
+  (`keepForStage`). Judging runs before the save, so a failed
   build still keeps the old roadmap; a judging failure never fails the build. Up to 20 caption
   downloads and 2 to 5 judge calls (one per stage) per build (`roadmap_video` gets `content_checked`).
 - **AI search:** `SearchAiUseCase` ranks up to 20 by title (`RankSearchPrompt` VERSION bump: 20
@@ -713,7 +715,8 @@ most there).
   description only, the judge gives no language unless the spoken one is clear
   (`JudgeContentPrompt` v2). English only (the default) never drops a video by language. With other
   languages chosen, a video with a language signal and none of the chosen languages is dropped; one
-  with no signal is kept.
+  with no signal is kept. When the choice has no English, videos with no signal always come after
+  the ones confirmed in a chosen language (search, For you and roadmap stages; `confirmedFirst`).
 - **Saved per choice:** `pick_batch.languages`, `roadmap.languages` and `search_cache.languages` (sorted codes, default
   "en"). The search's unique key becomes persona + query + mode + regions + languages; For you shows
   the newest batch for the current choice. `pick.lang` / `search_result.lang` hold the tag.

@@ -109,8 +109,20 @@ class JudgeContentUseCase @Inject constructor(
                     .filter { (_, verdict) -> verdict.passes }
                     .sortedWith(byScore())
                     .map { (pick, verdict) -> pick.value.judgedBy(verdict) }
-            return kept + unjudged.map { it.value.copy(contentChecked = false) }
+            return confirmedFirst(kept + unjudged.map { it.value.copy(contentChecked = false) }, languages)
         }
+
+        /**
+         * With a choice without English, videos confirmed in a chosen language (they carry a tag)
+         * go before the ones with no language signal, each keeping its order; otherwise [picks]
+         * as they are.
+         */
+        fun confirmedFirst(picks: List<RankedPick>, languages: ContentLanguages?): List<RankedPick> =
+            if (languages == null || languages.hasEnglish) {
+                picks
+            } else {
+                picks.partition { it.lang != null }.let { (confirmed, unknown) -> confirmed + unknown }
+            }
 
         /**
          * The weak fits a thin For you Refresh is topped up with (ARCHITECTURE "Thin For you

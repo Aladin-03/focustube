@@ -49,6 +49,9 @@ class ContentLanguages private constructor(val groups: List<LanguageGroup>) {
 
     val isEnglishOnly: Boolean get() = groups == listOf(LanguageGroup.ENGLISH)
 
+    /** Whether English is one of the chosen groups. */
+    val hasEnglish: Boolean get() = LanguageGroup.ENGLISH in groups
+
     /** Cards show a language tag (EN, HI, HI+EN) only when 2 or more groups are chosen. */
     val showsTags: Boolean get() = groups.size >= 2
 

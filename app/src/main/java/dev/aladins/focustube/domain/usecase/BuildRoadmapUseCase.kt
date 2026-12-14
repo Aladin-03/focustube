@@ -193,7 +193,8 @@ class BuildRoadmapUseCase @Inject constructor(
      * Judges each stage's videos against that stage (one judge call per stage, in parallel), after
      * reading captions for the top [CAPTIONS_PER_STAGE] of each. Each stage keeps its best
      * [MAX_KEPT] that pass; a stage with fewer than [MIN_KEPT] is filled up to that only with videos
-     * that couldn't be judged (title order). A video judged under 40 never shows. Never fails.
+     * that couldn't be judged (title order). A video judged under 40 never shows. At most 2 Shorts
+     * and 2 videos per channel a stage ([keepForStage]). Never fails.
      */
     private suspend fun judgeStages(
         personaId: Long,
@@ -231,9 +232,7 @@ class BuildRoadmapUseCase @Inject constructor(
             }
         return ranked.mapIndexed { i, stage ->
             val merged = JudgeContentUseCase.merge(stage, verdicts[i], reading, languages)
-            val passed = merged.filter { it.contentChecked == true }.take(MAX_KEPT)
-            val filler = merged.filter { it.contentChecked == false }.take((MIN_KEPT - passed.size).coerceAtLeast(0))
-            (passed + filler).map { AssignedVideo(it.candidate, it.reason, it.contentChecked, it.lang) }
+            keepForStage(merged).map { AssignedVideo(it.candidate, it.reason, it.contentChecked, it.lang) }
         }
     }
 
@@ -338,6 +337,34 @@ class BuildRoadmapUseCase @Inject constructor(
         /** Videos a stage keeps after judging: at most [MAX_KEPT]; filled to [MIN_KEPT] only with unjudged ones. */
         const val MAX_KEPT = 5
         const val MIN_KEPT = 3
+
+        /** At most this many Shorts, and this many videos from one channel, in a stage. */
+        const val MAX_SHORTS_PER_STAGE = 2
+        const val MAX_PER_CHANNEL_PER_STAGE = 2
+
+        /**
+         * A stage's videos from its [merged] list (best first): the passing ones up to [MAX_KEPT],
+         * then videos that couldn't be judged only up to [MIN_KEPT]; at most
+         * [MAX_SHORTS_PER_STAGE] Shorts and [MAX_PER_CHANNEL_PER_STAGE] from one channel, a
+         * skipped video's place going to the next best.
+         */
+        fun keepForStage(merged: List<RankedPick>): List<RankedPick> {
+            val kept = mutableListOf<RankedPick>()
+            fun fits(pick: RankedPick): Boolean {
+                val video = pick.candidate.video
+                return (!video.isShort || kept.count { it.candidate.video.isShort } < MAX_SHORTS_PER_STAGE) &&
+                    kept.count { it.candidate.video.channelId == video.channelId } < MAX_PER_CHANNEL_PER_STAGE
+            }
+            for (pick in merged.filter { it.contentChecked == true }) {
+                if (kept.size >= MAX_KEPT) break
+                if (fits(pick)) kept += pick
+            }
+            for (pick in merged.filter { it.contentChecked == false }) {
+                if (kept.size >= MIN_KEPT) break
+                if (fits(pick)) kept += pick
+            }
+            return kept
+        }
 
         /** A build doesn't start with less than this left today (it spends 305 to 510). */
         const val MIN_UNITS = 520L

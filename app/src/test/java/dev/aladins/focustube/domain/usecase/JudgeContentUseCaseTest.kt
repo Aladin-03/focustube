@@ -175,4 +175,38 @@ class JudgeContentUseCaseTest {
         val weak = verdicts.mapValues { (id, v) -> v.copy(fit = 20).also { assertEquals(id, it.videoId) } }
         assertEquals(3, JudgeContentUseCase.weakFits(picks, weak, languages = ContentLanguages.ENGLISH).size)
     }
+
+    @Test
+    fun withoutEnglish_noSignalVideosRankAfterConfirmedOnes_withEnglishTheScoreDecides() {
+        val picks = ranked("unknownTop", "hi1", "unknown2", "ur1", "unjudgedHi", "unjudgedNone")
+        val verdicts =
+            mapOf(
+                "unknownTop" to ok("unknownTop", fit = 95).copy(languages = emptyList()),
+                "hi1" to ok("hi1", fit = 60).copy(languages = listOf("hi")),
+                "unknown2" to ok("unknown2", fit = 90).copy(languages = emptyList()),
+                "ur1" to ok("ur1", fit = 50).copy(languages = listOf("ur"))
+            )
+        val picksWithAudio =
+            picks.map {
+                if (it.candidate.video.id == "unjudgedHi") {
+                    it.copy(candidate = it.candidate.copy(video = it.candidate.video.copy(audioLanguage = "hi")))
+                } else {
+                    it
+                }
+            }
+        val hindi = ContentLanguages.of(listOf(LanguageGroup.HI_UR))
+        assertEquals(
+            listOf("hi1", "ur1", "unjudgedHi", "unknownTop", "unknown2", "unjudgedNone"),
+            JudgeContentUseCase.merge(picksWithAudio, verdicts, reading = null, languages = hindi).map {
+                it.candidate.video.id
+            }
+        )
+        val both = ContentLanguages.of(listOf(LanguageGroup.ENGLISH, LanguageGroup.HI_UR))
+        assertEquals(
+            listOf("unknownTop", "unknown2", "hi1", "ur1", "unjudgedHi", "unjudgedNone"),
+            JudgeContentUseCase.merge(picksWithAudio, verdicts, reading = null, languages = both).map {
+                it.candidate.video.id
+            }
+        )
+    }
 }
