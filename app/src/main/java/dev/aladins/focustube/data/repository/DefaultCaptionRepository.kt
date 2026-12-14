@@ -60,6 +60,7 @@ class DefaultCaptionRepository @Inject constructor(
             if (saved is CaptionResult.Found) found[video.id] = saved.captions
         }
         val wanted = first.filterNot { it.id in savedIds }
+        budget.restore()
         val build = budget.startBuild(wanted.size)
         var done = first.size - wanted.size
         var denied = false
@@ -85,6 +86,7 @@ class DefaultCaptionRepository @Inject constructor(
                 }
             }.awaitAll()
         }
+        if (made > 0) budget.save()
         val reading = CaptionReading(found, made, paused = denied || budget.isBlocked)
         if (BuildConfig.DEBUG) {
             Log.i(

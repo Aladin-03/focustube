@@ -11,7 +11,8 @@ import kotlin.time.Instant
 
 /**
  * How many caption downloads YouTube allows us (ARCHITECTURE "YouTube's download limit"; decided 14
- * Dec 2026): in memory, app-wide.
+ * Dec 2026): in memory, app-wide; the block itself is saved in [store] ([restore] before a build's
+ * first take, [save] after its downloads), so a restart inside a block downloads nothing.
  * - each build gets at most its own share ([startBuild], never more than [PER_BUILD]);
  * - at most [PER_WINDOW] downloads start in any [WINDOW] across the app;
  * - when blocked (a whole-route block: 429, reCAPTCHA, the "not a bot" check; or [BLOCKED_IN_A_ROW]
@@ -21,9 +22,16 @@ import kotlin.time.Instant
  * Saved captions never ask the budget. "2 at a time" is the repository's semaphore.
  */
 @Singleton
-class CaptionBudget @Inject constructor(private val clock: Clock, private val debug: CaptionDebugSwitch) {
+class CaptionBudget @Inject constructor(
+    private val clock: Clock,
+    private val debug: CaptionDebugSwitch,
+    private val store: CaptionBlockStore
+) {
     private val started = ArrayDeque<Instant>()
     private var lastFailure: Instant? = null
+    private var blockedSince: Instant? = null
+    private var lastProbe: Instant? = null
+    private var restored = false
     private var probing = false
     private var blockedInARow = 0
 
@@ -83,6 +91,8 @@ class CaptionBudget @Inject constructor(private val clock: Clock, private val de
             is CaptionResult.Found, CaptionResult.None -> {
                 blockedInARow = 0
                 lastFailure = null
+                blockedSince = null
+                lastProbe = null
             }
 
             CaptionResult.Network -> Unit
@@ -90,11 +100,38 @@ class CaptionBudget @Inject constructor(private val clock: Clock, private val de
             is CaptionResult.Blocked -> {
                 blockedInARow++
                 if (take == Take.Probe || result.reason.wholeRoute || blockedInARow >= BLOCKED_IN_A_ROW) {
-                    lastFailure = clock.now()
+                    val now = clock.now()
+                    if (blockedSince == null) blockedSince = now
+                    if (take == Take.Probe) lastProbe = now
+                    lastFailure = now
                     blockedInARow = 0
                 }
             }
         }
+    }
+
+    /**
+     * Once per app run, before the first take: takes up a block saved by an earlier run (blocked
+     * until 30 minutes after its last failure, as if the app had never stopped).
+     */
+    suspend fun restore() {
+        if (synchronized(this) { restored }) return
+        val block = store.load()
+        synchronized(this) {
+            if (restored) return
+            restored = true
+            if (block != null && lastFailure == null) {
+                blockedSince = block.since
+                lastProbe = block.lastProbe
+                lastFailure = block.lastProbe ?: block.since
+            }
+        }
+    }
+
+    /** Saves the block as it is now (or clears it), so the next app run knows. */
+    suspend fun save() {
+        val block = synchronized(this) { blockedSince?.let { CaptionBlockStore.Block(it, lastProbe) } }
+        store.save(block)
     }
 
     /** Debug builds: acts as if YouTube had just blocked captions (to test the probe). */

@@ -94,6 +94,7 @@ class DebugCaptionsReceiver : BroadcastReceiver() {
         }
         if (intent.getStringExtra("block") == "now") {
             budget.markBlocked()
+            appScope.launch { budget.save() }
             Log.i(TAG, "Captions marked blocked (simulated): blocked=${budget.isBlocked}")
             any = true
         }

@@ -6,6 +6,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.aladins.focustube.data.local.database.RoomTransactionRunner
 import dev.aladins.focustube.data.local.database.TransactionRunner
+import dev.aladins.focustube.data.remote.captions.CaptionBlockStore
+import dev.aladins.focustube.data.remote.captions.PreferencesCaptionBlockStore
 import dev.aladins.focustube.data.repository.DefaultCandidateRepository
 import dev.aladins.focustube.data.repository.DefaultCaptionRepository
 import dev.aladins.focustube.data.repository.DefaultChannelRepository
@@ -47,6 +49,9 @@ import dev.aladins.focustube.domain.repository.WatchLaterRepository
 interface RepositoryModule {
     @Binds
     fun bindPersonaRepository(impl: DefaultPersonaRepository): PersonaRepository
+
+    @Binds
+    fun bindCaptionBlockStore(impl: PreferencesCaptionBlockStore): CaptionBlockStore
 
     @Binds
     fun bindTransactionRunner(impl: RoomTransactionRunner): TransactionRunner

@@ -133,6 +133,30 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
     }
 
     /**
+     * The caption block (v1.1, app-wide, not per persona): blocked since (epoch ms) and the last
+     * failed probe (epoch ms, null: none yet); null when captions aren't blocked.
+     */
+    suspend fun captionBlock(): Pair<Long, Long?>? {
+        val prefs = dataStore.data.first()
+        val since = prefs[CAPTION_BLOCK_SINCE] ?: return null
+        return since to prefs[CAPTION_BLOCK_LAST_PROBE]
+    }
+
+    /** Saves the caption block; a null [since] clears it. */
+    suspend fun setCaptionBlock(since: Long?, lastProbe: Long?) {
+        dataStore.edit {
+            if (since == null) it.remove(CAPTION_BLOCK_SINCE) else it[CAPTION_BLOCK_SINCE] = since
+            if (since == null ||
+                lastProbe == null
+            ) {
+                it.remove(CAPTION_BLOCK_LAST_PROBE)
+            } else {
+                it[CAPTION_BLOCK_LAST_PROBE] = lastProbe
+            }
+        }
+    }
+
+    /**
      * Forgets everything kept for a deleted persona: its 9 keys and, through [clearRoadmap], the 2
      * keys of each of its roadmaps. A new per-persona key must be added here.
      */
@@ -189,6 +213,8 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         val LIBRARY_REFRESHED_AT = longPreferencesKey("library_refreshed_at")
         val KEYS_INTRO_SEEN = booleanPreferencesKey("keys_intro_seen")
         val DEV_KEY_OFF = booleanPreferencesKey("dev_key_off")
+        val CAPTION_BLOCK_SINCE = longPreferencesKey("caption_block_since")
+        val CAPTION_BLOCK_LAST_PROBE = longPreferencesKey("caption_block_last_probe")
     }
 }
 

@@ -11,6 +11,7 @@ import dev.aladins.focustube.domain.model.VideoCaptions
 import dev.aladins.focustube.domain.usecase.ParseChaptersUseCase
 import dev.aladins.focustube.domain.usecase.PickCaptionTrackUseCase
 import dev.aladins.focustube.domain.usecase.TrimCaptionsUseCase
+import dev.aladins.focustube.testing.FakeCaptionBlockStore
 import dev.aladins.focustube.testing.FakeCaptionDao
 import dev.aladins.focustube.testing.video
 import java.util.concurrent.atomic.AtomicInteger
@@ -45,7 +46,7 @@ class DefaultCaptionRepositoryTest {
     private val clock = object : Clock {
         override fun now() = now
     }
-    private val budget = CaptionBudget(clock, debugSwitch)
+    private val budget = CaptionBudget(clock, debugSwitch, FakeCaptionBlockStore())
     private val repository by lazy {
         DefaultCaptionRepository(
             samples.reader(),

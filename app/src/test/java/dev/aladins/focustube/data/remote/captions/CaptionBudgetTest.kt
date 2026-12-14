@@ -5,13 +5,16 @@ import dev.aladins.focustube.domain.model.BlockedReason
 import dev.aladins.focustube.domain.model.CaptionResult
 import dev.aladins.focustube.domain.model.CaptionSource
 import dev.aladins.focustube.domain.model.VideoCaptions
+import dev.aladins.focustube.testing.FakeCaptionBlockStore
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,7 +25,8 @@ class CaptionBudgetTest {
         override fun now() = now
     }
     private val debug = CaptionDebugSwitch()
-    private val budget = CaptionBudget(clock, debug)
+    private val store = FakeCaptionBlockStore()
+    private val budget = CaptionBudget(clock, debug, store)
     private val found = CaptionResult.Found(VideoCaptions("v", CaptionSource.Auto, "en", "en", "text"))
     private val rateLimited = CaptionResult.Blocked(BlockedReason.RateLimited)
 
@@ -105,5 +109,38 @@ class CaptionBudgetTest {
         assertTrue(budget.isBlocked)
         now += 61.seconds
         assertEquals(Take.Probe, budget.take(budget.startBuild(1)))
+    }
+
+    @Test
+    fun theBlockIsSaved_aRestartInsideThe30MinutesDownloadsNothing_thenProbes() = runTest {
+        val build = budget.startBuild(5)
+        budget.download(build, rateLimited)
+        budget.save()
+        val since = now
+        assertEquals(CaptionBlockStore.Block(since, lastProbe = null), store.saved)
+
+        // The app restarts 10 minutes later: a new budget takes up the saved block.
+        now += 10.minutes
+        val restarted = CaptionBudget(clock, CaptionDebugSwitch(), store)
+        restarted.restore()
+        assertTrue(restarted.isBlocked)
+        assertEquals(Take.Blocked, restarted.take(restarted.startBuild(5)))
+
+        // 30 minutes after the failure: one probe; a failed probe is saved as the last probe.
+        now += 20.minutes
+        val probe = restarted.startBuild(5)
+        assertEquals(Take.Probe, restarted.take(probe))
+        restarted.record(Take.Probe, rateLimited)
+        restarted.save()
+        assertEquals(CaptionBlockStore.Block(since, lastProbe = now), store.saved)
+
+        // The next probe 30 minutes later works: the saved block is cleared.
+        now += 30.minutes
+        val again = restarted.startBuild(1)
+        assertEquals(Take.Probe, restarted.take(again))
+        restarted.record(Take.Probe, found)
+        restarted.save()
+        assertFalse(restarted.isBlocked)
+        assertNull(store.saved)
     }
 }
