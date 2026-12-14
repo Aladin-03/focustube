@@ -615,7 +615,10 @@ most there).
 - **When blocked** (a 429, a reCAPTCHA page, the "not a bot" check, or 3 `Blocked` answers in a
   row): captions are off and every build judges from descriptions. **Every 30 minutes** after the
   last failure, the next build tries one download as a probe; success turns captions back on.
-  This replaces the fixed 1-hour rest (decided 14 Dec 2026).
+  This replaces the fixed 1-hour rest (decided 14 Dec 2026). The block state (blocked since,
+  last probe) is saved in `AppPreferences` (`caption_block_`, app-wide, not per persona), so a
+  restart doesn't spend downloads rediscovering it (stop 3 fix). The per-build cap of 15 is
+  enforced by each build; the budget's own ceiling is 20 (the roadmap's maximum).
 - **Route:** the faster `CachedKey` variant (watch page once per app run, 2 requests per read,
   full route as fallback) is used.
 - **Spoken language:** auto-dubbed videos list an `asr` track per dub, so the original track is
@@ -642,6 +645,10 @@ most there).
   what the title promises (clickbait check). Invalid JSON -> one retry, then that group falls back.
 - **Score:** `content_score = fit`, capped at 30 when `delivers < 40`. Videos under 40 are dropped
   from the list. The rest are ordered by content score (ties: title rank).
+- **Thin For you Refresh (stop 3 fix):** when fewer than 12 judged picks pass, page 1 is topped
+  up to 12 with the best of the dropped weak fits (highest score first), placed after the passing
+  ones. A video with `delivers < 40` (clickbait) never comes back. Roadmaps keep their own fill
+  rule; AI search keeps what passes.
 - **Saved:** `content_score` (persona_id + video_id + context_hash key). `context_hash` =
   `GoalHash.forGoal` for For you, a hash of normalised topic + stage name + learn line for a
   roadmap stage, a hash of normalised query + goal for AI search, plus prompt

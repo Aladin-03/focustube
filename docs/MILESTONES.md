@@ -18,7 +18,7 @@ Status: update this table as milestones finish.
 | 7 | AI search (with 7.1 fix-ups) | Done |
 | 8 | Persona delete (home page moved to Later) | Done |
 | 9 | Polish and release | Done |
-| 10 | v1.1: content-judged picks, languages, Summarize, chapters | Stop 1 done |
+| 10 | v1.1: content-judged picks, languages, Summarize, chapters | Stops 1 and 2 done |
 
 ## 1. Foundation
 **Scope:** Gradle project (version catalog, Kotlin, Compose, Hilt, KSP, Spotless/ktlint), app id
@@ -300,7 +300,8 @@ MigrationTest case for 8 -> 9.
   305 to 510 per roadmap); OpenAI calls and tokens per Refresh, Show more, roadmap build and AI
   search reported.
 
-**Stop 3: Content languages**
+**Stop 3: Content languages** (plus two stop 2 fixes: the caption block state saved across
+restarts, and a thin For you Refresh topped up to 12 without clickbait)
 - Language chip + sheet (24) on For you, Roadmap (20, 21) and AI search, `ContentLanguages`, per-language search with `relevanceLanguage`,
   language countries (IN, PK for Hindi · Urdu), `DetectLanguageUseCase`, language tags, saved
   batches and searches keyed by languages, remembered choice per persona.
