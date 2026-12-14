@@ -271,8 +271,11 @@ MigrationTest case for 8 -> 9.
   found / none / blocked, manual or auto, language, words, milliseconds.
 - Walk: about 30 real videos picked to cover English, Hindi, Urdu, Hinglish, Spanish, Shorts,
   music with no captions and a live replay. Report the success rate and speed.
-- **Gate:** if fewer than about 7 in 10 videos with captions can be read, or one read takes more
-  than about 2 s, stop and discuss (the fallback route is description-only judging).
+- **Gate:** a video counts against the reader only when YouTube lists a caption track for it but
+  the text can't be fetched or parsed, or the request is blocked (`contentDetails.caption` misses
+  auto captions, so it isn't the measure; videos with no tracks don't count). If fewer than about
+  7 in 10 of the counted videos are read, or one read takes more than about 2 s, stop and discuss
+  (the fallback route is description-only judging).
 - Unit tests with saved sample answers (manual, auto, none, blocked, empty body, 429).
 
 **Stop 2: Judge content in For you, Roadmap and AI search**

@@ -288,9 +288,10 @@ chosen per search, and the Summarize button. Backup moves to v1.2.
   follow the 30-day rule like other YouTube data.
 - **Fails quietly:** if captions can't be read (YouTube changes something, the phone is offline,
   OpenAI fails), the list falls back to the title ranking and each unread card shows a small
-  muted note: "Ranked by title". Nothing else breaks and nothing is lost.
+  muted note: "Ranked by title". Nothing else breaks and nothing is lost. Picks, roadmaps and
+  searches saved before v1.1 show no note.
 - **Cost:** reading captions uses no YouTube units (it doesn't go through the Data API). It adds
-  about one OpenAI call per Refresh or AI search (well under 1 cent) and a few seconds; the status
+  about 2 to 3 OpenAI calls per Refresh or AI search (well under 1 cent) and a few seconds; the status
   line says "READING THE VIDEOS…". A roadmap build reads more videos (about 25 to 35), so it takes
   longer (about 15 to 30 seconds; fine, Aladin 14 Dec 2026) and about 4 to 5 extra OpenAI calls
   (still about 1 cent).
