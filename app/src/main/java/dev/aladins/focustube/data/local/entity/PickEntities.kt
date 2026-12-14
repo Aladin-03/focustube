@@ -23,7 +23,9 @@ data class PickBatchEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     val regions: String,
     @ColumnInfo(name = "goal_hash") val goalHash: String,
-    val phrases: String
+    val phrases: String,
+    /** Content languages it was built for (v9): sorted codes, "en" by default. */
+    @ColumnInfo(defaultValue = "en") val languages: String = "en"
 )
 
 /**
@@ -51,7 +53,11 @@ data class PickEntity(
     val reason: String,
     /** BEGINNER, INTERMEDIATE or ADVANCED; null if OpenAI gave none. */
     val level: String?,
-    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean
+    @ColumnInfo(name = "is_new_voice") val isNewVoice: Boolean,
+    /** Language tag (v9), e.g. "hi" or "hi,en"; null when not known. */
+    val lang: String? = null,
+    /** v9: true = judged by its content, false = ranked by title only, null = saved before v1.1. */
+    @ColumnInfo(name = "content_checked") val contentChecked: Boolean? = null
 )
 
 /** A pick with its video's details. */

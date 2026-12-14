@@ -7,14 +7,14 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Row in `search_cache`: one saved search. Unique per persona, normalised query, mode and
- * regions (sorted). [pageTokens] holds each region's next page token as JSON.
+ * Row in `search_cache`: one saved search. Unique per persona, normalised query, mode, regions
+ * (sorted) and content languages (v9). [pageTokens] holds each region's next page token as JSON.
  */
 @Entity(
     tableName = "search_cache",
     foreignKeys = [ForeignKey(entity = PersonaEntity::class, parentColumns = ["id"], childColumns = ["persona_id"])],
     indices = [
-        Index(value = ["persona_id", "query_normalized", "mode", "regions"], unique = true),
+        Index(value = ["persona_id", "query_normalized", "mode", "regions", "languages"], unique = true),
         Index("created_at")
     ]
 )
@@ -37,5 +37,7 @@ data class SearchCacheEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "last_used_at") val lastUsedAt: Long,
     /** AI search only (v8): `GoalHash.forGoal` of the goal it was ranked for; null when ranked without one. */
-    @ColumnInfo(name = "goal_hash") val goalHash: String? = null
+    @ColumnInfo(name = "goal_hash") val goalHash: String? = null,
+    /** Content languages it was searched in (v9): sorted codes, "en" by default. */
+    @ColumnInfo(defaultValue = "en") val languages: String = "en"
 )

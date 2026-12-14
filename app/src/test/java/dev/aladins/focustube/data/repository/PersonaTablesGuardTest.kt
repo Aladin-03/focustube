@@ -26,6 +26,6 @@ class PersonaTablesGuardTest {
             }
         }.map { it.getValue("tableName").jsonPrimitive.content }.toSet()
         assertEquals(withPersona, DefaultPersonaRepository.DELETE_ORDER.toSet())
-        assertEquals(9, withPersona.size)
+        assertEquals(10, withPersona.size)
     }
 }

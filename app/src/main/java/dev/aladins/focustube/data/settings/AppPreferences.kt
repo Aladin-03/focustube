@@ -122,7 +122,18 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
     }
 
     /**
-     * Forgets everything kept for a deleted persona: its 6 keys and, through [clearRoadmap], the 2
+     * The content languages the persona last chose in [view] (sorted codes, "en,hi,ur"); null at
+     * first (English). Remembered per persona and per view (v1.1).
+     */
+    fun contentLanguages(personaId: Long, view: LanguageView): Flow<String?> =
+        dataStore.data.map { it[languagesKey(personaId, view)] }
+
+    suspend fun setContentLanguages(personaId: Long, view: LanguageView, codes: String) {
+        dataStore.edit { it[languagesKey(personaId, view)] = codes }
+    }
+
+    /**
+     * Forgets everything kept for a deleted persona: its 9 keys and, through [clearRoadmap], the 2
      * keys of each of its roadmaps. A new per-persona key must be added here.
      */
     suspend fun clearPersona(personaId: Long, roadmapIds: List<Long>) {
@@ -133,6 +144,7 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
             it.remove(picksViewKey(personaId))
             it.remove(searchModeKey(personaId))
             it.remove(searchRegionStartKey(personaId))
+            LanguageView.entries.forEach { view -> it.remove(languagesKey(personaId, view)) }
         }
         roadmapIds.forEach { clearRoadmap(it) }
     }
@@ -165,6 +177,9 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
 
         fun searchRegionStartKey(personaId: Long) = intPreferencesKey("search_region_start_$personaId")
 
+        fun languagesKey(personaId: Long, view: LanguageView) =
+            stringPreferencesKey("${view.keyPrefix}_langs_$personaId")
+
         fun roadmapCollapsedKey(roadmapId: Long) = stringSetPreferencesKey("roadmap_collapsed_$roadmapId")
 
         fun roadmapRegionStartKey(roadmapId: Long) = intPreferencesKey("roadmap_region_start_$roadmapId")
@@ -175,4 +190,11 @@ class AppPreferences @Inject constructor(private val dataStore: DataStore<Prefer
         val KEYS_INTRO_SEEN = booleanPreferencesKey("keys_intro_seen")
         val DEV_KEY_OFF = booleanPreferencesKey("dev_key_off")
     }
+}
+
+/** Where a content-language choice is remembered (v1.1): each persona keeps one per view. */
+enum class LanguageView(internal val keyPrefix: String) {
+    Picks("picks"),
+    Roadmap("roadmap"),
+    Search("search")
 }

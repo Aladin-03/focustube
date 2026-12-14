@@ -1,6 +1,7 @@
 package dev.aladins.focustube.data.repository
 
 import dev.aladins.focustube.data.local.dao.ChannelDao
+import dev.aladins.focustube.data.local.dao.ContentScoreDao
 import dev.aladins.focustube.data.local.dao.FeedbackDao
 import dev.aladins.focustube.data.local.dao.HiddenChannelDao
 import dev.aladins.focustube.data.local.dao.HistoryDao
@@ -21,5 +22,6 @@ class PersonaRowDaos @Inject constructor(
     val feedback: FeedbackDao,
     val hiddenChannels: HiddenChannelDao,
     val watchLater: WatchLaterDao,
-    val history: HistoryDao
+    val history: HistoryDao,
+    val contentScores: ContentScoreDao
 )

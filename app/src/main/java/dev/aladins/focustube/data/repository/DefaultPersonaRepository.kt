@@ -36,7 +36,8 @@ class DefaultPersonaRepository @Inject constructor(
         "feedback" to rows.feedback::deleteForPersona,
         "hidden_channel" to rows.hiddenChannels::deleteForPersona,
         "watch_later" to rows.watchLater::deleteForPersona,
-        "history" to rows.history::clear
+        "history" to rows.history::clear,
+        "content_score" to rows.contentScores::deleteForPersona
     )
 
     init {
@@ -106,7 +107,8 @@ class DefaultPersonaRepository @Inject constructor(
             "feedback",
             "hidden_channel",
             "watch_later",
-            "history"
+            "history",
+            "content_score"
         )
     }
 }

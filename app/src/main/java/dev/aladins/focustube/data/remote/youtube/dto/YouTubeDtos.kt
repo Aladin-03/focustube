@@ -32,7 +32,9 @@ data class VideoSnippet(
     val channelTitle: String = "",
     val publishedAt: String,
     val description: String = "",
-    val thumbnails: Thumbnails? = null
+    val thumbnails: Thumbnails? = null,
+    /** The language spoken in the video, as the uploader set it (often missing). */
+    val defaultAudioLanguage: String? = null
 )
 
 @Serializable

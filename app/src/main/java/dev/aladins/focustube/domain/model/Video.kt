@@ -13,7 +13,9 @@ data class Video(
     val viewCount: Long?,
     val isShort: Boolean,
     val description: String,
-    val thumbnailUrl: String?
+    val thumbnailUrl: String?,
+    /** The spoken language the uploader set on YouTube (often missing; v1.1). */
+    val audioLanguage: String? = null
 )
 
 /**

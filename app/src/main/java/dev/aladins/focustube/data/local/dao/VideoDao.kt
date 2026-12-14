@@ -21,7 +21,7 @@ interface VideoDao {
     /**
      * Drops old details nothing uses: not in a saved search, not in any persona's Watch later or
      * History, not in a saved picks batch or roadmap, not one of a persona's last 20 thumbs up or 20 thumbs
-     * down (they feed the next Refresh), and not an upload of a followed channel (archived personas
+     * down (they feed the next Refresh), not summarised (v9; a summary lives 30 days), and not an upload of a followed channel (archived personas
      * included, so restoring one brings everything back). Older thumbs keep only their ids.
      */
     @Query(
@@ -31,6 +31,7 @@ interface VideoDao {
             "AND youtube_id NOT IN (SELECT video_id FROM history) " +
             "AND youtube_id NOT IN (SELECT video_id FROM pick) " +
             "AND youtube_id NOT IN (SELECT video_id FROM roadmap_video) " +
+            "AND youtube_id NOT IN (SELECT video_id FROM video_summary) " +
             "AND youtube_id NOT IN ($RECENT_FEEDBACK) " +
             "AND youtube_id NOT IN (SELECT cu.video_id FROM channel_upload cu JOIN persona_channel pc ON pc.channel_id = cu.channel_id)"
     )
